@@ -1,0 +1,38 @@
+testing.nvim screen v1
+size: 80x16
+cursor: 14,11
+mode: n
+--- text
+01|
+02|~        ╭────────────────GitSuite Dashboard — 14 repos─────────────────╮
+03|~        │  REPOSITORY  BRANCH     SYNC         STATE      LAST COMMIT  │
+04|~        │  repo-04      main   no upstream     clean           -       │
+05|~        │  repo-05      main   no upstream     clean           -       │
+06|~        │  repo-06      main   no upstream     clean           -       │
+07|~        │  repo-07      main   no upstream     clean           -       │
+08|~        │  repo-08      main   no upstream     clean           -       │
+09|~        │  repo-09      main   no upstream     clean           -       │
+10|~        │  repo-10      main   no upstream     clean           -       │
+11|~        │  repo-11      main   no upstream     clean           -       │
+12|~        │  repo-12      main   no upstream     clean           -       │
+13|~        │  repo-13      main   no upstream     clean           -       │
+14|~        │  repo-14      main   no upstream     clean           -       │
+15|[No Name]╰─── <CR> Open  │  m Mark  │  p Push  │  P Pull  │  ? Keys ────╯
+16|
+--- attrs
+01|
+02|aaaaaaaaabbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccbbbbbbbbbbbbbbbbbbaaaaaaa
+03|aaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddbaaaaaaa
+04|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+05|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+06|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+07|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+08|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+09|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+10|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+11|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+12|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+13|aaaaaaaaabbbeeeeeeebbbbbbffffbbbbbbbbbbbbbbbbbbbgggggbbbbbbbbbbbhbbbbbbbbaaaaaaa
+14|aaaaaaaaabiijjjjjjjiiiiiikkkkiiiiiiiiiiiiiiiiiiillllliiiiiiiiiiimiiiiiiibaaaaaaa
+15|nnnnnnnnnbbbboppppoooooooooopoooooooooopoooooooooopoooooooooopoooooobbbbbnnnnnnn
+16|qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq

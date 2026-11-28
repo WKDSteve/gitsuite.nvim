@@ -1,6 +1,6 @@
 testing.nvim screen v1
 size: 120x30
-cursor: 14,37
+cursor: 13,37
 mode: n
 --- text
 01|
@@ -14,15 +14,15 @@ mode: n
 09|~
 10|~
 11|~                                  ╭──────────GitSuite Dashboard — 6 repos───────────╮
-12|~                                  │   <CR> Open  │  m Mark  │  p Push  │  ? Keys    │
-13|~                                  │  REPOSITORY  BRANCH     STATE      LAST COMMIT  │
-14|~                                  │  alpha        main      clean          ###      │
-15|~                                  │  bravo        main      clean          ###      │
-16|~                                  │  charlie      main      clean          ###      │
-17|~                                  │  delta        main      clean          ###      │
-18|~                                  │  echo         main      clean          ###      │
-19|~                                  │  foxtrot      main      clean          ###      │
-20|~                                  ╰─────────────────────────────────────────────────╯
+12|~                                  │  REPOSITORY  BRANCH     STATE      LAST COMMIT  │
+13|~                                  │  alpha        main      clean          ###      │
+14|~                                  │  bravo        main      clean          ###      │
+15|~                                  │  charlie      main      clean          ###      │
+16|~                                  │  delta        main      clean          ###      │
+17|~                                  │  echo         main      clean          ###      │
+18|~                                  │  foxtrot      main      clean          ###      │
+19|~                                  ╰── <CR> Open  │  m Mark  │  p Push  │  ? Keys ───╯
+20|~
 21|~
 22|~
 23|~
@@ -45,15 +45,15 @@ mode: n
 09|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 10|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 11|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbccccccccccccccccccccccccccccbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-12|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabdddeeeeedddddddddeedddddddddeedddddddddeeddddddddbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-13|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabfffffffffffffffffffffffffffffffffffffffffffffffbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-14|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabgghhhhhggggggggiiiiggggggjjjjjgggggggggg###ggggggbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-15|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbkkkkkbbbbbbbbllllbbbbbbmmmmmbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-16|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbkkkkkkkbbbbbbllllbbbbbbmmmmmbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-17|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbkkkkkbbbbbbbbllllbbbbbbmmmmmbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-18|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbkkkkbbbbbbbbbllllbbbbbbmmmmmbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-19|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbkkkkkkkbbbbbbllllbbbbbbmmmmmbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-20|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+12|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabdddddddddddddddddddddddddddddddddddddddddddddddddbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+13|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabeefffffeeeeeeeeggggeeeeeehhhhheeeeeeeeee###eeeeeebaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+14|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbiiiiibbbbbbbbjjjjbbbbbbkkkkkbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+15|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbiiiiiiibbbbbbjjjjbbbbbbkkkkkbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+16|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbiiiiibbbbbbbbjjjjbbbbbbkkkkkbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+17|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbiiiibbbbbbbbbjjjjbbbbbbkkkkkbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+18|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbiiiiiiibbbbbbjjjjbbbbbbkkkkkbbbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+19|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbblmmmmllllllllllmllllllllllmllllllllllmllllllbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+20|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 21|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 22|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 23|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

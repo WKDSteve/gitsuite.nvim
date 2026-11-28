@@ -16,11 +16,11 @@ mode: n
 11|~                               │ │ Yank path             y │ │
 12|~                               │ │ Remove from page      x │ │
 13|~                            ╭──│ ╰─────────────────────────╯ │2 repos · 1 dirty────────────╮
-14|~                            │  │ ╭─ Whole dashboard ───────╮ │sh  │  P Pull  │  ? Keys     │
-15|~                            │  │ │ Fetch all            gf │ │     STATE      LAST COMMIT  │
-16|~                            │  │ │ Pull all…            gP │ │     clean          ###      │
-17|~                            │  │ │ Push all             gp │ │   dirty (1)        ###      │
-18|~                            ╰──│ │ Update all           gu │ │─────────────────────────────╯
+14|~                            │  │ ╭─ Whole dashboard ───────╮ │     STATE      LAST COMMIT  │
+15|~                            │  │ │ Fetch all            gf │ │     clean          ###      │
+16|~                            │  │ │ Pull all…            gP │ │   dirty (1)        ###      │
+17|~                            ╰──│ │ Push all             gp │ │sh  │  P Pull  │  ? Keys ────╯
+18|~                               │ │ Update all           gu │ │
 19|~                               │ │ Sync pending         gs │ │
 20|~                               │ │ Sync all             gS │ │
 21|~                               │ │ Export…               E │ │
@@ -47,11 +47,11 @@ mode: n
 11|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbagcggggggggggggggggggggggghgcgabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 12|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbagcggggggggggggggggggggggghgcgabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 13|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgggacccccccccccccccccccccccccccccaiiiiiiiiiiiiiiiiigggggggggggggbbbbbbbbbbbbbbbbbbbbbbbbbbb
-14|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgjjacccccccccccccccccccccccccccccajjjjjjjkkjjjjjjjjjkkjjjjjjjjjgbbbbbbbbbbbbbbbbbbbbbbbbbbb
-15|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgllagcgggggggggggggggggggggghhgcgalllllllllllllllllllllllllllgggbbbbbbbbbbbbbbbbbbbbbbbbbbb
-16|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgmmagcgggggggggggggggggggggghhgcgammmmmnnnnnmmmmmmmmmm###mmmmmmgbbbbbbbbbbbbbbbbbbbbbbbbbbb
-17|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgggagcgggggggggggggggggggggghhgcgagggooooooooogggggggg###gggggggbbbbbbbbbbbbbbbbbbbbbbbbbbb
-18|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgggagcgggggggggggggggggggggghhgcgaggggggggggggggggggggggggggggggbbbbbbbbbbbbbbbbbbbbbbbbbbb
+14|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgjjacccccccccccccccccccccccccccccajjjjjjjjjjjjjjjjjjjjjjjjjjjjjgbbbbbbbbbbbbbbbbbbbbbbbbbbb
+15|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgkkagcgggggggggggggggggggggghhgcgakkkkklllllkkkkkkkkkk###kkkkkkgbbbbbbbbbbbbbbbbbbbbbbbbbbb
+16|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgggagcgggggggggggggggggggggghhgcgagggmmmmmmmmmgggggggg###gggggggbbbbbbbbbbbbbbbbbbbbbbbbbbb
+17|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbgggagcgggggggggggggggggggggghhgcgannnnnnnannnnnnnnnnannnnnngggggbbbbbbbbbbbbbbbbbbbbbbbbbbb
+18|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbagcgggggggggggggggggggggghhgcgabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 19|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbagcgggggggggggggggggggggghhgcgabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 20|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbagcgggggggggggggggggggggghhgcgabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 21|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbagcggggggggggggggggggggggghgcgabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
@@ -62,5 +62,5 @@ mode: n
 26|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 27|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 28|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-29|pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-30|qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+29|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+30|pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp

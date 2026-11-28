@@ -118,6 +118,9 @@ default), or a configured `dashboard.groups` page. Row/marked-set/whole-
 page push, pull, fetch and sync (`p`/`P`/`f`/`gp`/`gP`/`gf`/`gu`/`gS`/`gs`), page
 navigation (`<C-l>`/`<C-h>`), and per-page path add/remove (`a`/`x`) --
 moved here from reposcope.nvim's former `:Reposcope dashboard`/`update`.
+The column headings are the window's 'winbar' and stay in view while the
+rows scroll (also sideways); the key legend is the popup's bottom border, or
+the window's 'statusline' with --out=buffer/split/vsplit (`?` lists all keys).
 See docs/BINDINGS.md for the full key table, docs/configuration.md for
 `dashboard.*`, and docs/scope.md for why this one scope is different.
 

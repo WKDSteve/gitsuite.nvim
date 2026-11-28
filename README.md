@@ -34,7 +34,8 @@ implementation where that pays off (merge-conflict resolution, blame,
 browse), thin adapters where it does not (gitsigns' hunk engine, neogit's
 staging UI, diffview, the real `lazygit` TUI in a float). Plus `:Git
 dashboard`, a multi-repo git-status panel across a whole folder of clones,
-with push/pull/fetch per row, per marked set, or for the whole folder —
+with push/pull/fetch per row, per marked set, or for the whole folder (its
+column headings stay in view while the rows scroll) —
 moved here from
 [reposcope.nvim](https://github.com/WKDSteve/reposcope.nvim), which
 stays scoped to GitHub/GitLab/Codeberg discovery. And `:Git plugins`: after a

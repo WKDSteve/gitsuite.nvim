@@ -95,9 +95,16 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 Not part of the table above — `:Git dashboard`'s own row/mark/batch/page
 keys, set on its buffer only, declared in one table in
 [`features/dashboard/view.lua`](../lua/gitsuite/features/dashboard/view.lua)
-(which also generates the panel's `winbar` legend and the `?` cheatsheet,
+(which also generates the panel's key legend and the `?` cheatsheet,
 so the three can't drift apart), moved here unchanged from reposcope.nvim's
 former `:Reposcope dashboard`.
+
+The panel's `winbar` holds the column headings (REPOSITORY, BRANCH, SYNC,
+STATE, …), so they stay in view while the rows scroll, also sideways. The key
+legend sits in the popup's bottom border; with `--out=buffer|split|vsplit` it
+is the window's statusline, which Neovim shows with `laststatus=3` only while
+the dashboard is the current window and with `laststatus=0` not at all — `?`
+lists every key either way.
 
 | Key | Mode | Action |
 | --- | --- | --- |

@@ -25,8 +25,10 @@
 --- action reports success/failure via notification and then re-reads just
 --- that repository's status (`utils.repo_dashboard.dashboard_one`) and redraws the
 --- table in place, so ahead/behind counts and dirty state stay current
---- without re-scanning the whole directory. A one-line legend of these keys
---- is shown in the window's `winbar`.
+--- without re-scanning the whole directory. The window's `winbar` holds the
+--- column header, so it stays in view while the rows scroll (`M.header`); a
+--- one-line legend of these keys is the popup's border footer, or the
+--- `statusline` of a buffer/split dashboard (`M.legend`).
 ---
 --- Those same three keys are also the batch: `m` marks the row under the
 --- cursor (or, over a Visual selection, every row it spans) and while
@@ -602,13 +604,14 @@ end
 
 ---@private
 ---@internal
----Resolves the dashboard row under the cursor to its record. Line 1 is always
----the header (see `M.render`), so the record index is `cursor_line - 1`.
+---Resolves the dashboard row under the cursor to its record. The column header
+---lives in the window's `winbar` (see `M.header`), not in the buffer, so
+---buffer line N holds record N.
 ---@param records RepoDashboardRecord[]
 ---@return RepoDashboardRecord|nil
 local function _record_at_cursor(records)
   local line = vim.api.nvim_win_get_cursor(0)[1]
-  return records[line - 1]
+  return records[line]
 end
 
 ---@private
@@ -914,6 +917,32 @@ end
 
 ---@private
 ---@internal
+---Writes a table from `M.render` into a dashboard buffer: the rows go into the
+---buffer, the column header (line 1 of what `M.render` returns) goes into
+---`b:gitsuite_dashboard_header`, where the window's `winbar` reads it (see
+---`M.header`). A header kept as a buffer line scrolled away with the rows, and
+---the cursor could stand on it.
+---@param bufnr integer
+---@param lines string[] What `M.render` returned, header first
+---@param highlights DashboardHighlight[] Its highlights, row 0 being the header
+---@return nil
+local function _set_table(bufnr, lines, highlights)
+  if not vim.api.nvim_buf_is_valid(bufnr) then return end
+  local rows, hls = {}, {}
+  for i = 2, #lines do
+    rows[#rows + 1] = lines[i]
+  end
+  for _, h in ipairs(highlights) do
+    if h.row > 0 then
+      hls[#hls + 1] = { row = h.row - 1, col = h.col, end_col = h.end_col, hl = h.hl }
+    end
+  end
+  vim.b[bufnr].gitsuite_dashboard_header = lines[1] or ""
+  _set_buffer_lines(bufnr, rows, hls)
+end
+
+---@private
+---@internal
 ---Widest display cell any of `lines` needs, plus the two-cell margin
 ---`lib.nvim.window.make_scratch` itself gives a float whose width was never
 ---given explicitly -- mirrored here so a *resize* ends up exactly as wide as
@@ -927,6 +956,11 @@ local function _content_width(lines)
   end
   return w + 2
 end
+
+---Forward declaration: the legend is built from `ROW_KEYMAPS`, defined far
+---below, but `_resize_float` stamps it into the popup's footer.
+---@type fun(width: integer): { [1]: string, [2]: string }[], integer
+local _legend_chunks
 
 ---@private
 ---@internal
@@ -954,15 +988,25 @@ local function _resize_float(winid, lines, title)
   local width = _content_width(lines)
   if title then width = math.max(width, vim.fn.strdisplaywidth(title)) end
   width = math.max(1, math.min(width, vim.o.columns - 4))
-  -- +1 accounts for the winbar legend, which otherwise eats one row of
-  -- content out of a height sized exactly to the number of dashboard lines
-  -- (see `show_popup`'s own fresh-open height, which this mirrors).
-  local height = math.max(1, math.min(#lines + 1, vim.o.lines - 4))
+  -- `lines` is `M.render`'s output, header first: the header is drawn in the
+  -- winbar, so the rows plus the winbar are exactly `#lines` high (see
+  -- `show_popup`'s own fresh-open height, which this mirrors).
+  local height = math.max(1, math.min(#lines, vim.o.lines - 4))
   cfg.width = width
   cfg.height = height
   cfg.row = math.max(0, math.floor((vim.o.lines - height) / 2 - 1))
   cfg.col = math.max(0, math.floor((vim.o.columns - width) / 2))
   pcall(vim.api.nvim_win_set_config, winid, cfg)
+  -- The key legend goes into the bottom border: the winbar holds the column
+  -- header, and a float has no statusline. Re-fitted here because this is
+  -- where every popup path settles its width. A float without a border has
+  -- no footer to give (Neovim refuses one), hence the separate, guarded call.
+  local chunks = _legend_chunks(width)
+  if #chunks > 0 then
+    table.insert(chunks, 1, { " ", HL.muted })
+    chunks[#chunks + 1] = { " ", HL.muted }
+    pcall(vim.api.nvim_win_set_config, winid, { footer = chunks, footer_pos = "center" })
+  end
 end
 
 ---@private
@@ -975,7 +1019,7 @@ local function _draw(bufnr, records)
   local win = vim.fn.bufwinid(bufnr)
   local cursor = (win ~= -1) and vim.api.nvim_win_get_cursor(win) or nil
   local lines, hls = M.render(records)
-  _set_buffer_lines(bufnr, lines, hls)
+  _set_table(bufnr, lines, hls)
   if cursor then pcall(vim.api.nvim_win_set_cursor, win, cursor) end
 
   -- A float's title is stamped once at open, but the summary it carries counts
@@ -1065,7 +1109,7 @@ end
 ---@private
 ---@internal
 ---Sets or clears the mark on every record whose row falls inside [first, last].
----Line 1 is the header, so row N holds record N-1 (see `_record_at_cursor`).
+---Buffer line N holds record N (see `_record_at_cursor`).
 ---@param records RepoDashboardRecord[]
 ---@param first integer First buffer line, 1-based
 ---@param last integer Last buffer line, 1-based
@@ -1075,7 +1119,7 @@ local function _mark_rows(records, first, last, marked)
   local value = marked or nil
   local changed = 0
   for line = first, last do
-    local record = records[line - 1]
+    local record = records[line]
     if record and _marks[record.path] ~= value then
       _marks[record.path] = value
       changed = changed + 1
@@ -1115,8 +1159,7 @@ end
 ---@param action_fn fun(repo: string, on_done: GitSuiteDashboardActionDone): nil One of `repo_actions.push/pull/fetch`
 ---@return nil
 local function _run_row_action(bufnr, records, verb, action_fn)
-  local line = vim.api.nvim_win_get_cursor(0)[1]
-  local idx = line - 1
+  local idx = vim.api.nvim_win_get_cursor(0)[1]
   local record = records[idx]
   if not record then return end
   if _pending[record.path] then
@@ -1771,7 +1814,7 @@ local function _switch_page(ctx, delta)
       -- The rows on screen (`ctx.records`, filled in place), not the scan's
       -- own table: a re-read or re-sort changes only those, and `reopen()`
       -- must show them, not the stale, unsorted scan.
-      _last_view = { records = ctx.records, opts = new_opts, line = 2 }
+      _last_view = { records = ctx.records, opts = new_opts, line = 1 }
       _redraw(ctx.bufnr, ctx.records)
       notify(
         ("Loaded %s: %d repositor%s"):format(
@@ -1984,7 +2027,7 @@ local ROW_KEYMAPS = {
     keys = { "r" },
     desc = "Re-read the repository under cursor",
     run = function(ctx)
-      local idx = vim.api.nvim_win_get_cursor(0)[1] - 1
+      local idx = vim.api.nvim_win_get_cursor(0)[1]
       if ctx.records[idx] then _refresh_row(ctx.bufnr, ctx.records, idx) end
     end,
   },
@@ -2120,30 +2163,26 @@ end
 ---Separator between two legend entries, and its width in display cells.
 local LEGEND_SEP_W = 5
 
----@private
----@internal
----Builds the winbar legend from `ROW_KEYMAPS`, so it can never list a key that
----isn't actually bound. Keys are highlighted separately from their labels via
----`%#Group#` items, which the winbar understands natively.
+---Builds the key legend from `ROW_KEYMAPS`, so it can never list a key that
+---isn't actually bound, as `{ text, hl_group }` chunks: the popup draws them as
+---its border's `footer`, a split or buffer window as its `statusline` (see
+---`_legend` below). The winbar holds the column header instead (`M.header`).
 ---
----Fitted to `width` rather than emitted whole: a legend longer than the window
----is truncated by Neovim itself, which cuts it *from the left* and marks the
----cut with a bare `<` — so the overflow silently ate `<CR> README` and `m Mark`,
----the two entries most worth showing, and left a stray `<` in their place.
----Entries are therefore dropped from the right until the line fits, except the
----last one (`? Keys`), which is pinned because it is how everything dropped
----here is still reachable.
----
----What is left is then centred, so the gap before the first entry and the gap
----after the last one match.
+---Fitted to `width` rather than emitted whole: a statusline longer than the
+---window is truncated by Neovim itself, which cuts it *from the left* and marks
+---the cut with a bare `<` — so the overflow silently ate `<CR> README` and
+---`m Mark`, the two entries most worth showing. Entries are therefore dropped
+---from the right until the line fits, except the last one (`? Keys`), which is
+---pinned because it is how everything dropped here is still reachable.
 ---@param width integer Window width in display cells
----@return string
-local function _legend(width)
+---@return { [1]: string, [2]: string }[] chunks
+---@return integer used Display width of the chunks
+_legend_chunks = function(width)
   local labels = {}
   for _, entry in ipairs(ROW_KEYMAPS) do
     if entry.label then labels[#labels + 1] = entry.label end
   end
-  if #labels == 0 then return "" end
+  if #labels == 0 then return {}, 0 end
 
   local pinned = table.remove(labels)
   local used = vim.fn.strdisplaywidth(pinned)
@@ -2158,22 +2197,44 @@ local function _legend(width)
   end
   kept[#kept + 1] = pinned
 
-  local rendered = {}
+  local chunks = {}
   for i, label in ipairs(kept) do
     local key, text = label:match("^(%S+)%s+(.*)$")
-    rendered[i] = ("%%#%s#%s %%#%s#%s"):format(HL.pending, key, HL.muted, text)
+    if i > 1 then chunks[#chunks + 1] = { "  │  ", HL.muted } end
+    chunks[#chunks + 1] = { key, HL.pending }
+    chunks[#chunks + 1] = { " " .. text, HL.muted }
   end
-
-  local lead = math.max(2, math.floor((width - used) / 2))
-  return (" "):rep(lead) .. table.concat(rendered, ("%%#%s#  │  "):format(HL.muted))
+  return chunks, used
 end
 
----The winbar legend for the window Neovim is currently drawing.
+---@private
+---@internal
+---The legend as a `statusline` string (`%#Group#` items), centred, so the gap
+---before the first entry and the gap after the last one match.
+---@param width integer Window width in display cells
+---@return string
+local function _legend(width)
+  local chunks, used = _legend_chunks(width)
+  if #chunks == 0 then return "" end
+  local parts = {}
+  for _, c in ipairs(chunks) do
+    parts[#parts + 1] = ("%%#%s#%s"):format(c[2], (c[1]:gsub("%%", "%%%%")))
+  end
+  local lead = math.max(2, math.floor((width - used) / 2))
+  return (" "):rep(lead) .. table.concat(parts)
+end
+
+---The key legend for the window Neovim is currently drawing: the `statusline`
+---of a split or buffer dashboard (a popup carries it in its border's footer
+---instead, see `_resize_float`).
 ---
----Public only because the `winbar` option has to name something callable from
----Vimscript: it is set to a `%!` expression rather than to a fixed string, so
----the legend re-fits itself when the window is resized instead of being frozen
----at the width the dashboard happened to open with.
+---Public only because the `statusline` option has to name something callable
+---from Vimscript: it is set to a `%!` expression rather than to a fixed string,
+---so the legend re-fits itself when the window is resized instead of being
+---frozen at the width the dashboard happened to open with. Shown wherever
+---Neovim draws this window's statusline: with `laststatus=3` only while the
+---dashboard is the current window, with `laststatus=0` never (`?` lists every
+---key either way).
 ---@return string
 function M.legend()
   local win = vim.g.statusline_winid
@@ -2181,8 +2242,51 @@ function M.legend()
   return _legend(vim.api.nvim_win_get_width(win))
 end
 
+---The `statusline` value installed on split and buffer dashboard windows.
+local LEGEND_BAR = "%!v:lua.require'gitsuite.features.dashboard.view'.legend()"
+
+---@private
+---@internal
+---The column header as the winbar of `win` shows it: `header` scrolled
+---sideways by the window's `leftcol` and indented by its `textoff` (number and
+---sign columns), so every heading stays over its own column, and cut to the
+---window's width — a winbar longer than the window is cut by Neovim *from the
+---left*, behind a `<`, which would shift every heading off its column.
+---@param header string The header line `M.render` returned
+---@param win integer
+---@return string
+local function _header_bar(header, win)
+  local info = vim.fn.getwininfo(win)[1]
+  local textoff = info and info.textoff or 0
+  local leftcol = vim.api.nvim_win_call(win, function()
+    return vim.fn.winsaveview().leftcol
+  end)
+  local room = math.max(vim.api.nvim_win_get_width(win) - textoff, 0)
+  -- Display cells, not bytes: the headings are ASCII today, but a cut through
+  -- a multibyte character would draw garbage.
+  local shown = vim.fn.strcharpart(header, leftcol, room)
+  return (" "):rep(textoff) .. ("%%#%s#"):format(HL.header) .. shown:gsub("%%", "%%%%")
+end
+
+---The column header for the window Neovim is currently drawing — the `winbar`
+---of every interactive dashboard window. A buffer line would scroll away with
+---the rows; the winbar stays at the top of the window.
+---
+---Public only because the `winbar` option has to name something callable from
+---Vimscript (see `M.legend`). The header itself comes from the buffer (written
+---by `_set_table` on every redraw), so `s`, `R` and a column that appears or
+---disappears are picked up on the next redraw without anything else to update.
+---@return string
+function M.header()
+  local win = vim.g.statusline_winid
+  if not (win and vim.api.nvim_win_is_valid(win)) then win = vim.api.nvim_get_current_win() end
+  local header = vim.b[vim.api.nvim_win_get_buf(win)].gitsuite_dashboard_header
+  if type(header) ~= "string" then return "" end
+  return _header_bar(header, win)
+end
+
 ---The `winbar` value installed on every interactive dashboard window.
-local WINBAR = "%!v:lua.require'gitsuite.features.dashboard.view'.legend()"
+local WINBAR = "%!v:lua.require'gitsuite.features.dashboard.view'.header()"
 
 -- ── Context menu (<RightMouse>) ──────────────────────────────────────────
 -- Right-click opens a menu built entirely from `ROW_KEYMAPS` itself (via
@@ -2340,8 +2444,9 @@ local function _dashboard_context_menu(ctx)
   else
     local ok, pos = pcall(vim.fn.getmousepos)
     if ok and type(pos) == "table" and pos.winid == vim.api.nvim_get_current_win() then
-      local idx = pos.line - 1
-      if ctx.records[idx] then pcall(vim.api.nvim_win_set_cursor, pos.winid, { pos.line, 0 }) end
+      if ctx.records[pos.line] then
+        pcall(vim.api.nvim_win_set_cursor, pos.winid, { pos.line, 0 })
+      end
     end
   end
 
@@ -2432,7 +2537,7 @@ local function _live_redraw()
   end
   local lines, hls = M.render(records)
   _resize_float(_live.surf.winid, lines)
-  _set_buffer_lines(_live.surf.bufnr, lines, hls)
+  _set_table(_live.surf.bufnr, lines, hls)
   local done = 0
   for _, r in ipairs(records) do
     if not r.unscanned then done = done + 1 end
@@ -2526,7 +2631,7 @@ local function show_popup(lines, hls, records)
     _live = nil
     local title = M.summary(records)
     _resize_float(surf.winid, lines, title)
-    _set_buffer_lines(surf.bufnr, lines, hls)
+    _set_table(surf.bufnr, lines, hls)
     surf:set_title(title)
     _attach_row_keymaps(surf.bufnr, records, function()
       surf:close()
@@ -2543,17 +2648,16 @@ local function show_popup(lines, hls, records)
     nice_quit = true,
     enter = true,
     focusable = true,
-    -- +1 accounts for the winbar legend, which otherwise eats one row of
-    -- content out of a height sized exactly to the number of dashboard lines
-    -- (make_scratch still clamps this to the editor's available height).
-    height = #lines + 1,
+    -- The header line moves into the winbar, so the rows plus the winbar are
+    -- exactly `#lines` high (make_scratch still clamps this to the editor).
+    height = #lines,
     wo = { wrap = false, cursorline = true, winbar = WINBAR },
   })
   if not surf then return end
   -- `make_scratch` sizes by the lines alone; a title wider than them (a long
   -- page name, a running batch's "fetch 1/6") would open cut off.
   _resize_float(surf.winid, lines, title)
-  _set_buffer_lines(surf.bufnr, lines, hls)
+  _set_table(surf.bufnr, lines, hls)
   _attach_row_keymaps(surf.bufnr, records, function()
     surf:close()
   end)
@@ -2577,10 +2681,11 @@ local function show_buffer(lines, hls, records)
     vim.bo[bufnr].filetype = "gitsuite-dashboard"
   end
 
-  _set_buffer_lines(bufnr, lines, hls)
+  _set_table(bufnr, lines, hls)
   vim.bo[bufnr].modifiable = false
   vim.api.nvim_win_set_buf(0, bufnr)
   vim.api.nvim_set_option_value("winbar", WINBAR, { win = 0 })
+  vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = 0 })
   _attach_row_keymaps(bufnr, records)
 end
 
@@ -2597,8 +2702,9 @@ local function show_split(lines, hls, vertical, records)
     filetype = "gitsuite-dashboard",
     split = vertical and "right" or "below",
   })
-  _set_buffer_lines(bufnr, lines, hls)
+  _set_table(bufnr, lines, hls)
   vim.api.nvim_set_option_value("winbar", WINBAR, { win = winid })
+  vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = winid })
   _attach_row_keymaps(bufnr, records)
 end
 
@@ -2757,7 +2863,7 @@ function M.show(records, opts)
     _discovery_order = _discovery_ranks(records)
     _sort_index = 1
   end
-  _last_view = { records = records, opts = opts, line = (_last_view or {}).line or 2 }
+  _last_view = { records = records, opts = opts, line = (_last_view or {}).line or 1 }
   local lines, hls = M.render(records)
 
   -- Only the interactive backends open/focus a dashboard window at all --

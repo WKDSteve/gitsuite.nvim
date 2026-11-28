@@ -1,6 +1,6 @@
 testing.nvim screen v1
 size: 120x30
-cursor: 18,32
+cursor: 17,32
 mode: n
 --- text
 01|
@@ -16,14 +16,14 @@ mode: n
 11|~
 12|~
 13|~                            ╭────────────GitSuite Dashboard — 2 repos · 1 dirty────────────╮
-14|~                            │    <CR> Open  │  m Mark  │  p Push  │  P Pull  │  ? Keys     │
-15|~                            │  REPOSITORY  BRANCH     SYNC         STATE      LAST COMMIT  │
-16|~                            │  alpha        main   no upstream     clean          ###      │
-17|~                            │╭─Export all to─╮in   no upstream   dirty (1)        ###      │
-18|~                            ╰│Clipboard      │─────────────────────────────────────────────╯
-19|~                             │New buffer     │
-20|~                             │File           │
-21|~                             ╰───────────────╯
+14|~                            │  REPOSITORY  BRANCH     SYNC         STATE      LAST COMMIT  │
+15|~                            │  alpha        main   no upstream     clean          ###      │
+16|~                            │╭─Export all to─╮in   no upstream   dirty (1)        ###      │
+17|~                            ╰│Clipboard      │ m Mark  │  p Push  │  P Pull  │  ? Keys ────╯
+18|~                             │New buffer     │
+19|~                             │File           │
+20|~                             ╰───────────────╯
+21|~
 22|~
 23|~
 24|~
@@ -47,14 +47,14 @@ mode: n
 11|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 12|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 13|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbccccccccccccccccccccccccccccccccccccccbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaa
-14|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabddddeeeeedddddddddeedddddddddeedddddddddeedddddddddeedddddddddbaaaaaaaaaaaaaaaaaaaaaaaaaaa
-15|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbbbaaaaaaaaaaaaaaaaaaaaaaaaaaa
-16|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabgghhhhhggggggggiiiigggggggggggggggggggjjjjjgggggggggg###ggggggbaaaaaaaaaaaaaaaaaaaaaaaaaaa
-17|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbcccccccccccccbbkkbbbbbbbbbbbbbbbbblllllllllbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaa
-18|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabbmmmmmmmmmmmmmmmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaa
+14|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddbaaaaaaaaaaaaaaaaaaaaaaaaaaa
+15|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabeefffffeeeeeeeeggggeeeeeeeeeeeeeeeeeeehhhhheeeeeeeeee###eeeeeebaaaaaaaaaaaaaaaaaaaaaaaaaaa
+16|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbcccccccccccccbbiibbbbbbbbbbbbbbbbbjjjjjjjjjbbbbbbbb###bbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaa
+17|aaaaaaaaaaaaaaaaaaaaaaaaaaaaabbkkkkkkkkkkkkkkkblmllllllllllmllllllllllmllllllllllmllllllbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaa
+18|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 19|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 20|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-21|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+21|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 22|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 23|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 24|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

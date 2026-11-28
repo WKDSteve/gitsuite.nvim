@@ -214,9 +214,9 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     assert.truthy(view.summary({}):find("fetch 0/3", 1, true), view.summary({}))
 
     -- r2 is still queued, r1 is being fetched: both refuse, nothing starts.
-    press("P", 3)
-    assert.truthy(last_message():find("r2: still queued", 1, true), last_message())
     press("P", 2)
+    assert.truthy(last_message():find("r2: still queued", 1, true), last_message())
+    press("P", 1)
     assert.truthy(last_message():find("r1: the bulk fetch is running on it", 1, true))
     assert.same({ "fetch /fake/r1" }, calls)
 
@@ -226,13 +226,13 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     end, "r1 done, r2 fetching")
 
     -- r1 is done: its pull runs while the bulk still fetches r2.
-    press("P", 2)
+    press("P", 1)
     assert.same({ "fetch /fake/r1", "fetch /fake/r2", "pull /fake/r1" }, calls)
     assert.equals(2, max_total, "the pull ran alongside the bulk fetch")
     assert.truthy(row_text("r1"):find("pull...", 1, true), row_text("r1"))
 
     -- The lock: a second action on r1 while its pull runs is refused.
-    press("f", 2)
+    press("f", 1)
     assert.truthy(last_message():find("r1: pull already running", 1, true), last_message())
 
     release("fetch /fake/r2", false)
@@ -265,7 +265,7 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
       return state.phase("/fake/r1") == "done"
     end, "r1 done")
     assert.is_not.equal("done", state.phase("/fake/r4"), "the bulk is still running")
-    press("P", 2)
+    press("P", 1)
     assert.equals("pull /fake/r1", calls[#calls])
 
     wait_for(function()
@@ -322,7 +322,7 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
 
     press("s")
     assert.truthy(last_message():find("Cannot re-sort while a bulk fetch", 1, true), last_message())
-    assert.truthy(row_text("r2") ~= "" and vim.fn.getbufline(bufnr(), 2)[1]:find("r2", 1, true))
+    assert.truthy(row_text("r2") ~= "" and vim.fn.getbufline(bufnr(), 1)[1]:find("r2", 1, true))
 
     press("<Right>")
     assert.truthy(last_message():find("Cannot switch pages while a bulk fetch", 1, true))
@@ -1014,8 +1014,8 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
 
     vim.api.nvim_buf_delete(bufnr(), { force = true })
     assert.is_true(view.reopen())
-    assert.equals(2, line_of("ra"))
-    assert.equals(4, line_of("rc"))
+    assert.equals(1, line_of("ra"))
+    assert.equals(3, line_of("rc"))
     assert.truthy(row_text("rb"):find("↓2", 1, true), row_text("rb"))
   end)
 
@@ -1053,9 +1053,9 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     wait_for(function()
       return row_text("rc"):find("↓7", 1, true) ~= nil
     end, "rc re-read stored")
-    assert.equals(2, line_of("ra"))
-    assert.equals(3, line_of("rb"))
-    assert.equals(4, line_of("rc"))
+    assert.equals(1, line_of("ra"))
+    assert.equals(2, line_of("rb"))
+    assert.equals(3, line_of("rc"))
   end)
 
   -- Same review: a page reload while that re-read was in flight put the old
@@ -1084,8 +1084,8 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     held["/fake/r1"]()
     vim.wait(50)
     assert.equals("", row_text("r1"))
-    assert.equals(2, line_of("rc"))
-    assert.equals(3, line_of("ra"))
+    assert.equals(1, line_of("rc"))
+    assert.equals(2, line_of("ra"))
   end)
 
   -- GS: gitsuite.nvim/dashboard-sortierung-zurueck-auf-fundreihenfolge-zeigt-wiede
@@ -1104,9 +1104,9 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     for _ = 1, 4 do
       press("s") -- name, state, age, back to discovery
     end
-    assert.equals(2, line_of("rc"))
-    assert.equals(3, line_of("ra"))
-    assert.equals(4, line_of("rb"))
+    assert.equals(1, line_of("rc"))
+    assert.equals(2, line_of("ra"))
+    assert.equals(3, line_of("rb"))
     assert.truthy(row_text("rb"):find("↓7", 1, true), row_text("rb"))
   end)
 
@@ -1158,6 +1158,8 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
         for _, l in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
           w = math.max(w, vim.fn.strdisplaywidth(l))
         end
+        -- the column header, drawn in the winbar
+        w = math.max(w, vim.fn.strdisplaywidth(vim.b[buf].gitsuite_dashboard_header or ""))
         local want = math.max(w + 2, vim.fn.strdisplaywidth(title()))
         assert.equals(want, vim.api.nvim_win_get_config(win).width, what)
       end
@@ -1238,6 +1240,8 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
         for _, l in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
           w = math.max(w, vim.fn.strdisplaywidth(l))
         end
+        -- the column header, drawn in the winbar
+        w = math.max(w, vim.fn.strdisplaywidth(vim.b[buf].gitsuite_dashboard_header or ""))
         assert.is_true(vim.fn.strdisplaywidth(t) > w + 2, what .. ": title not wider than table")
         assert.equals(vim.fn.strdisplaywidth(t), vim.api.nvim_win_get_config(win).width, what)
         assert.is_nil(t:find("^<"), what .. ": " .. t)
@@ -1250,7 +1254,7 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
       end
 
       assert_title_fits("at open")
-      vim.api.nvim_win_set_cursor(win, { 2, 0 })
+      vim.api.nvim_win_set_cursor(win, { 1, 0 })
       press_here("m")
       assert.truthy(title():find("1 marked", 1, true), title())
       assert_title_fits("after a mark")
@@ -1337,10 +1341,10 @@ describe("gitsuite.features.dashboard.view: live popup", function()
       assert.truthy(text():find("r1", 1, true), text())
       assert.truthy(text():find("r2", 1, true), text())
       assert.truthy(text():find("scanning", 1, true), text())
-      -- Sized for the final row count right away (header + 2 rows, +1 for
-      -- the winbar legend): nothing still unread can grow the table
+      -- Sized for the final row count right away (2 rows under the header
+      -- in the winbar): nothing still unread can grow the table
       -- lengthwise once it does come back.
-      assert.equals(4, vim.api.nvim_win_get_config(winid).height)
+      assert.equals(3, vim.api.nvim_win_get_config(winid).height)
       -- Regression: the window used to stay sized for its one-line
       -- "Scanning repositories ..." placeholder forever -- wide enough for
       -- that short line, but not for the table, which goes on growing while
@@ -1486,9 +1490,9 @@ describe("gitsuite.features.dashboard.view: context menu", function()
 
   it("a click on a row moves the cursor there and offers that repository's own actions", function()
     view.show({ rec("r1"), rec("r2") }, { output = "buffer" })
-    -- Line 1 is the header, so line 3 is r2's row (see `_mark_rows`'s own doc).
+    -- Line 2 is r2's row: buffer line N holds record N (see `_mark_rows`).
     vim.fn.getmousepos = function()
-      return { winid = vim.api.nvim_get_current_win(), line = 3, column = 1 }
+      return { winid = vim.api.nvim_get_current_win(), line = 2, column = 1 }
     end
     vim.fn.mode = function()
       return "n"
@@ -1496,7 +1500,7 @@ describe("gitsuite.features.dashboard.view: context menu", function()
 
     local items = captured_get_items()
 
-    assert.equals(3, vim.api.nvim_win_get_cursor(0)[1], "cursor moved to the clicked row")
+    assert.equals(2, vim.api.nvim_win_get_cursor(0)[1], "cursor moved to the clicked row")
     local names = item_names(items)
     for _, expected in ipairs({ "Open", "Push", "Pull", "Fetch", "Status", "Mark" }) do
       assert.truthy(
@@ -1516,7 +1520,7 @@ describe("gitsuite.features.dashboard.view: context menu", function()
     state.set_phase("/fake/r1", "fetching")
 
     vim.fn.getmousepos = function()
-      return { winid = vim.api.nvim_get_current_win(), line = 2, column = 1 }
+      return { winid = vim.api.nvim_get_current_win(), line = 1, column = 1 }
     end
     vim.fn.mode = function()
       return "n"
@@ -1534,15 +1538,15 @@ describe("gitsuite.features.dashboard.view: context menu", function()
     -- Mark r1 and r2 through the real `m` key, exactly as a user would.
     for _, m in ipairs(vim.api.nvim_buf_get_keymap(bufnr(), "n")) do
       if m.lhs == "m" then
-        vim.api.nvim_win_set_cursor(0, { 2, 0 })
+        vim.api.nvim_win_set_cursor(0, { 1, 0 })
         m.callback()
-        vim.api.nvim_win_set_cursor(0, { 3, 0 })
+        vim.api.nvim_win_set_cursor(0, { 2, 0 })
         m.callback()
       end
     end
 
     vim.fn.getmousepos = function()
-      return { winid = vim.api.nvim_get_current_win(), line = 4, column = 1 }
+      return { winid = vim.api.nvim_get_current_win(), line = 3, column = 1 }
     end
     vim.fn.mode = function()
       return "n"
@@ -1572,7 +1576,7 @@ describe("gitsuite.features.dashboard.view: context menu", function()
       return "v"
     end
     vim.fn.line = function(what)
-      return what == "v" and 2 or 3 -- lines 2..3: r1 and r2
+      return what == "v" and 1 or 2 -- lines 1..2: r1 and r2
     end
 
     local items = captured_get_items()
@@ -1584,7 +1588,7 @@ describe("gitsuite.features.dashboard.view: context menu", function()
       return "n"
     end
     vim.fn.getmousepos = function()
-      return { winid = vim.api.nvim_get_current_win(), line = 4, column = 1 }
+      return { winid = vim.api.nvim_get_current_win(), line = 3, column = 1 }
     end
     local later = captured_get_items()
     assert.equals("2 marked repositories", later[1].name)
@@ -1600,7 +1604,7 @@ describe("gitsuite.features.dashboard.view: context menu", function()
       saved_loaded = package.loaded["filetree"]
       saved_preload = package.preload["filetree"]
       vim.fn.getmousepos = function()
-        return { winid = vim.api.nvim_get_current_win(), line = 3, column = 1 }
+        return { winid = vim.api.nvim_get_current_win(), line = 2, column = 1 }
       end
       vim.fn.mode = function()
         return "n"
