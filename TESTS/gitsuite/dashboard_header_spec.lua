@@ -86,11 +86,15 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
     view.show(records, { output = "buffer" })
   end)
 
+  local other -- a buffer a case opened in the dashboard's window
+
   after_each(function()
     local buf = bufnr()
     pcall(vim.api.nvim_win_close, win, true)
     if buf ~= -1 then pcall(vim.api.nvim_buf_delete, buf, { force = true }) end
     pcall(vim.api.nvim_buf_delete, scratch, { force = true })
+    if other then pcall(vim.api.nvim_buf_delete, other, { force = true }) end
+    other = nil
   end)
 
   ---`m` on the line a repository is drawn on marks exactly that repository.
@@ -159,6 +163,47 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
     assert.truthy(legend:find("? Keys", 1, true), legend)
     assert.is_true(vim.fn.strdisplaywidth(legend) <= 100, legend)
   end)
+
+  it(
+    "another buffer in the dashboard's window shows no dashboard bars, and :b brings them back",
+    function()
+      local wo = function(name)
+        return vim.api.nvim_get_option_value(name, { win = win })
+      end
+      local global = function(name)
+        return vim.api.nvim_get_option_value(name, { scope = "global" })
+      end
+      assert.truthy(wo("winbar"):find("header()", 1, true), "the dashboard has its header")
+      -- The dashboard's bars are its window's own: the global values (what every other window shows) stay clean.
+      assert.is_nil(
+        global("winbar"):find("dashboard", 1, true),
+        "the global winbar: " .. global("winbar")
+      )
+      assert.is_nil(
+        global("statusline"):find("dashboard", 1, true),
+        "the global statusline: " .. global("statusline")
+      )
+      -- A buffer that was never in this window gets the window's global values, not the dashboard's local ones
+      -- (checked 2026-11-28 on Neovim 0.12: `nvim_set_option_value(..., { win = 0 })` sets the local value only).
+      vim.api.nvim_win_call(win, function()
+        vim.cmd("enew")
+        other = vim.api.nvim_get_current_buf()
+      end)
+      assert.equals(other, vim.api.nvim_win_get_buf(win), "the window shows the other buffer")
+      assert.is_nil(
+        wo("winbar"):find("dashboard", 1, true),
+        "no dashboard winbar over another buffer"
+      )
+      assert.is_nil(
+        wo("statusline"):find("dashboard", 1, true),
+        "no dashboard legend under another buffer"
+      )
+      -- Back to the dashboard in the same window: both bars again.
+      vim.api.nvim_win_set_buf(win, bufnr())
+      assert.truthy(wo("winbar"):find("header()", 1, true), "the header comes back")
+      assert.truthy(wo("statusline"):find("legend()", 1, true), "the legend comes back")
+    end
+  )
 
   it("in the popup the key legend is the border's footer, fitted to the width", function()
     view.show(records, { output = "popup" })
