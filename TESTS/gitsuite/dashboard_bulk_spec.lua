@@ -1402,6 +1402,42 @@ describe("gitsuite.features.dashboard.view: live popup", function()
       vim.api.nvim_win_close(winid, true)
     end
   )
+
+  -- Regression: the row keymaps only arrived with the finished table, so a key
+  -- pressed while the scan ran fell through to Vim's own command (`P` = put)
+  -- and raised "E21: Cannot make changes, 'modifiable' is off".
+  it("answers a dashboard key pressed during the scan with a notice, not E21", function()
+    local notify_mod = require("gitsuite.util.notify")
+    local orig_notify = notify_mod.notify
+    local messages = {}
+    notify_mod.notify = function(msg)
+      messages[#messages + 1] = msg
+    end
+    package.loaded["gitsuite.features.dashboard.view"] = nil
+    view = require("gitsuite.features.dashboard.view")
+
+    local ok, err = pcall(function()
+      assert.is_true(view.live_begin("popup"))
+      view.live_discover({ "/fake/r1", "/fake/r2" })
+      local winid = assert(dashboard_win())
+      vim.api.nvim_set_current_win(winid)
+      local bufnr = vim.api.nvim_win_get_buf(winid)
+      local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+      vim.fn.setreg('"', "pasted")
+
+      for _, keys in ipairs({ "P", "p", "x", "gf" }) do
+        messages = {}
+        -- `normal` (no `!`) goes through the buffer's mappings, like a keypress.
+        local pressed, press_err = pcall(vim.cmd, "normal " .. keys)
+        assert.is_true(pressed, keys .. ": " .. tostring(press_err))
+        assert.equals(1, #messages, keys)
+        assert.truthy(messages[1]:find("still loading", 1, true), messages[1])
+      end
+      assert.same(before, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+    end)
+    notify_mod.notify = orig_notify
+    if not ok then error(err, 0) end
+  end)
 end)
 
 -- GS: gitsuite.nvim/dashboard-kontextmenue -- <RightMouse> on the dashboard

@@ -2545,6 +2545,42 @@ local function _live_redraw()
   _live.surf:set_title(("GitSuite Dashboard — scanning %d/%d"):format(done, #records))
 end
 
+---@private
+---@internal
+---Binds every dashboard key on the live popup to a notice that the page is
+---still being read. The row keymaps only arrive with the finished table
+---(`show_popup` overwrites these with `_attach_row_keymaps`); without this,
+---`P`, `p`, `x`, ... fell through to Vim's own put/delete on the read-only
+---buffer and raised "E21: Cannot make changes, 'modifiable' is off". `?` keeps
+---working: the key help needs no rows.
+---@param bufnr integer
+---@return nil
+local function _attach_loading_keymaps(bufnr)
+  local mo = { buffer = bufnr, nowait = true }
+  for _, entry in ipairs(ROW_KEYMAPS) do
+    if entry.keys[1] ~= "?" then
+      local function refuse()
+        notify(
+          ("Dashboard is still loading -- %s is available once the scan is through"):format(
+            entry.keys[1]
+          ),
+          3
+        )
+      end
+      for _, lhs in ipairs(entry.keys) do
+        map("n", lhs, refuse, mo, entry.desc)
+        if entry.visual then map("x", lhs, refuse, mo, entry.desc) end
+      end
+    else
+      for _, lhs in ipairs(entry.keys) do
+        map("n", lhs, function()
+          entry.run({ bufnr = bufnr, records = {} })
+        end, mo, entry.desc)
+      end
+    end
+  end
+end
+
 ---Opens the live popup immediately, before anything about the scan it is
 ---about to show is known yet -- `:Git dashboard` used to read every
 ---repository before opening any window at all, which on a directory of a
@@ -2568,6 +2604,7 @@ function M.live_begin(mode)
   })
   if not surf then return false end
   _live = { surf = surf, order = {}, rows = {} }
+  _attach_loading_keymaps(surf.bufnr)
   return true
 end
 
