@@ -63,6 +63,14 @@ describe("gitsuite.features.ui.panel", function()
     return table.concat(list, "|")
   end
 
+  --- A path with its symlinks resolved: on macOS `/tmp` is `/private/tmp`, and git reports the
+  --- repository root resolved, so the panel opens the same file under the other spelling.
+  ---@param path string
+  ---@return string
+  local function resolved(path)
+    return F.path(vim.uv.fs_realpath(path) or path)
+  end
+
   local function open()
     panel.open(repo)
     wait_idle()
@@ -318,7 +326,7 @@ describe("gitsuite.features.ui.panel", function()
     vim.api.nvim_feedkeys(vim.keycode("<CR>"), "x", false)
     assert.is_nil(panel.state())
     assert.equals(origin, vim.api.nvim_get_current_win())
-    assert.equals(F.path(repo .. "/a.txt"), F.path(vim.api.nvim_buf_get_name(0)))
+    assert.equals(resolved(repo .. "/a.txt"), resolved(vim.api.nvim_buf_get_name(0)))
   end)
 
   it("one panel at a time: opening it again for the same repository keeps it", function()
@@ -403,7 +411,7 @@ describe("gitsuite.features.ui.panel", function()
     assert.is_true(ok, tostring(err))
     local win = vim.api.nvim_get_current_win()
     assert.equals("", vim.api.nvim_win_get_config(win).relative, "an ordinary window")
-    assert.equals(F.path(repo .. "/a.txt"), F.path(vim.api.nvim_buf_get_name(0)))
+    assert.equals(resolved(repo .. "/a.txt"), resolved(vim.api.nvim_buf_get_name(0)))
     assert.same(
       { "" },
       vim.api.nvim_buf_get_lines(scratch, 0, -1, false),
