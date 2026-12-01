@@ -433,9 +433,14 @@ describe("gitsuite.features.ui.panel", function()
     open()
     local root = panel.state().root
     local cwd = vim.fn.getcwd()
-    vim.cmd.lcd(vim.fn.fnameescape(F.template_root()))
+    -- The cwd is ANOTHER repository: without the rule the panel would switch to it.
+    local other = F.template_root() .. "/other"
+    F.copy(template, other)
+    vim.cmd.lcd(vim.fn.fnameescape(other))
     local ok, err = pcall(function()
       panel.open()
+      -- long enough for a switch to happen: the root query and a fresh status read
+      vim.wait(300)
       assert(vim.wait(5000, function()
         return panel.idle()
       end, 10))
