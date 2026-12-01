@@ -153,21 +153,87 @@ function M.render(by, collapsed)
   return lines, items, hls
 end
 
---- The line of the file `path` in `section`, else the header of `section`,
---- else nil: where the cursor goes back to after a redraw.
+--- The line of the file `path` in `section` (or, without a path, the header
+--- of `section`), nil when it is gone: where the cursor goes back to after a
+--- redraw.
 ---@param items Gitsuite.Panel.Item[]
 ---@param section Gitsuite.Panel.SectionId|nil
 ---@param path string|nil
 ---@return integer|nil
 function M.find_line(items, section, path)
-  local header
   for lnum, item in pairs(items) do
     if item.section == section then
-      if item.kind == "file" and path and item.entry.path == path then return lnum end
-      if item.kind == "header" then header = lnum end
+      if path and item.kind == "file" and item.entry.path == path then return lnum end
+      if not path and item.kind == "header" then return lnum end
     end
   end
-  return header
+  return nil
+end
+
+---@class Gitsuite.Panel.Spot where the cursor was before a redraw
+---@field section Gitsuite.Panel.SectionId|nil
+---@field path string|nil nil on a header
+---@field index integer|nil position of the file within its section (1-based)
+---@field lnum integer
+
+--- Where the cursor was, in terms that survive a redraw.
+---@param items Gitsuite.Panel.Item[]
+---@param lnum integer
+---@return Gitsuite.Panel.Spot
+function M.spot(items, lnum)
+  local item = items[lnum]
+  if not item then return { lnum = lnum } end
+  if item.kind == "header" then return { section = item.section, lnum = lnum } end
+  local index = 0
+  for l = lnum, 1, -1 do
+    local it = items[l]
+    if not it or it.section ~= item.section or it.kind ~= "file" then break end
+    index = index + 1
+  end
+  return { section = item.section, path = item.entry.path, index = index, lnum = lnum }
+end
+
+--- The line for `spot` after a redraw: the same file or header; when the file
+--- left its section, the file now at its position there (the last one when
+--- the section got shorter), so a run of `s` walks down a section the way it
+--- does in lazygit; when the section is gone or folded, the nearest file.
+---@param items Gitsuite.Panel.Item[]
+---@param spot Gitsuite.Panel.Spot
+---@param nlines integer
+---@return integer
+function M.locate(items, spot, nlines)
+  local exact = spot.section and M.find_line(items, spot.section, spot.path)
+  if exact then return exact end
+  if spot.section and spot.index then
+    local files = {}
+    for l = 1, nlines do
+      local it = items[l]
+      if it and it.kind == "file" and it.section == spot.section then files[#files + 1] = l end
+    end
+    if #files > 0 then return files[math.min(spot.index, #files)] end
+  end
+  return M.nearest(items, spot.lnum, nlines)
+end
+
+--- Where the cursor goes when its file left the list (staged, unstaged,
+--- discarded): the first file at or below `lnum`, else the last file above
+--- it, else the first line that stands for anything. So a run of `s` walks
+--- down the list, the way it does in lazygit.
+---@param items Gitsuite.Panel.Item[]
+---@param lnum integer
+---@param nlines integer
+---@return integer
+function M.nearest(items, lnum, nlines)
+  for l = math.max(1, lnum), nlines do
+    if items[l] and items[l].kind == "file" then return l end
+  end
+  for l = math.min(lnum - 1, nlines), 1, -1 do
+    if items[l] and items[l].kind == "file" then return l end
+  end
+  for l = 1, nlines do
+    if items[l] then return l end
+  end
+  return 1
 end
 
 --- The file items a key acts on: the file under the cursor, every file of a

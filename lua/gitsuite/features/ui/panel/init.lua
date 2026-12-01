@@ -118,7 +118,8 @@ end
 local function show_preview()
   if not valid() then return end
   local item = item_at_cursor()
-  local key = item and item.kind == "file" and (item.section .. "\0" .. item.entry.path) or nil
+  -- A line that is no file has a key of its own: `nil` is what "nothing shown yet" looks like.
+  local key = item and item.kind == "file" and (item.section .. "\0" .. item.entry.path) or "-"
   if key == S.preview_key then return end
   S.preview_key = key
   local surf = S.preview
@@ -182,18 +183,10 @@ end
 local footer_chunks
 
 --- Draw the model into the files float, keeping the cursor on the same file
---- (or its section) across the redraw.
+--- (or header) across the redraw, or on the next file where it was.
 local function draw()
   if not valid() then return end
-  local keep_section, keep_path, keep_lnum
-  if S.items then
-    local item, lnum = item_at_cursor()
-    keep_lnum = lnum
-    if item then
-      keep_section = item.section
-      keep_path = item.kind == "file" and item.entry.path or nil
-    end
-  end
+  local spot = model.spot(S.items, api.nvim_win_get_cursor(S.files.winid)[1])
   local lines, items, hls = model.render(S.by, S.collapsed)
   S.items = items
   put_lines(S.files, lines)
@@ -205,17 +198,8 @@ local function draw()
       hl_group = h.group,
     })
   end
-  local target = model.find_line(items, keep_section, keep_path) or math.min(keep_lnum or 1, #lines)
-  if not items[target] then
-    -- the first line that stands for something
-    for lnum = 1, #lines do
-      if items[lnum] then
-        target = lnum
-        break
-      end
-    end
-  end
-  api.nvim_win_set_cursor(S.files.winid, { math.max(1, target), 0 })
+  local target = model.locate(items, spot, #lines)
+  api.nvim_win_set_cursor(S.files.winid, { math.max(1, math.min(target, #lines)), 0 })
   S.files:set_title((" %s · %s "):format(vim.fs.basename(S.root), S.head))
   pcall(api.nvim_win_set_config, S.files.winid, { footer = footer_chunks(), footer_pos = "center" })
   S.preview_key = nil

@@ -112,13 +112,63 @@ describe("gitsuite.features.ui.panel.model", function()
       assert.is_true(seen.GitsuitePanelHeader)
     end)
 
-    it("finds a file's line again, else its section's header", function()
+    it("finds a file's line again, or a header without a path; nil when it is gone", function()
       local _, items = model.render(by)
       assert.equals(10, model.find_line(items, "unstaged", "b.lua"))
-      assert.equals(8, model.find_line(items, "unstaged", "gone.lua"))
       assert.equals(2, model.find_line(items, "conflicts", "x.lua"))
+      assert.equals(8, model.find_line(items, "unstaged", nil))
+      assert.is_nil(model.find_line(items, "unstaged", "gone.lua"))
       local _, after = model.render(model.entries(status({ ["a.lua"] = " M" })))
       assert.is_nil(model.find_line(after, "staged", "b.lua"))
+    end)
+
+    it(
+      "nearest: the next file at or below the line, else the last above, never a header",
+      function()
+        local _, items = model.render(by)
+        -- 1 Conflicts, 2 x.lua, 3 "", 4 Staged, 5 b.lua, 6 new.lua, 7 "", 8 Unstaged, 9 a.lua, 10 b.lua
+        assert.equals(9, model.nearest(items, 8, 13))
+        assert.equals(5, model.nearest(items, 3, 13))
+        assert.equals(13, model.nearest(items, 13, 13))
+        assert.equals(13, model.nearest(items, 20, 13))
+        local _, only_headers = model.render(by, {
+          conflicts = true,
+          staged = true,
+          unstaged = true,
+          untracked = true,
+        })
+        assert.equals(1, model.nearest(only_headers, 5, #only_headers))
+        assert.equals(1, model.nearest({}, 3, 1))
+      end
+    )
+
+    it("spot and locate keep a file's position within its section across a redraw", function()
+      local before = model.entries(status({ ["a.lua"] = " M", ["b.lua"] = " M", ["c.lua"] = " M" }))
+      local _, items = model.render(before)
+      -- 1 Unstaged, 2 a.lua, 3 b.lua, 4 c.lua
+      local spot = model.spot(items, 3)
+      assert.same({ section = "unstaged", path = "b.lua", index = 2, lnum = 3 }, spot)
+      -- b.lua got staged: a Staged section appears above and shifts every line
+      local after = model.entries(status({ ["a.lua"] = " M", ["b.lua"] = "M ", ["c.lua"] = " M" }))
+      local lines, moved = model.render(after)
+      local target = model.locate(moved, spot, #lines)
+      assert.equals("c.lua", moved[target].entry.path, "the file now at b.lua's place")
+      assert.equals("unstaged", moved[target].section)
+      -- the last one of a section left: the new last one
+      local last = model.spot(moved, target)
+      local gone = model.entries(status({ ["a.lua"] = " M", ["b.lua"] = "M ", ["c.lua"] = "M " }))
+      local l2, i2 = model.render(gone)
+      assert.equals("a.lua", i2[model.locate(i2, last, #l2)].entry.path)
+      -- the section is gone: the nearest file by line
+      local none = model.entries(status({ ["a.lua"] = "M " }))
+      local l3, i3 = model.render(none)
+      assert.equals(
+        "a.lua",
+        i3[model.locate(i3, { section = "unstaged", path = "a.lua", index = 1, lnum = 5 }, #l3)].entry.path
+      )
+      -- a header stays a header; a line without an item is kept by its number
+      assert.equals(1, model.locate(items, model.spot(items, 1), 4))
+      assert.same({ lnum = 9 }, model.spot(items, 9))
     end)
   end)
 

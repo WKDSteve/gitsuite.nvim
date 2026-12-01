@@ -243,6 +243,48 @@ describe("gitsuite.features.ui.panel", function()
     assert.equals("▸ Untracked (1)", lines()[#lines()])
   end)
 
+  it("after s the cursor is on the next file, so a run of s walks down the list", function()
+    write("a.txt", "changed a")
+    write("b.txt", "changed b")
+    write("c.txt", "changed c")
+    open()
+    vim.api.nvim_win_set_cursor(panel.state().files.winid, { line_of("  M  b.txt"), 0 })
+    act("stage", "  M  b.txt")
+    assert.equals("  M  c.txt", vim.api.nvim_get_current_line())
+    panel.act("stage", vim.fn.line("."), vim.fn.line("."))
+    wait_idle()
+    -- the last unstaged file is gone: the cursor goes to the nearest file above
+    assert.equals("  M  a.txt", vim.api.nvim_get_current_line())
+    assert.equals("M  b.txt|M  c.txt", status():gsub(" M a.txt|", ""))
+  end)
+
+  it(
+    "opens on the first file, and a redraw that lands on a header replaces the old diff",
+    function()
+      write("a.txt", "changed a")
+      open()
+      local st = panel.state()
+      assert.equals(
+        "  M  a.txt",
+        vim.api.nvim_get_current_line(),
+        "the panel opens on the first file"
+      )
+      local function preview_has(text)
+        return vim.wait(5000, function()
+          for _, l in ipairs(vim.api.nvim_buf_get_lines(st.preview.bufnr, 0, -1, false)) do
+            if l:find(text, 1, true) then return true end
+          end
+          return false
+        end, 10)
+      end
+      assert.is_true(preview_has("+changed a"), "the diff of a.txt")
+      -- <Tab> folds the only section: the cursor ends on its header, which has no diff.
+      vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "x", false)
+      assert.equals("▸ Unstaged (1)", vim.api.nvim_get_current_line())
+      assert.is_true(preview_has("Move the cursor onto a file"), "the stale diff is replaced")
+    end
+  )
+
   it(
     "previews the diff of the file under the cursor and the content of an untracked one",
     function()
