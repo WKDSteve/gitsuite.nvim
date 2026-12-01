@@ -351,4 +351,98 @@ describe("gitsuite.features.ui.panel", function()
     assert.is_nil(panel.state())
     assert.truthy(errors[1]:find("ui panel", 1, true), errors[1])
   end)
+
+  describe("untracked preview", function()
+    ---@param name string
+    ---@param bytes string
+    ---@return string path
+    local function raw(name, bytes)
+      local path = repo .. "/" .. name
+      local fd = assert(io.open(path, "wb"))
+      fd:write(bytes)
+      fd:close()
+      return path
+    end
+
+    it("names a binary file instead of drawing its bytes", function()
+      local path = raw("blob.bin", "PK\3\4\0\0binary")
+      local shown = panel._untracked_preview(path, 12)
+      assert.equals(1, #shown)
+      assert.truthy(shown[1]:find("binary file", 1, true), shown[1])
+    end)
+
+    it("does not read a file too big to preview, even without line breaks", function()
+      local path = raw("bundle.min.js", ("x"):rep(1100 * 1024))
+      local shown = panel._untracked_preview(path, 1100 * 1024)
+      assert.equals(1, #shown)
+      assert.truthy(shown[1]:find("too big", 1, true), shown[1])
+    end)
+
+    it("shows a small text file with its filetype", function()
+      local path = raw("note.lua", "local x = 1\nreturn x\n")
+      local shown, ft = panel._untracked_preview(path, 23)
+      assert.same({ "local x = 1", "return x" }, shown)
+      assert.equals("lua", ft)
+    end)
+  end)
+
+  it("<CR> from a panel opened over a float opens the file in an ordinary window", function()
+    write("a.txt", "changed a")
+    local scratch = vim.api.nvim_create_buf(false, true)
+    local float = vim.api.nvim_open_win(scratch, true, {
+      relative = "editor",
+      row = 1,
+      col = 1,
+      width = 20,
+      height = 3,
+    })
+    vim.wo[float].winfixbuf = true
+    open()
+    vim.api.nvim_win_set_cursor(panel.state().files.winid, { line_of("  M  a.txt"), 0 })
+    local ok, err = pcall(vim.api.nvim_feedkeys, vim.keycode("<CR>"), "x", false)
+    assert.is_true(ok, tostring(err))
+    local win = vim.api.nvim_get_current_win()
+    assert.equals("", vim.api.nvim_win_get_config(win).relative, "an ordinary window")
+    assert.equals(F.path(repo .. "/a.txt"), F.path(vim.api.nvim_buf_get_name(0)))
+    assert.same(
+      { "" },
+      vim.api.nvim_buf_get_lines(scratch, 0, -1, false),
+      "the float kept its buffer"
+    )
+    pcall(vim.api.nvim_win_close, float, true)
+  end)
+
+  it("reads the status with a deadline for big repositories", function()
+    local gitq = require("gitsuite.util.gitq")
+    local real = gitq.all
+    local seen
+    gitq.all = function(queries, done)
+      for _, q in ipairs(queries) do
+        if q.args[1] == "status" then seen = q.opts.timeout_ms end
+      end
+      return real(queries, done)
+    end
+    local ok, err = pcall(open)
+    gitq.all = real
+    assert.is_true(ok, tostring(err))
+    assert.is_true((seen or 0) >= 60000, "status deadline " .. tostring(seen))
+  end)
+
+  it(":Git ui panel from inside the panel stays on its repository", function()
+    write("a.txt", "changed a")
+    open()
+    local root = panel.state().root
+    local cwd = vim.fn.getcwd()
+    vim.cmd.lcd(vim.fn.fnameescape(F.template_root()))
+    local ok, err = pcall(function()
+      panel.open()
+      assert(vim.wait(5000, function()
+        return panel.idle()
+      end, 10))
+    end)
+    vim.cmd.lcd(vim.fn.fnameescape(cwd))
+    assert.is_true(ok, tostring(err))
+    assert.is_not_nil(panel.state(), "the panel is still open")
+    assert.equals(root, panel.state().root)
+  end)
 end)

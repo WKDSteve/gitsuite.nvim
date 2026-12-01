@@ -30,6 +30,15 @@ local PREVIEW_MAX_LINES = 3000
 local PREVIEW_MAX_BYTES = 4 * 1024 * 1024
 --- Delay between the cursor resting on a line and its preview being asked for.
 local PREVIEW_DELAY_MS = 60
+--- An untracked file bigger than this is not read for its preview: the read is
+--- synchronous, and `readfile`'s line limit does not bound a file with few line
+--- breaks (a binary, a minified bundle).
+local PREVIEW_MAX_FILE_BYTES = 1024 * 1024
+--- How much of an untracked file is looked at to tell a binary (a NUL byte).
+local BINARY_PROBE_BYTES = 8000
+--- Deadline of the status read: a large repository with a cold cache needs more
+--- than gitq's default for a quick query.
+local STATUS_TIMEOUT_MS = 60000
 
 ---@class Gitsuite.Panel.State
 ---@field root string repository root
@@ -100,6 +109,30 @@ local function put_lines(surf, lines)
   surf:set_lines(lines)
 end
 
+--- The preview lines of an untracked file and its filetype. A file too big to
+--- read on the cursor's path, or a binary one (a NUL byte in its start), is
+--- named instead of read.
+---@param path string
+---@param size integer bytes
+---@return string[] lines
+---@return string filetype
+function M._untracked_preview(path, size)
+  if size > PREVIEW_MAX_FILE_BYTES then
+    return { ("(%s, %.1f MB: too big to preview)"):format(vim.fs.basename(path), size / 1048576) },
+      ""
+  end
+  local fd = io.open(path, "rb")
+  if not fd then return { "(cannot read " .. vim.fs.basename(path) .. ")" }, "" end
+  local head = fd:read(BINARY_PROBE_BYTES) or ""
+  fd:close()
+  if head:find("\0", 1, true) then
+    return { ("(%s, %d bytes: binary file)"):format(vim.fs.basename(path), size) }, ""
+  end
+  local ok, lines = pcall(vim.fn.readfile, path, "", PREVIEW_MAX_LINES)
+  if not ok then return { "(cannot read " .. vim.fs.basename(path) .. ")" }, "" end
+  return lines, vim.filetype.match({ filename = path }) or ""
+end
+
 ---@return Gitsuite.Panel.Item|nil item
 ---@return integer lnum
 local function item_at_cursor()
@@ -140,10 +173,9 @@ local function show_preview()
       vim.bo[surf.bufnr].filetype = ""
       return
     end
-    local ok, lines = pcall(vim.fn.readfile, path, "", PREVIEW_MAX_LINES)
-    if not ok then lines = { "(cannot read " .. entry.path .. ")" } end
+    local lines, ft = M._untracked_preview(path, stat and stat.size or 0)
     put_lines(surf, lines)
-    vim.bo[surf.bufnr].filetype = vim.filetype.match({ filename = path }) or ""
+    vim.bo[surf.bufnr].filetype = ft
     return
   end
   local still = gitq.ticket("panel-preview")
@@ -221,7 +253,10 @@ function M.refresh()
   S.loading = true
   local root = S.root
   gitq.all({
-    { args = { "status", "--porcelain", "-z", "-u" }, opts = { dir = root, read_only = true } },
+    {
+      args = { "status", "--porcelain", "-z", "-u" },
+      opts = { dir = root, read_only = true, timeout_ms = STATUS_TIMEOUT_MS },
+    },
     { args = { "rev-parse", "--abbrev-ref", "HEAD" }, opts = { dir = root, read_only = true } },
     {
       args = { "rev-list", "--left-right", "--count", "HEAD...@{upstream}" },
@@ -369,8 +404,28 @@ function M.close()
   end
 end
 
---- Open the file under the cursor in the window the panel was opened from,
---- closing the panel; on a section header, fold it instead.
+--- The window a file is opened in: `win` when it is an ordinary editor window,
+--- else the first ordinary one of the tab page. A float (the dashboard the
+--- panel came from) or a window with `winfixbuf` cannot take another buffer.
+---@param win integer|nil
+---@return integer|nil
+function M._editor_window(win)
+  local function usable(w)
+    return w
+      and api.nvim_win_is_valid(w)
+      and api.nvim_win_get_config(w).relative == ""
+      and not vim.wo[w].winfixbuf
+  end
+  if usable(win) then return win end
+  for _, w in ipairs(api.nvim_tabpage_list_wins(0)) do
+    if usable(w) then return w end
+  end
+  return nil
+end
+
+--- Open the file under the cursor in the window the panel was opened from
+--- (or the first ordinary window), closing the panel; on a section header,
+--- fold it instead.
 ---@param keep boolean add it to the buffer list only, keep the panel open
 local function open_file(keep)
   local item = item_at_cursor()
@@ -392,10 +447,14 @@ local function open_file(keep)
     notify.info(("Added %s to the buffer list"):format(item.entry.path))
     return
   end
-  local win = S.origin_win
+  local win = M._editor_window(S.origin_win)
   M.close()
-  if win and api.nvim_win_is_valid(win) then api.nvim_set_current_win(win) end
-  vim.cmd.edit(vim.fn.fnameescape(path))
+  if win then
+    api.nvim_set_current_win(win)
+    vim.cmd.edit(vim.fn.fnameescape(path))
+  else
+    vim.cmd.split(vim.fn.fnameescape(path))
+  end
 end
 
 ---@param keys string
@@ -671,6 +730,10 @@ end
 ---@return string|nil dir to start from
 ---@return string|nil err
 local function start_dir(dir)
+  -- From inside the panel (`:Git ui panel` again) it stays on its own repository.
+  if (dir == nil or dir == "") and valid() and api.nvim_get_current_buf() == S.files.bufnr then
+    return S.root, nil
+  end
   if dir ~= nil and dir ~= "" then
     local d = vim.fs.normalize(dir)
     local stat = vim.uv.fs_stat(d)
