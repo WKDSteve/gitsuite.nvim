@@ -61,7 +61,9 @@ Neovim: the changed files of one repository in sections (conflicts, staged,
 unstaged, untracked) beside a preview of the file under the cursor. `s`, `u`
 and `x` stage, unstage and discard the file under the cursor, a whole section
 (on its header) or a Visual selection; `x` asks first and names what it will
-throw away. `<CR>` opens the file where you came from. No external program:
+throw away. `c` commits what is staged in a `gitcommit` buffer (`:w`
+commits, `:q!` drops it), `A` amends the last commit. `<CR>` opens the file
+where you came from. No external program:
 every git call goes through `lib.nvim.git`, asynchronously, so a repository
 with thousands of changes does not freeze the editor. Rebase, stash and the
 rest stay with `:Git ui lazygit`. Every key:

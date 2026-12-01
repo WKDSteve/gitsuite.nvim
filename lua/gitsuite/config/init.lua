@@ -173,6 +173,17 @@ local function is_summarize_hook(v)
   return v == false or type(v) == "function"
 end
 
+---`panel.commit_gates`: a list naming gates of `gitsuite.features.status.gates`, possibly empty.
+---@param v any
+---@return boolean
+local function is_gate_list(v)
+  if type(v) ~= "table" or not is_proper_list(v) then return false end
+  for _, name in ipairs(v) do
+    if name ~= "todos" and name ~= "lint" and name ~= "spell" then return false end
+  end
+  return true
+end
+
 ---`plugins.sources`: the word "auto", or a list naming plugin sources.
 ---@param v any
 ---@return boolean
@@ -235,6 +246,12 @@ local KNOWN = {
       expect = 'false or "github"',
     },
     context_menu = { ok = is_boolean, expect = "a boolean" },
+  },
+  panel = {
+    commit_gates = {
+      ok = is_gate_list,
+      expect = 'a list of "todos", "lint", "spell" (may be empty)',
+    },
   },
   plugins = {
     sources = { ok = is_sources, expect = '"auto" or a list of "lazy", "pack", "clones"' },

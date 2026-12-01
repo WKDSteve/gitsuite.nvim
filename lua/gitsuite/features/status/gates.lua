@@ -39,12 +39,16 @@ local run_todos, run_lint, run_spell
 ---editor does not wait, `done` comes from the event loop -- and only for the
 ---newest request of the gate `name`.
 ---@param name string the gate, for the ticket
+---@param dir string|nil the repository (any directory inside it); nil = the cwd's
 ---@param done fun(paths: string[]|nil, root: string|nil, err: string|nil)
-local function changed_files(name, done)
+local function changed_files(name, dir, done)
   local valid = gitq.ticket("status.gates." .. name)
   gitq.all({
-    { args = { "rev-parse", "--show-toplevel" } },
-    { args = { "status", "--porcelain", "-z", "-u" }, opts = { read_only = true, binary = true } },
+    { args = { "rev-parse", "--show-toplevel" }, opts = { dir = dir } },
+    {
+      args = { "status", "--porcelain", "-z", "-u" },
+      opts = { dir = dir, read_only = true, binary = true },
+    },
   }, function(res)
     if not valid() then return end
     local root = gitq.line(res[1])
@@ -75,9 +79,10 @@ end
 
 ---Pre-commit gate: TODO/FIXME/... annotations in the changed files only,
 ---via insights.nvim (optional soft dep).
+---@param dir? string the repository (any directory inside it); nil = the cwd's
 ---@return nil
-function M.todos()
-  changed_files("todos", function(paths, root, err)
+function M.todos(dir)
+  changed_files("todos", dir, function(paths, root, err)
     if not paths then
       notify.info("status: todos: " .. err)
       return
@@ -143,9 +148,10 @@ end
 ---Pre-commit gate: LSP diagnostics for the changed files that already have
 ---a loaded buffer. Files with no loaded buffer are counted, not silently
 ---dropped -- see the module doc for why they cannot be checked at all.
+---@param dir? string the repository (any directory inside it); nil = the cwd's
 ---@return nil
-function M.lint()
-  changed_files("lint", function(paths, _, err)
+function M.lint(dir)
+  changed_files("lint", dir, function(paths, _, err)
     if not paths then
       notify.info("status: lint: " .. err)
       return
@@ -214,9 +220,10 @@ end
 ---Pre-commit gate: misspellings (`vim.spell.check`, current `'spelllang'`)
 ---in the changed files' on-disk content. Binary files (see `looks_binary`)
 ---are skipped, not read as text.
+---@param dir? string the repository (any directory inside it); nil = the cwd's
 ---@return nil
-function M.spell()
-  changed_files("spell", function(paths, _, err)
+function M.spell(dir)
+  changed_files("spell", dir, function(paths, _, err)
     if not paths then
       notify.info("status: spell: " .. err)
       return

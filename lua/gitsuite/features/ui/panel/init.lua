@@ -394,6 +394,18 @@ function M.stage_all()
   run_plans({ { fn = "stage_async", paths = { "." }, opts = {}, section = "unstaged" } }, {})
 end
 
+--- Open the commit buffer for what is staged (`amend`: replace the last
+--- commit, its message filled in). The panel reloads after the commit.
+---@param amend boolean
+function M.commit(amend)
+  if not valid() then return end
+  require("gitsuite.features.ui.panel.commit").open(S.root, {
+    amend = amend,
+    staged = S.by.staged,
+    on_done = M.refresh,
+  })
+end
+
 --- Close the panel (both floats).
 function M.close()
   if S then
@@ -520,6 +532,21 @@ local KEYS = {
     label = "a Stage all",
     desc = "Stage every change of the work tree",
     run = M.stage_all,
+  },
+  {
+    keys = { "c" },
+    label = "c Commit",
+    desc = "Commit what is staged: write the message, :w commits, :q! drops it",
+    run = function()
+      M.commit(false)
+    end,
+  },
+  {
+    keys = { "A" },
+    desc = "Amend the last commit: its message filled in, the staged changes added",
+    run = function()
+      M.commit(true)
+    end,
   },
   {
     keys = { "<CR>", "<2-LeftMouse>" },

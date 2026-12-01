@@ -80,6 +80,12 @@ local DEFAULTS = {
     -- every key still works.
     context_menu = true,
   },
+  -- `:Git ui panel` -- the status panel.
+  panel = {
+    -- Gates (`:Git status todos|lint|spell`) run on the panel's repository when its
+    -- commit buffer opens; they report, they do not block. Empty = none.
+    commit_gates = {},
+  },
   -- `:Git plugins` -- the history of the clones a plugin manager installed.
   plugins = {
     -- "auto" = the first available of lazy.nvim, vim.pack, plain clones; or an

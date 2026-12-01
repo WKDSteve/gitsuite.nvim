@@ -1,0 +1,298 @@
+---@module 'gitsuite.features.ui.panel.commit'
+--- The commit buffer of the status panel: a `gitcommit` buffer in a float;
+--- `:w` (or `:wq`, `ZZ`) commits what is staged with the text as message,
+--- `:q!` drops it. Opened from the panel with `c` (commit) or `A` (amend the
+--- last commit, its message filled in).
+---
+--- The message is handed to git on stdin (`lib.nvim.git.commit_async`), so no
+--- editor process and no shell are involved; hooks run as usual. A failed
+--- commit (a refusing hook, nothing staged) keeps the buffer and its text.
+---
+--- Lines starting with `#` are left out of the message here, not by git's
+--- `--cleanup=strip`: git strips by `core.commentChar`, which may not be `#`,
+--- while the help lines this buffer writes always are.
+
+local gitq = require("gitsuite.util.gitq")
+local notify = require("gitsuite.util.notify")
+
+local api = vim.api
+
+local M = {}
+
+local AUGROUP_PREFIX = "gitsuite_panel_commit_"
+
+--- Words for the status letters in the list of staged files.
+local VERB = {
+  M = "modified",
+  A = "new file",
+  D = "deleted",
+  R = "renamed",
+  C = "copied",
+  T = "typechange",
+  U = "unmerged",
+}
+
+--- The message in `lines`: comment lines (`#`) left out, leading and trailing
+--- blank lines and trailing blanks of each line removed. nil when nothing is
+--- left (an empty message commits nothing).
+---@param lines string[]
+---@return string|nil
+function M.message(lines)
+  local kept = {}
+  for _, l in ipairs(lines) do
+    if l:sub(1, 1) ~= "#" then kept[#kept + 1] = (l:gsub("%s+$", "")) end
+  end
+  while #kept > 0 and kept[1] == "" do
+    table.remove(kept, 1)
+  end
+  while #kept > 0 and kept[#kept] == "" do
+    kept[#kept] = nil
+  end
+  if #kept == 0 then return nil end
+  return table.concat(kept, "\n")
+end
+
+--- The lines a new commit buffer starts with: the prefilled message (if any),
+--- then the help and the staged files as comments.
+---@param prefill string|nil the message to start from (amend: the last one; a merge: MERGE_MSG)
+---@param staged Gitsuite.Panel.Entry[]
+---@param amend boolean
+---@return string[]
+function M.template(prefill, staged, amend)
+  local lines = {}
+  local msg = prefill and M.message(vim.split(prefill, "\n", { plain = true })) or nil
+  if msg then
+    vim.list_extend(lines, vim.split(msg, "\n", { plain = true }))
+  else
+    lines[1] = ""
+  end
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = "# Write the commit message above. Lines starting with '#' are left out,"
+  lines[#lines + 1] = "# an empty message commits nothing. :w commits, :q! drops the message."
+  if amend then
+    lines[#lines + 1] = "# This AMENDS the last commit: message and staged changes replace it."
+  end
+  lines[#lines + 1] = "#"
+  if #staged == 0 then
+    lines[#lines + 1] = "# Nothing staged" .. (amend and ": only the message changes." or ".")
+  else
+    lines[#lines + 1] = "# Changes to be committed:"
+    for _, e in ipairs(staged) do
+      local what = VERB[e.mark] or e.mark
+      local path = e.orig_path and (e.orig_path .. " -> " .. e.path) or e.path
+      lines[#lines + 1] = ("#\t%-11s %s"):format(what .. ":", path)
+    end
+  end
+  return lines
+end
+
+---@class Gitsuite.Panel.Commit
+---@field root string
+---@field amend boolean
+---@field bufnr integer
+---@field winid integer|nil
+---@field busy boolean
+---@field on_done fun()|nil
+
+--- Open commit buffers, by buffer number.
+---@type table<integer, Gitsuite.Panel.Commit>
+local open_buffers = {}
+
+---@param root string
+---@param amend boolean
+---@return string
+local function buffer_name(root, amend)
+  return ("gitsuite://%s/%s"):format(amend and "amend" or "commit", root)
+end
+
+--- A float for `bufnr` over the middle of the editor, above the panel.
+---@param bufnr integer
+---@param amend boolean
+---@return integer winid
+local function open_window(bufnr, amend)
+  local width = math.min(80, math.max(40, vim.o.columns - 8))
+  local height = math.min(math.max(api.nvim_buf_line_count(bufnr) + 2, 12), vim.o.lines - 6)
+  local win = api.nvim_open_win(bufnr, true, {
+    relative = "editor",
+    row = math.floor((vim.o.lines - height) / 2) - 1,
+    col = math.floor((vim.o.columns - width) / 2),
+    width = width,
+    height = height,
+    border = "rounded",
+    title = amend and " Amend the last commit " or " Commit ",
+    title_pos = "center",
+    footer = " :w commit   :q! drop ",
+    footer_pos = "center",
+    zindex = 60,
+  })
+  vim.wo[win].wrap = true
+  return win
+end
+
+--- Commit with the buffer's text. Called from `:w`; the buffer counts as
+--- written at once (so `:wq` can close the window) and as modified again when
+--- the commit fails, which also brings the window back.
+---@param c Gitsuite.Panel.Commit
+local function commit(c)
+  if c.busy then
+    notify.warn("commit: still committing")
+    return
+  end
+  local msg = M.message(api.nvim_buf_get_lines(c.bufnr, 0, -1, false))
+  if not msg then
+    notify.warn("commit: empty message, nothing committed")
+    return
+  end
+  c.busy = true
+  vim.bo[c.bufnr].modified = false
+  require("lib.nvim.git").commit_async(
+    msg,
+    { dir = c.root, amend = c.amend, cleanup = "whitespace" },
+    function(ok, err, out)
+      c.busy = false
+      if not api.nvim_buf_is_valid(c.bufnr) then return end
+      if ok then
+        open_buffers[c.bufnr] = nil
+        pcall(api.nvim_del_augroup_by_name, AUGROUP_PREFIX .. c.bufnr)
+        if c.winid and api.nvim_win_is_valid(c.winid) then
+          pcall(api.nvim_win_close, c.winid, true)
+        end
+        pcall(api.nvim_buf_delete, c.bufnr, { force = true })
+        notify.info((out or ""):match("^[^\n]*") or "committed")
+        if c.on_done then c.on_done() end
+        return
+      end
+      vim.bo[c.bufnr].modified = true
+      if not (c.winid and api.nvim_win_is_valid(c.winid)) then
+        c.winid = open_window(c.bufnr, c.amend)
+      end
+      notify.error("commit failed, the message is kept:\n" .. (err or "git commit failed"))
+    end
+  )
+end
+
+--- Run the gates the config names (`panel.commit_gates`) against `root`.
+---@param root string
+local function run_gates(root)
+  local gates = require("gitsuite.config").get().panel.commit_gates or {}
+  if #gates == 0 then return end
+  local mod = require("gitsuite.features.status.gates")
+  for _, name in ipairs(gates) do
+    if type(mod[name]) == "function" then mod[name](root) end
+  end
+end
+
+---@param root string
+---@param amend boolean
+---@param staged Gitsuite.Panel.Entry[]
+---@param prefill string|nil
+---@param on_done fun()|nil
+local function create(root, amend, staged, prefill, on_done)
+  local name = buffer_name(root, amend)
+  local bufnr = api.nvim_create_buf(false, false)
+  api.nvim_buf_set_name(bufnr, name)
+  vim.bo[bufnr].buftype = "acwrite"
+  vim.bo[bufnr].bufhidden = "hide"
+  vim.bo[bufnr].swapfile = false
+  api.nvim_buf_set_lines(bufnr, 0, -1, false, M.template(prefill, staged, amend))
+  vim.bo[bufnr].filetype = "gitcommit"
+  vim.bo[bufnr].modified = false
+
+  ---@type Gitsuite.Panel.Commit
+  local c = { root = root, amend = amend, bufnr = bufnr, busy = false, on_done = on_done }
+  open_buffers[bufnr] = c
+  local group = api.nvim_create_augroup(AUGROUP_PREFIX .. bufnr, { clear = true })
+  api.nvim_create_autocmd("BufWriteCmd", {
+    group = group,
+    buffer = bufnr,
+    callback = function()
+      commit(c)
+    end,
+    desc = "gitsuite.nvim: commit with this message",
+  })
+  api.nvim_create_autocmd("BufWipeout", {
+    group = group,
+    buffer = bufnr,
+    callback = function()
+      open_buffers[bufnr] = nil
+      pcall(api.nvim_del_augroup_by_name, AUGROUP_PREFIX .. bufnr)
+    end,
+  })
+  c.winid = open_window(bufnr, amend)
+  api.nvim_win_set_cursor(c.winid, { 1, 0 })
+  if not prefill or prefill == "" then vim.cmd("startinsert") end
+  run_gates(root)
+end
+
+--- Whether no commit is running and no git query of this module is pending:
+--- what a test waits for after `:w`.
+---@return boolean
+function M.idle()
+  for _, c in pairs(open_buffers) do
+    if c.busy then return false end
+  end
+  return gitq.idle()
+end
+
+--- The commit buffer of `root`, if one is open (a commit not yet written).
+---@param root string
+---@param amend boolean
+---@return Gitsuite.Panel.Commit|nil
+function M.find(root, amend)
+  for _, c in pairs(open_buffers) do
+    if c.root == root and c.amend == amend and api.nvim_buf_is_valid(c.bufnr) then return c end
+  end
+  return nil
+end
+
+--- Open the commit buffer for `root`. A commit buffer of the same repository
+--- and kind that is still open (its message not yet written) is shown again
+--- instead of a new one. Without `amend`, a pending merge's message
+--- (`MERGE_MSG`) is filled in; with it, the last commit's message.
+---@param root string
+---@param opts { amend?: boolean, staged: Gitsuite.Panel.Entry[], on_done?: fun() }
+function M.open(root, opts)
+  local amend = opts.amend == true
+  local existing = M.find(root, amend)
+  if existing then
+    existing.on_done = opts.on_done or existing.on_done
+    if not (existing.winid and api.nvim_win_is_valid(existing.winid)) then
+      existing.winid = open_window(existing.bufnr, amend)
+    else
+      api.nvim_set_current_win(existing.winid)
+    end
+    return
+  end
+  if not amend and #opts.staged == 0 then
+    notify.warn("commit: nothing staged; stage with s or a first (A amends the last commit)")
+    return
+  end
+  local query = amend and { "log", "-1", "--format=%B" }
+    or { "rev-parse", "--git-path", "MERGE_MSG" }
+  gitq.run(query, { dir = root, read_only = true }, function(res)
+    if amend then
+      if res.code ~= 0 then
+        notify.error("commit: no commit to amend (" .. vim.trim(res.stderr or "") .. ")")
+        return
+      end
+      create(root, true, opts.staged, res.stdout or "", opts.on_done)
+      return
+    end
+    local prefill
+    local rel = gitq.line(res)
+    if rel then
+      local path = rel
+      if not (path:match("^%a:[/\\]") or path:sub(1, 1) == "/") then
+        path = vim.fs.joinpath(root, rel)
+      end
+      local fd = io.open(path, "rb")
+      if fd then
+        prefill = fd:read("*a")
+        fd:close()
+      end
+    end
+    create(root, false, opts.staged, prefill, opts.on_done)
+  end)
+end
+
+return M

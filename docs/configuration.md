@@ -215,6 +215,19 @@ Visual selection) when either is non-empty, otherwise the row under the
 mouse pointer — see [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local).
 `false` disables the binding only; every key still works.
 
+## `panel`
+
+```lua
+panel = {
+  commit_gates = {}, -- e.g. { "todos", "spell" }
+},
+```
+
+`commit_gates` names gates of `:Git status todos|lint|spell` that run on the
+status panel's repository whenever its commit buffer opens (`c`/`A` in
+`:Git ui panel`). They report the way the commands do (quickfix list,
+notification) and do not block the commit. Empty by default.
+
 ## `plugins`
 
 ```lua

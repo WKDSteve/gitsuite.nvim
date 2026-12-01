@@ -54,9 +54,9 @@ noted:
 - **No hunk or line staging of its own.** `:Git ui panel` stages whole
   files; a hunk or a line is gitsigns' job (`:Git hunk stage`).
 - **No side-by-side diff engine.** diffview.nvim and `diff.nvim` own that.
-- **No interactive rebase, no commit editor.** Outside every one of the
-  ten families above — `lazygit` or the terminal is the intended tool for
-  those.
+- **No interactive rebase.** Outside every one of the ten families above —
+  `lazygit` or the terminal is the intended tool for it. (Commits are
+  written in the status panel's commit buffer, `c`/`A` in `:Git ui panel`.)
 - **Cross-repository views are the exception, and there are two.**
   `dashboard` and `plugins report` look at many repositories at once; every
   other family operates on the one repository the current buffer belongs to

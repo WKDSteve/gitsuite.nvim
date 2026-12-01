@@ -192,6 +192,8 @@ which also builds the legend in the bottom border and the `?` list.
 | `u` | n, x | Unstage the same way (only staged files; the others are named and left alone) |
 | `x` | n, x | Discard the same way, after a confirmation that names the files: an unstaged change goes back to the index, a staged one back to `HEAD` (a newly added file is deleted), an untracked file is deleted. A conflict is not discarded: resolve it with `:Git conflict ours\|theirs\|both` |
 | `a` | n | Stage every change of the work tree |
+| `c` | n | Commit what is staged: opens the [commit buffer](#commit-buffer) |
+| `A` | n | Amend the last commit: the commit buffer with its message filled in; the staged changes are added to it |
 | `<CR>`, `<2-LeftMouse>` | n | Open the file in the window the panel was opened from and close the panel; on a section header, fold it |
 | `O` | n | Add the file to the buffer list and keep the panel open |
 | `<Tab>` | n | Fold or unfold the section under the cursor |
@@ -199,6 +201,20 @@ which also builds the legend in the bottom border and the `?` list.
 | `R` | n | Reload |
 | `q`, `<Esc>` | n | Close the panel |
 | `?` | n | List every one of these keys |
+
+### Commit buffer
+
+`c` and `A` open a `gitcommit` buffer in a float over the panel. The message
+goes above the help lines; lines starting with `#` are left out (whatever
+`core.commentChar` says). `:w` (or `:wq`, `ZZ`) commits with that message,
+`:q!` drops it, an empty message commits nothing. A pending merge's message
+(`MERGE_MSG`) is filled in for `c`, the last commit's for `A`. The message
+goes to git on stdin (`lib.nvim.git.commit_async`): no editor process, and
+hooks run as usual. When the commit fails (a refusing hook, nothing staged)
+the buffer and its text stay, the float comes back if `:wq` closed it, and
+git's reason is shown. After a commit the panel reloads. `panel.commit_gates`
+(see [configuration.md](configuration.md#panel)) runs `:Git status
+todos|lint|spell` on the panel's repository when the buffer opens.
 
 Hunks and single lines are staged with gitsigns (`:Git hunk stage`), not in the
 panel. Paths go to git as literal file names (`lib.nvim.git`'s staging verbs),
