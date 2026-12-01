@@ -1,0 +1,312 @@
+-- TESTS/gitsuite/panel_spec.lua -- `:Git ui panel`: the status panel against real repositories.
+-- What is pinned is what the panel shows and what its keys did to the index and the work tree.
+---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's
+local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
+local editor_scope = dofile(dir_of_spec .. "editor_scope.lua")
+local F = dofile(dir_of_spec .. "git_fixture.lua")
+
+describe("gitsuite.features.ui.panel", function()
+  editor_scope.install()
+
+  local panel
+  local template = F.template_root() .. "/repo"
+  vim.fn.mkdir(template, "p")
+  F.git(template, "init", "-q", "-b", "main")
+  F.git(template, "config", "core.autocrlf", "false")
+  for _, name in ipairs({ "a.txt", "b.txt", "c.txt" }) do
+    vim.fn.writefile({ "one " .. name }, template .. "/" .. name)
+  end
+  F.git(template, "add", "-A")
+  F.git(template, "commit", "-q", "-m", "first")
+
+  local repo
+  local count = 0
+
+  ---@param path string
+  ---@param text string
+  local function write(path, text)
+    vim.fn.writefile({ text }, repo .. "/" .. path)
+  end
+
+  local function wait_idle()
+    assert(
+      vim.wait(20000, function()
+        return panel.state() ~= nil and panel.idle()
+      end, 10),
+      "the panel did not settle"
+    )
+  end
+
+  ---@return string[]
+  local function lines()
+    return vim.api.nvim_buf_get_lines(panel.state().files.bufnr, 0, -1, false)
+  end
+
+  ---@param text string
+  ---@return integer
+  local function line_of(text)
+    for i, l in ipairs(lines()) do
+      if l == text then return i end
+    end
+    error(("no line %q in:\n%s"):format(text, table.concat(lines(), "\n")))
+  end
+
+  ---@return string porcelain status, `XY path` per entry, sorted by path
+  local function status()
+    -- Not F.git: it trims, and the leading blank of " M" is the point.
+    local res = vim.system({ "git", "-C", repo, "status", "--porcelain" }, { text = true }):wait()
+    assert.equals(0, res.code, res.stderr)
+    local list = vim.split(res.stdout or "", "\n", { trimempty = true })
+    table.sort(list, function(a, b)
+      return a:sub(4) < b:sub(4)
+    end)
+    return table.concat(list, "|")
+  end
+
+  local function open()
+    panel.open(repo)
+    wait_idle()
+  end
+
+  ---@param verb "stage"|"unstage"|"discard"
+  ---@param first string line text
+  ---@param last? string line text
+  local function act(verb, first, last)
+    local a = line_of(first)
+    panel.act(verb, a, last and line_of(last) or a)
+    wait_idle()
+  end
+
+  before_each(function()
+    package.loaded["gitsuite.features.ui.panel"] = nil
+    panel = require("gitsuite.features.ui.panel")
+    count = count + 1
+    repo = F.template_root() .. "/case" .. count
+    F.copy(template, repo)
+  end)
+
+  after_each(function()
+    if panel.state() then panel.close() end
+  end)
+
+  it("shows the changes in sections, with the repository and the branch in the title", function()
+    write("a.txt", "changed a")
+    write("b.txt", "changed b")
+    F.git(repo, "add", "b.txt")
+    write("new file.txt", "new")
+    open()
+    assert.same({
+      "▾ Staged (1)",
+      "  M  b.txt",
+      "",
+      "▾ Unstaged (1)",
+      "  M  a.txt",
+      "",
+      "▾ Untracked (1)",
+      "  ?  new file.txt",
+    }, lines())
+    local title = vim.api.nvim_win_get_config(panel.state().files.winid).title
+    local text = type(title) == "table"
+        and table.concat(vim.tbl_map(function(c)
+          return c[1]
+        end, title))
+      or tostring(title)
+    assert.truthy(text:find("case" .. count, 1, true), text)
+    assert.truthy(text:find("main", 1, true), text)
+  end)
+
+  it("says so for a clean tree", function()
+    open()
+    assert.same({ "Nothing to commit, working tree clean" }, lines())
+  end)
+
+  it("binds every key of its key table on the panel buffer, s/u/x also in Visual mode", function()
+    open()
+    local buf = panel.state().files.bufnr
+    for _, k in ipairs(panel.keys()) do
+      for _, lhs in ipairs(k.keys) do
+        assert.is_true(vim.fn.maparg(lhs, "n", false, true).buffer == 1, "normal " .. lhs)
+        if k.visual then
+          assert.is_true(vim.fn.maparg(lhs, "x", false, true).buffer == 1, "visual " .. lhs)
+        end
+      end
+    end
+    assert.equals(buf, vim.api.nvim_get_current_buf(), "the panel has the focus")
+  end)
+
+  it("stages the file under the cursor, and a whole section from its header", function()
+    write("a.txt", "changed a")
+    write("b.txt", "changed b")
+    write("new.txt", "new")
+    open()
+    act("stage", "  M  a.txt")
+    assert.equals("M  a.txt| M b.txt|?? new.txt", status())
+    act("stage", "▾ Untracked (1)")
+    assert.equals("M  a.txt| M b.txt|A  new.txt", status())
+    assert.same(
+      { "▾ Staged (2)", "  M  a.txt", "  A  new.txt", "", "▾ Unstaged (1)", "  M  b.txt" },
+      lines()
+    )
+  end)
+
+  it("stages a Visual range of files", function()
+    write("a.txt", "changed a")
+    write("b.txt", "changed b")
+    write("c.txt", "changed c")
+    open()
+    act("stage", "  M  a.txt", "  M  b.txt")
+    assert.equals("M  a.txt|M  b.txt| M c.txt", status())
+  end)
+
+  it("unstages, and refuses to unstage what is not staged", function()
+    write("a.txt", "changed a")
+    write("b.txt", "changed b")
+    F.git(repo, "add", "a.txt")
+    open()
+    act("unstage", "  M  b.txt")
+    assert.equals("M  a.txt| M b.txt", status(), "nothing changed")
+    act("unstage", "  M  a.txt")
+    assert.equals(" M a.txt| M b.txt", status())
+  end)
+
+  describe("discard", function()
+    local kit, real_confirm, asked
+    before_each(function()
+      kit = require("ui.kit")
+      real_confirm = kit.confirm
+      asked = nil
+    end)
+    after_each(function()
+      kit.confirm = real_confirm
+    end)
+
+    ---@param answer string
+    local function answer_with(answer)
+      kit.confirm = function(opts)
+        asked = opts.question
+        opts.on_answer(answer)
+      end
+    end
+
+    it("asks first, and Cancel changes nothing", function()
+      write("a.txt", "changed a")
+      open()
+      answer_with("Cancel")
+      act("discard", "  M  a.txt")
+      assert.truthy(asked and asked:find("cannot be undone", 1, true), asked)
+      assert.equals(" M a.txt", status())
+    end)
+
+    it("throws away the unstaged change on Discard", function()
+      write("a.txt", "changed a")
+      open()
+      answer_with("Discard")
+      act("discard", "  M  a.txt")
+      assert.equals("", status())
+      assert.same({ "one a.txt" }, vim.fn.readfile(repo .. "/a.txt"))
+      assert.same({ "Nothing to commit, working tree clean" }, lines())
+    end)
+
+    it("deletes an untracked file and says so in the question", function()
+      write("junk.txt", "junk")
+      open()
+      answer_with("Discard")
+      act("discard", "  ?  junk.txt")
+      assert.truthy(asked:find("Untracked files are deleted", 1, true), asked)
+      assert.is_nil(vim.uv.fs_stat(repo .. "/junk.txt"))
+    end)
+  end)
+
+  it("stages everything with stage_all", function()
+    write("a.txt", "changed a")
+    os.remove(repo .. "/b.txt")
+    write("new.txt", "new")
+    open()
+    panel.stage_all()
+    wait_idle()
+    assert.equals("M  a.txt|D  b.txt|A  new.txt", status())
+  end)
+
+  it("folds a section and keeps the cursor on the same file across a reload", function()
+    write("a.txt", "changed a")
+    write("b.txt", "changed b")
+    write("new.txt", "new")
+    open()
+    vim.api.nvim_win_set_cursor(panel.state().files.winid, { line_of("  M  b.txt"), 0 })
+    write("c.txt", "changed c") -- a line appears above b.txt
+    panel.refresh()
+    wait_idle()
+    assert.equals("  M  b.txt", vim.api.nvim_get_current_line())
+    panel.state().collapsed.untracked = true
+    panel.refresh()
+    wait_idle()
+    assert.equals("▸ Untracked (1)", lines()[#lines()])
+  end)
+
+  it(
+    "previews the diff of the file under the cursor and the content of an untracked one",
+    function()
+      write("a.txt", "changed a")
+      write("new.txt", "brand new")
+      open()
+      local st = panel.state()
+      local function preview_has(text)
+        return vim.wait(10000, function()
+          for _, l in ipairs(vim.api.nvim_buf_get_lines(st.preview.bufnr, 0, -1, false)) do
+            if l == text then return true end
+          end
+          return false
+        end, 10)
+      end
+      vim.api.nvim_win_set_cursor(st.files.winid, { line_of("  M  a.txt"), 0 })
+      vim.api.nvim_exec_autocmds("CursorMoved", { buffer = st.files.bufnr })
+      assert.is_true(preview_has("+changed a"), "the diff of a.txt")
+      assert.equals("diff", vim.bo[st.preview.bufnr].filetype)
+      vim.api.nvim_win_set_cursor(st.files.winid, { line_of("  ?  new.txt"), 0 })
+      vim.api.nvim_exec_autocmds("CursorMoved", { buffer = st.files.bufnr })
+      assert.is_true(preview_has("brand new"), "the content of new.txt")
+    end
+  )
+
+  it("<CR> opens the file in the window it came from and closes the panel", function()
+    write("a.txt", "changed a")
+    local origin = vim.api.nvim_get_current_win()
+    open()
+    vim.api.nvim_win_set_cursor(panel.state().files.winid, { line_of("  M  a.txt"), 0 })
+    vim.api.nvim_feedkeys(vim.keycode("<CR>"), "x", false)
+    assert.is_nil(panel.state())
+    assert.equals(origin, vim.api.nvim_get_current_win())
+    assert.equals(F.path(repo .. "/a.txt"), F.path(vim.api.nvim_buf_get_name(0)))
+  end)
+
+  it("one panel at a time: opening it again for the same repository keeps it", function()
+    open()
+    local first = panel.state().files.winid
+    panel.open(repo)
+    wait_idle()
+    assert.equals(first, panel.state().files.winid)
+    panel.close()
+    assert.is_nil(panel.state())
+    assert.is_false(vim.api.nvim_win_is_valid(first))
+  end)
+
+  it("reports a directory outside any repository instead of opening", function()
+    local outside = F.template_root()
+    local errors = {}
+    local notify = require("gitsuite.util.notify")
+    local real = notify.error
+    notify.error = function(msg)
+      errors[#errors + 1] = msg
+    end
+    local ok, err = pcall(function()
+      panel.open(outside)
+      assert(vim.wait(10000, function()
+        return #errors > 0
+      end, 10))
+    end)
+    notify.error = real
+    assert.is_true(ok, tostring(err))
+    assert.is_nil(panel.state())
+    assert.truthy(errors[1]:find("ui panel", 1, true), errors[1])
+  end)
+end)

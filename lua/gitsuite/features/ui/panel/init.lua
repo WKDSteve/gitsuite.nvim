@@ -1,0 +1,735 @@
+---@module 'gitsuite.features.ui.panel'
+--- `:Git ui panel [dir]` -- the status panel: what lazygit's files view did,
+--- inside Neovim. Two floats side by side: the changed files of one repository
+--- in sections (conflicts, staged, unstaged, untracked) and a preview of the
+--- file under the cursor (its diff; the file itself when it is untracked).
+---
+--- Every git call is asynchronous: reads go through `gitsuite.util.gitq`, the
+--- staging verbs through `lib.nvim.git.{stage,unstage,discard}_async`. The
+--- decisions (sections, lines, which call a key makes) live in `model.lua`;
+--- this file draws and dispatches.
+---
+--- One panel at a time: opening it again focuses and reloads the open one.
+--- It reloads after each action, when Neovim gets the focus back and when a
+--- buffer is written.
+
+local gitq = require("gitsuite.util.gitq")
+local model = require("gitsuite.features.ui.panel.model")
+local notify = require("gitsuite.util.notify")
+
+local api = vim.api
+
+local M = {}
+
+local NS = api.nvim_create_namespace("gitsuite_panel")
+local AUGROUP = "gitsuite_panel"
+
+--- The longest preview drawn; a bigger diff or file is cut with a note.
+local PREVIEW_MAX_LINES = 3000
+--- Cap on what git may print for one preview.
+local PREVIEW_MAX_BYTES = 4 * 1024 * 1024
+--- Delay between the cursor resting on a line and its preview being asked for.
+local PREVIEW_DELAY_MS = 60
+
+---@class Gitsuite.Panel.State
+---@field root string repository root
+---@field layout { slots: table<string, Lib.UI.Kit.Surface>, close: fun() }
+---@field files Lib.UI.Kit.Surface
+---@field preview Lib.UI.Kit.Surface
+---@field origin_win integer the window that was current when the panel opened
+---@field by table<Gitsuite.Panel.SectionId, Gitsuite.Panel.Entry[]>
+---@field items Gitsuite.Panel.Item[]
+---@field collapsed table<Gitsuite.Panel.SectionId, boolean>
+---@field head string branch line of the title
+---@field loading boolean
+---@field reload_again boolean
+---@field busy boolean an action is running
+---@field preview_seq integer
+---@field preview_key string|nil what the preview shows now
+
+---@type Gitsuite.Panel.State|nil
+local S = nil
+
+local HL_LINKS = {
+  GitsuitePanelHeader = "Title",
+  GitsuitePanelModified = "Changed",
+  GitsuitePanelAdded = "Added",
+  GitsuitePanelDeleted = "Removed",
+  GitsuitePanelRenamed = "Special",
+  GitsuitePanelConflict = "DiagnosticError",
+  GitsuitePanelUntracked = "Comment",
+  GitsuitePanelMuted = "Comment",
+  GitsuitePanelKey = "Special",
+}
+
+local function define_highlights()
+  for group, link in pairs(HL_LINKS) do
+    api.nvim_set_hl(0, group, { link = link, default = true })
+  end
+end
+
+---@return boolean
+local function valid()
+  return S ~= nil and S.files:is_valid() and S.preview:is_valid()
+end
+
+--- Whether the panel has nothing in flight: no reload, no action, no git query.
+--- What a test waits for after a key.
+---@return boolean
+function M.idle()
+  return (S == nil or (not S.loading and not S.busy)) and gitq.idle()
+end
+
+--- The open panel's state, for tests and the dashboard; nil when closed.
+---@return Gitsuite.Panel.State|nil
+function M.state()
+  return valid() and S or nil
+end
+
+-- =========================================================
+-- Drawing
+-- =========================================================
+
+---@param surf Lib.UI.Kit.Surface
+---@param lines string[]
+local function put_lines(surf, lines)
+  -- A NUL from a binary file arrives as an embedded "\n" the API refuses.
+  for i, l in ipairs(lines) do
+    if l:find("\n", 1, true) then lines[i] = l:gsub("\n", "\\0") end
+  end
+  surf:set_lines(lines)
+end
+
+---@return Gitsuite.Panel.Item|nil item
+---@return integer lnum
+local function item_at_cursor()
+  local lnum = api.nvim_win_get_cursor(S.files.winid)[1]
+  return S.items[lnum], lnum
+end
+
+---@param entry Gitsuite.Panel.Entry
+---@return string
+local function abs_path(entry)
+  return vim.fs.joinpath(S.root, entry.path)
+end
+
+--- The preview of the line under the cursor. Late answers for a line the cursor
+--- already left are dropped (`gitq.ticket`).
+local function show_preview()
+  if not valid() then return end
+  local item = item_at_cursor()
+  local key = item and item.kind == "file" and (item.section .. "\0" .. item.entry.path) or nil
+  if key == S.preview_key then return end
+  S.preview_key = key
+  local surf = S.preview
+  if not item or item.kind ~= "file" then
+    put_lines(surf, { "", "  Move the cursor onto a file to see its changes." })
+    vim.bo[surf.bufnr].filetype = ""
+    return
+  end
+  local entry = item.entry
+  local args = model.preview_args(item.section, entry)
+  if not args then
+    local path = abs_path(entry)
+    local stat = vim.uv.fs_stat(path)
+    if stat and stat.type == "directory" then
+      local names = vim.fn.readdir(path)
+      table.insert(names, 1, ("untracked directory %s (%d entries)"):format(entry.path, #names))
+      put_lines(surf, names)
+      vim.bo[surf.bufnr].filetype = ""
+      return
+    end
+    local ok, lines = pcall(vim.fn.readfile, path, "", PREVIEW_MAX_LINES)
+    if not ok then lines = { "(cannot read " .. entry.path .. ")" } end
+    put_lines(surf, lines)
+    vim.bo[surf.bufnr].filetype = vim.filetype.match({ filename = path }) or ""
+    return
+  end
+  local still = gitq.ticket("panel-preview")
+  put_lines(surf, { "", "  …" })
+  gitq.run(args, { dir = S.root, max_output_bytes = PREVIEW_MAX_BYTES }, function(res)
+    if not still() or not valid() then return end
+    local lines
+    if res.code ~= 0 then
+      lines = { gitq.failure(res, vim.trim(res.stderr or "git diff failed")) }
+    else
+      lines = vim.split(res.stdout or "", "\n", { plain = true, trimempty = true })
+      if #lines == 0 then
+        lines = { "(no textual change: mode, submodule or binary)" }
+      elseif #lines > PREVIEW_MAX_LINES then
+        local total = #lines
+        lines = vim.list_slice(lines, 1, PREVIEW_MAX_LINES)
+        lines[#lines + 1] = ("… %d more lines"):format(total - PREVIEW_MAX_LINES)
+      end
+    end
+    put_lines(S.preview, lines)
+    vim.bo[S.preview.bufnr].filetype = "diff"
+    api.nvim_win_set_cursor(S.preview.winid, { 1, 0 })
+  end)
+end
+
+local function schedule_preview()
+  if not valid() then return end
+  S.preview_seq = S.preview_seq + 1
+  local seq = S.preview_seq
+  vim.defer_fn(function()
+    if valid() and S.preview_seq == seq then show_preview() end
+  end, PREVIEW_DELAY_MS)
+end
+
+---Forward declaration: the footer is built from `KEYS`, defined below.
+---@type fun(): { [1]: string, [2]: string }[]
+local footer_chunks
+
+--- Draw the model into the files float, keeping the cursor on the same file
+--- (or its section) across the redraw.
+local function draw()
+  if not valid() then return end
+  local keep_section, keep_path, keep_lnum
+  if S.items then
+    local item, lnum = item_at_cursor()
+    keep_lnum = lnum
+    if item then
+      keep_section = item.section
+      keep_path = item.kind == "file" and item.entry.path or nil
+    end
+  end
+  local lines, items, hls = model.render(S.by, S.collapsed)
+  S.items = items
+  put_lines(S.files, lines)
+  api.nvim_buf_clear_namespace(S.files.bufnr, NS, 0, -1)
+  for _, h in ipairs(hls) do
+    local text = lines[h.line + 1] or ""
+    api.nvim_buf_set_extmark(S.files.bufnr, NS, h.line, h.col_start, {
+      end_col = h.col_end == -1 and #text or math.min(h.col_end, #text),
+      hl_group = h.group,
+    })
+  end
+  local target = model.find_line(items, keep_section, keep_path) or math.min(keep_lnum or 1, #lines)
+  if not items[target] then
+    -- the first line that stands for something
+    for lnum = 1, #lines do
+      if items[lnum] then
+        target = lnum
+        break
+      end
+    end
+  end
+  api.nvim_win_set_cursor(S.files.winid, { math.max(1, target), 0 })
+  S.files:set_title((" %s · %s "):format(vim.fs.basename(S.root), S.head))
+  pcall(api.nvim_win_set_config, S.files.winid, { footer = footer_chunks(), footer_pos = "center" })
+  S.preview_key = nil
+  schedule_preview()
+end
+
+-- =========================================================
+-- Loading
+-- =========================================================
+
+--- Read the status and the branch again and redraw. A reload asked for while
+--- one runs is done once that one is back.
+function M.refresh()
+  if not valid() then return end
+  if S.loading then
+    S.reload_again = true
+    return
+  end
+  S.loading = true
+  local root = S.root
+  gitq.all({
+    { args = { "status", "--porcelain", "-z", "-u" }, opts = { dir = root, read_only = true } },
+    { args = { "rev-parse", "--abbrev-ref", "HEAD" }, opts = { dir = root, read_only = true } },
+    {
+      args = { "rev-list", "--left-right", "--count", "HEAD...@{upstream}" },
+      opts = { dir = root, read_only = true },
+    },
+  }, function(res)
+    if not valid() or S.root ~= root then return end
+    S.loading = false
+    local status, branch, counts = res[1], res[2], res[3]
+    if status.code ~= 0 then
+      S.by = { conflicts = {}, staged = {}, unstaged = {}, untracked = {} }
+      notify.error(gitq.failure(status, vim.trim(status.stderr or "git status failed")))
+    else
+      S.by = model.entries(require("lib.nvim.git").parse_status(status.stdout or ""))
+    end
+    local head = gitq.line(branch) or "?"
+    if head == "HEAD" then head = "detached" end
+    local ahead, behind = (gitq.line(counts) or ""):match("^(%d+)%s+(%d+)$")
+    if ahead then
+      local ab = {}
+      if ahead ~= "0" then ab[#ab + 1] = "↑" .. ahead end
+      if behind ~= "0" then ab[#ab + 1] = "↓" .. behind end
+      if #ab > 0 then head = head .. " " .. table.concat(ab, " ") end
+    end
+    S.head = head
+    draw()
+    if S.reload_again then
+      S.reload_again = false
+      M.refresh()
+    end
+  end)
+end
+
+-- =========================================================
+-- Actions
+-- =========================================================
+
+--- Run the plans one call after another (chunked, so no command line grows
+--- too long), then report and reload.
+---@param plans Gitsuite.Panel.Plan[]
+---@param skipped string[]
+local function run_plans(plans, skipped)
+  local git = require("lib.nvim.git")
+  local calls = {}
+  for _, p in ipairs(plans) do
+    for _, chunk in ipairs(model.chunks(p.paths)) do
+      calls[#calls + 1] = { fn = p.fn, paths = chunk, opts = p.opts }
+    end
+  end
+  local errors = {}
+  S.busy = true
+  local root = S.root
+  local function step(i)
+    if i > #calls then
+      if S and S.root == root then S.busy = false end
+      if #errors > 0 then notify.error(table.concat(errors, "\n")) end
+      if #skipped > 0 then notify.info(table.concat(skipped, "\n")) end
+      M.refresh()
+      return
+    end
+    local c = calls[i]
+    local opts = vim.tbl_extend("force", c.opts, { dir = root })
+    git[c.fn](c.paths, opts, function(ok, err)
+      if not ok then errors[#errors + 1] = err or (c.fn .. " failed") end
+      step(i + 1)
+    end)
+  end
+  step(1)
+end
+
+---@param plans Gitsuite.Panel.Plan[]
+---@return string
+local function discard_question(plans)
+  local paths, staged, untracked = {}, false, false
+  for _, p in ipairs(plans) do
+    vim.list_extend(paths, p.paths)
+    staged = staged or p.opts.staged == true
+    untracked = untracked or p.opts.untracked == true
+  end
+  local shown = vim.list_slice(paths, 1, 5)
+  local more = #paths > 5 and ("\n  … and %d more"):format(#paths - 5) or ""
+  local notes = {}
+  if staged then
+    notes[#notes + 1] = "Staged changes go back to HEAD; a newly added file is deleted."
+  end
+  if untracked then notes[#notes + 1] = "Untracked files are deleted." end
+  return ("Discard the changes of %d path%s? This cannot be undone.\n  %s%s%s"):format(
+    #paths,
+    #paths == 1 and "" or "s",
+    table.concat(shown, "\n  "),
+    more,
+    #notes > 0 and ("\n" .. table.concat(notes, " ")) or ""
+  )
+end
+
+--- Apply `verb` to the lines `first`..`last`.
+---@param verb "stage"|"unstage"|"discard"
+---@param first integer
+---@param last integer
+function M.act(verb, first, last)
+  if not valid() then return end
+  if S.busy then
+    notify.warn("Still working on the last action")
+    return
+  end
+  local targets = model.targets(S.items, S.by, first, last)
+  if #targets == 0 then return end
+  local plans, skipped = model.plan(verb, targets)
+  if #plans == 0 then
+    notify.warn(table.concat(skipped, "\n"))
+    return
+  end
+  if verb ~= "discard" then
+    run_plans(plans, skipped)
+    return
+  end
+  require("ui.kit").confirm({
+    question = discard_question(plans),
+    choices = { "Discard", "Cancel" },
+    default = 2,
+    on_answer = function(choice)
+      if choice == "Discard" and valid() then run_plans(plans, skipped) end
+    end,
+  })
+end
+
+--- Stage everything: every change, deletion and untracked file of the work tree.
+function M.stage_all()
+  if not valid() or S.busy then return end
+  local by = S.by
+  if #by.unstaged + #by.untracked + #by.conflicts == 0 then
+    notify.info("Nothing to stage")
+    return
+  end
+  run_plans({ { fn = "stage_async", paths = { "." }, opts = {}, section = "unstaged" } }, {})
+end
+
+--- Close the panel (both floats).
+function M.close()
+  if S then
+    local layout = S.layout
+    S = nil
+    pcall(api.nvim_del_augroup_by_name, AUGROUP)
+    layout.close()
+  end
+end
+
+--- Open the file under the cursor in the window the panel was opened from,
+--- closing the panel; on a section header, fold it instead.
+---@param keep boolean add it to the buffer list only, keep the panel open
+local function open_file(keep)
+  local item = item_at_cursor()
+  if not item then return end
+  if item.kind == "header" then
+    if not keep then
+      S.collapsed[item.section] = not S.collapsed[item.section]
+      draw()
+    end
+    return
+  end
+  local path = abs_path(item.entry)
+  if not vim.uv.fs_stat(path) then
+    notify.warn(("%s is deleted in the work tree"):format(item.entry.path))
+    return
+  end
+  if keep then
+    vim.cmd.badd(vim.fn.fnameescape(path))
+    notify.info(("Added %s to the buffer list"):format(item.entry.path))
+    return
+  end
+  local win = S.origin_win
+  M.close()
+  if win and api.nvim_win_is_valid(win) then api.nvim_set_current_win(win) end
+  vim.cmd.edit(vim.fn.fnameescape(path))
+end
+
+---@param keys string
+local function scroll_preview(keys)
+  if valid() then
+    api.nvim_win_call(S.preview.winid, function()
+      vim.cmd("normal! " .. vim.keycode(keys))
+    end)
+  end
+end
+
+---@param verb "stage"|"unstage"|"discard"
+---@return fun() normal
+---@return fun() visual
+local function verb_runners(verb)
+  return function()
+    local lnum = api.nvim_win_get_cursor(0)[1]
+    M.act(verb, lnum, lnum)
+  end, function()
+    local first, last = vim.fn.line("v"), vim.fn.line(".")
+    if first > last then
+      first, last = last, first
+    end
+    api.nvim_feedkeys(vim.keycode("<Esc>"), "n", false)
+    M.act(verb, first, last)
+  end
+end
+
+local stage_n, stage_x = verb_runners("stage")
+local unstage_n, unstage_x = verb_runners("unstage")
+local discard_n, discard_x = verb_runners("discard")
+
+---Forward declaration: `?` lists `KEYS`.
+local show_help
+
+--- Every key of the panel, in one table: the mappings, the footer legend and
+--- the `?` list are all built from it, so they cannot drift apart.
+---@type { keys: string[], label?: string, desc: string, run: fun(), visual?: fun() }[]
+local KEYS = {
+  {
+    keys = { "s" },
+    label = "s Stage",
+    desc = "Stage the file, every file of the section, or the selection",
+    run = stage_n,
+    visual = stage_x,
+  },
+  {
+    keys = { "u" },
+    label = "u Unstage",
+    desc = "Unstage the file, the section, or the selection",
+    run = unstage_n,
+    visual = unstage_x,
+  },
+  {
+    keys = { "x" },
+    label = "x Discard",
+    desc = "Discard the changes of the file, the section, or the selection (asks first)",
+    run = discard_n,
+    visual = discard_x,
+  },
+  {
+    keys = { "a" },
+    label = "a Stage all",
+    desc = "Stage every change of the work tree",
+    run = M.stage_all,
+  },
+  {
+    keys = { "<CR>", "<2-LeftMouse>" },
+    label = "<CR> Open",
+    desc = "Open the file in the editor (closes the panel); on a section: fold it",
+    run = function()
+      open_file(false)
+    end,
+  },
+  {
+    keys = { "O" },
+    desc = "Add the file to the buffer list and keep the panel open",
+    run = function()
+      open_file(true)
+    end,
+  },
+  {
+    keys = { "<Tab>" },
+    desc = "Fold or unfold the section under the cursor",
+    run = function()
+      local item = item_at_cursor()
+      if item then
+        S.collapsed[item.section] = not S.collapsed[item.section]
+        draw()
+      end
+    end,
+  },
+  {
+    keys = { "<C-d>" },
+    desc = "Scroll the preview down",
+    run = function()
+      scroll_preview("<C-d>")
+    end,
+  },
+  {
+    keys = { "<C-u>" },
+    desc = "Scroll the preview up",
+    run = function()
+      scroll_preview("<C-u>")
+    end,
+  },
+  { keys = { "R" }, desc = "Reload", run = M.refresh },
+  { keys = { "q", "<Esc>" }, label = "q Close", desc = "Close the panel", run = M.close },
+  {
+    keys = { "?" },
+    label = "? Keys",
+    desc = "Show every key",
+    run = function()
+      show_help()
+    end,
+  },
+}
+
+show_help = function()
+  local rows, widest = {}, 0
+  for _, k in ipairs(KEYS) do
+    local lhs = table.concat(k.keys, " ")
+    rows[#rows + 1] = { lhs, k.desc .. (k.visual and " (also Visual)" or "") }
+    widest = math.max(widest, vim.fn.strdisplaywidth(lhs))
+  end
+  local lines = { "", " Status panel keys", "" }
+  for _, r in ipairs(rows) do
+    lines[#lines + 1] = ("  %s%s   %s"):format(
+      r[1],
+      (" "):rep(widest - vim.fn.strdisplaywidth(r[1])),
+      r[2]
+    )
+  end
+  lines[#lines + 1] = ""
+  local width = 40
+  for _, l in ipairs(lines) do
+    width = math.max(width, vim.fn.strdisplaywidth(l))
+  end
+  require("ui.kit").viewer({
+    lines = lines,
+    title = "GitSuite Status Panel Keys",
+    filetype = "gitsuite-help",
+    width = math.min(width + 2, math.floor(vim.o.columns * 0.9)),
+    height = math.min(#lines, math.floor(vim.o.lines * 0.8)),
+  })
+end
+
+footer_chunks = function()
+  local chunks = {}
+  for _, k in ipairs(KEYS) do
+    if k.label then
+      local key, text = k.label:match("^(%S+)%s+(.*)$")
+      if #chunks > 0 then chunks[#chunks + 1] = { "  ", "GitsuitePanelMuted" } end
+      chunks[#chunks + 1] = { key, "GitsuitePanelKey" }
+      chunks[#chunks + 1] = { " " .. text, "GitsuitePanelMuted" }
+    end
+  end
+  return chunks
+end
+
+--- The key table, for the docs and the tests.
+---@return { keys: string[], label?: string, desc: string }[]
+function M.keys()
+  local out = {}
+  for i, k in ipairs(KEYS) do
+    out[i] = { keys = k.keys, label = k.label, desc = k.desc, visual = k.visual ~= nil }
+  end
+  return out
+end
+
+local function attach_keymaps(bufnr)
+  for _, k in ipairs(KEYS) do
+    for _, lhs in ipairs(k.keys) do
+      vim.keymap.set(
+        "n",
+        lhs,
+        k.run,
+        { buffer = bufnr, nowait = true, desc = "[gitsuite] " .. k.desc }
+      )
+      if k.visual then
+        vim.keymap.set(
+          "x",
+          lhs,
+          k.visual,
+          { buffer = bufnr, nowait = true, desc = "[gitsuite] " .. k.desc }
+        )
+      end
+    end
+  end
+end
+
+-- =========================================================
+-- Opening
+-- =========================================================
+
+---@param root string
+---@param origin_win integer
+local function mount(root, origin_win)
+  define_highlights()
+  local layout = require("ui.kit.layout").mount({
+    width = 0.9,
+    height = 0.85,
+    gap = 0,
+    rows = {
+      {
+        cols = {
+          { name = "files", width = 0.4 },
+          { name = "preview" },
+        },
+      },
+    },
+  }, {
+    enter = "files",
+    slot = {
+      files = {
+        title = " " .. vim.fs.basename(root) .. " ",
+        filetype = "gitsuite-panel",
+        wo = { cursorline = true, wrap = false },
+      },
+      preview = { filetype = "diff", focusable = false, wo = { wrap = false } },
+    },
+  })
+  local files, preview = layout.slots.files, layout.slots.preview
+  if not files or not preview then
+    layout.close()
+    notify.error("ui panel: could not open the panel windows")
+    return
+  end
+  S = {
+    root = root,
+    layout = layout,
+    files = files,
+    preview = preview,
+    origin_win = origin_win,
+    by = { conflicts = {}, staged = {}, unstaged = {}, untracked = {} },
+    items = {},
+    collapsed = {},
+    head = "…",
+    loading = false,
+    reload_again = false,
+    busy = false,
+    preview_seq = 0,
+    preview_key = nil,
+  }
+  local this = S
+  files:on_close(function()
+    if S == this then
+      S = nil
+      pcall(api.nvim_del_augroup_by_name, AUGROUP)
+    end
+  end)
+  attach_keymaps(files.bufnr)
+  put_lines(files, { "", "  Reading the status of " .. root .. " …" })
+
+  local group = api.nvim_create_augroup(AUGROUP, { clear = true })
+  api.nvim_create_autocmd("CursorMoved", {
+    group = group,
+    buffer = files.bufnr,
+    callback = schedule_preview,
+    desc = "gitsuite.nvim: status panel preview",
+  })
+  api.nvim_create_autocmd({ "FocusGained", "BufWritePost" }, {
+    group = group,
+    callback = function()
+      M.refresh()
+    end,
+    desc = "gitsuite.nvim: reload the status panel",
+  })
+  M.refresh()
+end
+
+---@param dir string|nil
+---@return string|nil dir to start from
+---@return string|nil err
+local function start_dir(dir)
+  if dir ~= nil and dir ~= "" then
+    local d = vim.fs.normalize(dir)
+    local stat = vim.uv.fs_stat(d)
+    if not stat then return nil, "not a directory: " .. dir end
+    return stat.type == "directory" and d or vim.fs.dirname(d), nil
+  end
+  local name = api.nvim_buf_get_name(0)
+  if name ~= "" and vim.bo.buftype == "" then
+    local parent = vim.fs.dirname(name)
+    if vim.uv.fs_stat(parent) then return parent, nil end
+  end
+  return vim.fn.getcwd(), nil
+end
+
+--- Open the status panel for the repository containing `dir`, else the current
+--- buffer's file, else the cwd. With a panel already open, focus and reload it
+--- (for a different repository: close it and open the new one).
+---@param dir? string
+function M.open(dir)
+  local from, err = start_dir(dir)
+  if not from then
+    notify.error("ui panel: " .. err)
+    return
+  end
+  local origin_win = api.nvim_get_current_win()
+  gitq.run({ "rev-parse", "--show-toplevel" }, { dir = from, read_only = true }, function(res)
+    local root = gitq.line(res)
+    if not root then
+      notify.error("ui panel: " .. gitq.failure(res, "not inside a git repository: " .. from))
+      return
+    end
+    root = vim.fs.normalize(root)
+    if valid() then
+      if S.root == root then
+        S.files:focus()
+        M.refresh()
+        return
+      end
+      origin_win = S.origin_win
+      M.close()
+    end
+    mount(root, origin_win)
+  end)
+end
+
+return M

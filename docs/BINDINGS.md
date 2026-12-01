@@ -84,6 +84,7 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `:Git ui diffview open` | Open diffview |
 | `:Git ui lazygit [{dir:DIR}]` | Open lazygit in a floating terminal (optionally for the repo containing <dir>) |
 | `:Git ui neogit` | Open neogit |
+| `:Git ui panel [{dir:DIR}]` | Open the status panel: stage, unstage and discard files with a diff preview (optionally for the repo containing <dir>) |
 
 `--mode` ∈ `updated | pending`  
 `--out` ∈ `picker | buffer | clipboard`  
@@ -119,6 +120,7 @@ lists every key either way.
 | `gs` | n | The same sync, but only for the repositories the current status shows ahead or behind, so right after a `gf` the others are not fetched again. Each target is still fetched first, so a stale status cannot cause a wrong pull or push. The prompt names the targets; diverged repositories and ones that look level with no fetch recorded are left out and named. Marks ignored |
 | `S` | n | Full `git status --short` plus the last five commits, in a nested popup |
 | `L` | n | Open lazygit (the `:Git ui lazygit` float) in the repository of the row under the cursor, not in Neovim's cwd. Needs `features.ui` (on by default) and `lazygit` on `$PATH`; without either it says which and opens nothing |
+| `c` | n | Open the status panel (`:Git ui panel`, see [below](#status-panel-keys-component-local)) in the repository of the row under the cursor. Needs `features.ui` (on by default) |
 | `s` | n | Cycle sort order: discovery → name → state (worst first) → last-commit age → discovery |
 | `r` / `R` | n | Re-read the row under the cursor / re-scan the current page |
 | `<C-l>`, `<Right>` / `<C-h>`, `<Left>` | n | Switch to the next / previous configured `dashboard.groups` page (see [configuration.md](configuration.md#dashboard)) |
@@ -170,6 +172,37 @@ Changed:
 Skipped:
   scratch: no upstream or detached HEAD
 ```
+
+## Status panel keys (component-local)
+
+`:Git ui panel [dir]` opens two floats: the changed files of one repository
+(the one containing `dir`, else the current buffer's, else the cwd's) in the
+sections Conflicts, Staged, Unstaged and Untracked, and a preview of the file
+under the cursor: its staged or unstaged diff, the file itself when it is
+untracked. The title shows the repository, the branch and how far it is ahead
+(`↑`) or behind (`↓`) its upstream. The panel reloads after every action, when
+Neovim gets the focus back and when a buffer is written; one panel is open at a
+time. The keys below are declared in one table in
+[`features/ui/panel/init.lua`](../lua/gitsuite/features/ui/panel/init.lua),
+which also builds the legend in the bottom border and the `?` list.
+
+| Key | Mode | Action |
+| --- | --- | --- |
+| `s` | n, x | Stage the file under the cursor, every file of a section (cursor on its header, also folded) or the files of a Visual selection. A conflicted file is staged as resolved |
+| `u` | n, x | Unstage the same way (only staged files; the others are named and left alone) |
+| `x` | n, x | Discard the same way, after a confirmation that names the files: an unstaged change goes back to the index, a staged one back to `HEAD` (a newly added file is deleted), an untracked file is deleted. A conflict is not discarded: resolve it with `:Git conflict ours\|theirs\|both` |
+| `a` | n | Stage every change of the work tree |
+| `<CR>`, `<2-LeftMouse>` | n | Open the file in the window the panel was opened from and close the panel; on a section header, fold it |
+| `O` | n | Add the file to the buffer list and keep the panel open |
+| `<Tab>` | n | Fold or unfold the section under the cursor |
+| `<C-d>` / `<C-u>` | n | Scroll the preview down / up |
+| `R` | n | Reload |
+| `q`, `<Esc>` | n | Close the panel |
+| `?` | n | List every one of these keys |
+
+Hunks and single lines are staged with gitsigns (`:Git hunk stage`), not in the
+panel. Paths go to git as literal file names (`lib.nvim.git`'s staging verbs),
+in batches short enough for the Windows command line.
 
 ## Plugins report keys (component-local)
 

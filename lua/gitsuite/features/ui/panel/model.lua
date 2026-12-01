@@ -1,0 +1,310 @@
+---@module 'gitsuite.features.ui.panel.model'
+--- The status panel's logic, without a window: which section a status entry
+--- belongs to, the lines the panel draws and which entry each line stands for,
+--- and which `lib.nvim.git` call a key means for the entries under the cursor.
+---
+--- Pure on purpose (no git, no buffer): everything the panel decides is
+--- testable here, the view (`init.lua`) only draws and dispatches.
+
+local M = {}
+
+---@alias Gitsuite.Panel.SectionId "conflicts"|"staged"|"unstaged"|"untracked"
+
+---@class Gitsuite.Panel.Section
+---@field id Gitsuite.Panel.SectionId
+---@field title string
+
+--- Display order. A file with both a staged and an unstaged change is listed
+--- in both sections, as in `git status`.
+---@type Gitsuite.Panel.Section[]
+M.SECTIONS = {
+  { id = "conflicts", title = "Conflicts" },
+  { id = "staged", title = "Staged" },
+  { id = "unstaged", title = "Unstaged" },
+  { id = "untracked", title = "Untracked" },
+}
+
+--- The unmerged XY codes (`git status` "Unmerged paths").
+local CONFLICT = { DD = true, AU = true, UD = true, UA = true, DU = true, AA = true, UU = true }
+
+---@class Gitsuite.Panel.Entry
+---@field path string repository-relative, as git reports it
+---@field orig_path string|nil source of a rename or copy
+---@field code string the XY code
+---@field mark string the one-letter status shown in this section (`M`, `A`, `D`, `R`, `?`, `U`)
+
+---@class Gitsuite.Panel.Item
+---@field kind "header"|"file"
+---@field section Gitsuite.Panel.SectionId
+---@field entry Gitsuite.Panel.Entry|nil only for `file`
+
+---@class Gitsuite.Panel.Highlight
+---@field line integer 0-based
+---@field col_start integer 0-based byte
+---@field col_end integer 0-based byte, exclusive; -1 = end of line
+---@field group string
+
+--- The sections an XY code lists a file in (none for an ignored file).
+---@param code string
+---@return Gitsuite.Panel.SectionId[]
+function M.classify(code)
+  if CONFLICT[code] then return { "conflicts" } end
+  if code == "??" then return { "untracked" } end
+  if code == "!!" then return {} end
+  local out = {}
+  local x, y = code:sub(1, 1), code:sub(2, 2)
+  if x ~= " " and x ~= "?" then out[#out + 1] = "staged" end
+  if y ~= " " and y ~= "?" then out[#out + 1] = "unstaged" end
+  return out
+end
+
+---@param code string
+---@param section Gitsuite.Panel.SectionId
+---@return string
+local function mark_of(code, section)
+  if section == "conflicts" then
+    return "U"
+  elseif section == "untracked" then
+    return "?"
+  elseif section == "staged" then
+    return code:sub(1, 1)
+  end
+  return code:sub(2, 2)
+end
+
+--- The status map (`lib.nvim.git.parse_status`) sorted into sections, each
+--- sorted by path. One pass over the map plus one sort per section.
+---@param map Lib.Git.StatusMap
+---@return table<Gitsuite.Panel.SectionId, Gitsuite.Panel.Entry[]>
+function M.entries(map)
+  local by = { conflicts = {}, staged = {}, unstaged = {}, untracked = {} }
+  for path, st in pairs(map or {}) do
+    for _, section in ipairs(M.classify(st.code)) do
+      local list = by[section]
+      list[#list + 1] = {
+        path = path,
+        orig_path = st.orig_path,
+        code = st.code,
+        mark = mark_of(st.code, section),
+      }
+    end
+  end
+  local function by_path(a, b)
+    return a.path < b.path
+  end
+  for _, list in pairs(by) do
+    table.sort(list, by_path)
+  end
+  return by
+end
+
+--- Highlight group of a mark.
+local MARK_HL = {
+  M = "GitsuitePanelModified",
+  A = "GitsuitePanelAdded",
+  D = "GitsuitePanelDeleted",
+  R = "GitsuitePanelRenamed",
+  C = "GitsuitePanelRenamed",
+  T = "GitsuitePanelModified",
+  U = "GitsuitePanelConflict",
+  ["?"] = "GitsuitePanelUntracked",
+}
+
+--- The lines of the panel and what each one stands for. Empty sections are
+--- left out; a clean tree is one line saying so. A collapsed section shows its
+--- header only.
+---@param by table<Gitsuite.Panel.SectionId, Gitsuite.Panel.Entry[]>
+---@param collapsed? table<Gitsuite.Panel.SectionId, boolean>
+---@return string[] lines
+---@return Gitsuite.Panel.Item[] items one per line (index = line number), nil for a blank line
+---@return Gitsuite.Panel.Highlight[] highlights
+function M.render(by, collapsed)
+  collapsed = collapsed or {}
+  local lines, items, hls = {}, {}, {}
+  for _, sec in ipairs(M.SECTIONS) do
+    local list = by[sec.id] or {}
+    if #list > 0 then
+      if #lines > 0 then lines[#lines + 1] = "" end
+      local closed = collapsed[sec.id] == true
+      local header = ("%s %s (%d)"):format(closed and "▸" or "▾", sec.title, #list)
+      lines[#lines + 1] = header
+      items[#lines] = { kind = "header", section = sec.id }
+      hls[#hls + 1] =
+        { line = #lines - 1, col_start = 0, col_end = -1, group = "GitsuitePanelHeader" }
+      if not closed then
+        for _, e in ipairs(list) do
+          local text = e.orig_path and (e.path .. " ← " .. e.orig_path) or e.path
+          lines[#lines + 1] = ("  %s  %s"):format(e.mark, text)
+          items[#lines] = { kind = "file", section = sec.id, entry = e }
+          hls[#hls + 1] = {
+            line = #lines - 1,
+            col_start = 2,
+            col_end = 2 + #e.mark,
+            group = MARK_HL[e.mark] or "GitsuitePanelModified",
+          }
+        end
+      end
+    end
+  end
+  if #lines == 0 then
+    lines[1] = "Nothing to commit, working tree clean"
+    hls[1] = { line = 0, col_start = 0, col_end = -1, group = "GitsuitePanelMuted" }
+  end
+  return lines, items, hls
+end
+
+--- The line of the file `path` in `section`, else the header of `section`,
+--- else nil: where the cursor goes back to after a redraw.
+---@param items Gitsuite.Panel.Item[]
+---@param section Gitsuite.Panel.SectionId|nil
+---@param path string|nil
+---@return integer|nil
+function M.find_line(items, section, path)
+  local header
+  for lnum, item in pairs(items) do
+    if item.section == section then
+      if item.kind == "file" and path and item.entry.path == path then return lnum end
+      if item.kind == "header" then header = lnum end
+    end
+  end
+  return header
+end
+
+--- The file items a key acts on: the file under the cursor, every file of a
+--- section when the cursor is on its header (also when it is collapsed), or
+--- every file of a Visual range.
+---@param items Gitsuite.Panel.Item[]
+---@param by table<Gitsuite.Panel.SectionId, Gitsuite.Panel.Entry[]>
+---@param first integer
+---@param last integer
+---@return { section: Gitsuite.Panel.SectionId, entry: Gitsuite.Panel.Entry }[]
+function M.targets(items, by, first, last)
+  local out, seen = {}, {}
+  local function add(section, entry)
+    local key = section .. "\0" .. entry.path
+    if not seen[key] then
+      seen[key] = true
+      out[#out + 1] = { section = section, entry = entry }
+    end
+  end
+  for lnum = first, last do
+    local item = items[lnum]
+    if item and item.kind == "file" then
+      add(item.section, item.entry)
+    elseif item and item.kind == "header" then
+      for _, e in ipairs(by[item.section] or {}) do
+        add(item.section, e)
+      end
+    end
+  end
+  return out
+end
+
+---@class Gitsuite.Panel.Plan
+---@field fn "stage_async"|"unstage_async"|"discard_async"
+---@field paths string[]
+---@field opts table extra options for the call (`staged`, `untracked`)
+---@field section Gitsuite.Panel.SectionId
+
+--- What each verb does in each section: the `lib.nvim.git` function and its
+--- extra options, or the reason it does nothing there.
+local VERBS = {
+  stage = {
+    conflicts = { fn = "stage_async" },
+    unstaged = { fn = "stage_async" },
+    untracked = { fn = "stage_async" },
+    staged = "already staged",
+  },
+  unstage = {
+    staged = { fn = "unstage_async" },
+    unstaged = "not staged",
+    untracked = "not staged",
+    conflicts = "a conflict is not staged: resolve it, then stage it",
+  },
+  discard = {
+    unstaged = { fn = "discard_async", opts = {} },
+    untracked = { fn = "discard_async", opts = { untracked = true } },
+    staged = { fn = "discard_async", opts = { staged = true } },
+    conflicts = "a conflict is resolved with :Git conflict ours|theirs|both, not discarded",
+  },
+}
+
+--- The calls a verb makes for `targets`, one per section involved (sections in
+--- display order), and the reasons for the targets it skips. A rename brings
+--- its source path along where the index entry of both changes (`unstage`,
+--- `discard` of a staged rename).
+---@param verb "stage"|"unstage"|"discard"
+---@param targets { section: Gitsuite.Panel.SectionId, entry: Gitsuite.Panel.Entry }[]
+---@return Gitsuite.Panel.Plan[] plans
+---@return string[] skipped reasons, one per section that was skipped
+function M.plan(verb, targets)
+  local rules = VERBS[verb]
+  assert(rules, "unknown verb " .. tostring(verb))
+  local per, skipped = {}, {}
+  for _, t in ipairs(targets) do
+    local rule = rules[t.section]
+    if type(rule) == "string" then
+      skipped[t.section] = rule
+    else
+      local p = per[t.section]
+      if not p then
+        p = { fn = rule.fn, paths = {}, opts = vim.deepcopy(rule.opts or {}), section = t.section }
+        per[t.section] = p
+      end
+      p.paths[#p.paths + 1] = t.entry.path
+      if t.entry.orig_path and t.section == "staged" then
+        p.paths[#p.paths + 1] = t.entry.orig_path
+      end
+    end
+  end
+  local plans, reasons = {}, {}
+  for _, sec in ipairs(M.SECTIONS) do
+    if per[sec.id] then plans[#plans + 1] = per[sec.id] end
+    if skipped[sec.id] then
+      reasons[#reasons + 1] = ("%s: %s"):format(sec.title, skipped[sec.id])
+    end
+  end
+  return plans, reasons
+end
+
+--- Split `paths` into lists whose joined length stays under `budget` bytes, so
+--- no single git command line grows past what Windows accepts (32767
+--- characters for the whole command line).
+---@param paths string[]
+---@param budget? integer default 8000
+---@return string[][]
+function M.chunks(paths, budget)
+  budget = budget or 8000
+  local out, cur, size = {}, {}, 0
+  for _, p in ipairs(paths) do
+    local cost = #p + 3 -- a separator and quotes
+    if #cur > 0 and size + cost > budget then
+      out[#out + 1] = cur
+      cur, size = {}, 0
+    end
+    cur[#cur + 1] = p
+    size = size + cost
+  end
+  if #cur > 0 then out[#out + 1] = cur end
+  return out
+end
+
+--- The git arguments that show what `entry` changes in `section`, or nil when
+--- the preview is the file itself (untracked).
+---@param section Gitsuite.Panel.SectionId
+---@param entry Gitsuite.Panel.Entry
+---@return string[]|nil
+function M.preview_args(section, entry)
+  if section == "untracked" then return nil end
+  local args = { "--no-optional-locks", "diff", "--no-color", "--no-ext-diff" }
+  if section == "staged" then
+    args[#args + 1] = "--cached"
+    if entry.orig_path then args[#args + 1] = "-M" end
+  end
+  args[#args + 1] = "--"
+  args[#args + 1] = entry.path
+  if section == "staged" and entry.orig_path then args[#args + 1] = entry.orig_path end
+  return args
+end
+
+return M

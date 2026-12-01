@@ -43,15 +43,29 @@ pull over every repository in `dir`/`dashboard.base_dir`, no UI, one
 summary notification when it's done — the same pair the dashboard's own
 `gu` key runs without leaving the panel.
 
-Two keys on a row go beyond git: `L` opens lazygit in that row's repository
-(the same float as `:Git ui lazygit`, started in the repository of the row
-under the cursor, not in Neovim's cwd), and `<CR>` opens its `README.md`.
-`L` needs `features.ui` (on by default) and `lazygit` on `$PATH`; without
-either it says which and opens nothing. Every key of the dashboard:
+Three keys on a row open more of that row's repository: `c` the status panel
+(the same as `:Git ui panel`, see [below](#ui-panel--the-status-panel)), `L`
+lazygit (the same float as `:Git ui lazygit`, started in the repository of the
+row under the cursor, not in Neovim's cwd), and `<CR>` its `README.md`.
+`c` and `L` need `features.ui` (on by default), `L` also `lazygit` on `$PATH`;
+without either it says which and opens nothing. Every key of the dashboard:
 [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local) (or `?` in the panel).
 
 Without an editor at all, `scripts/gitsuite.lua status --dir=<dir>` prints the
 same rows as JSON — see [cli.md](cli.md).
+
+## `ui panel` — the status panel
+
+`:Git ui panel [dir]` is the everyday part of lazygit's files view inside
+Neovim: the changed files of one repository in sections (conflicts, staged,
+unstaged, untracked) beside a preview of the file under the cursor. `s`, `u`
+and `x` stage, unstage and discard the file under the cursor, a whole section
+(on its header) or a Visual selection; `x` asks first and names what it will
+throw away. `<CR>` opens the file where you came from. No external program:
+every git call goes through `lib.nvim.git`, asynchronously, so a repository
+with thousands of changes does not freeze the editor. Rebase, stash and the
+rest stay with `:Git ui lazygit`. Every key:
+[BINDINGS.md](BINDINGS.md#status-panel-keys-component-local).
 
 ### `plugins` — the history of the clones a plugin manager installed
 

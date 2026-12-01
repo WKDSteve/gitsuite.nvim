@@ -26,6 +26,14 @@ The handful of things worth knowing before reading anything else.
   [docs/lazygit-config.yml](lazygit-config.yml). In `:Git dashboard`, `L` on
   a row opens it in that row's repository.
 
+- **`:Git ui panel` stages without any external tool** — the changed files
+  of one repository in sections (conflicts, staged, unstaged, untracked)
+  next to a diff preview of the file under the cursor; `s`/`u`/`x` stage,
+  unstage and discard a file, a whole section (on its header) or a Visual
+  selection, `<CR>` opens the file. Every git call is asynchronous
+  (`lib.nvim.git`), so a big repository never freezes the editor. In
+  `:Git dashboard`, `c` on a row opens it in that row's repository.
+
 - **`:Git browse *` needs no git-hosting plugin** — GitHub, GitLab,
   Codeberg and any self-hosted instance you add to `browse.hosts` are all
   handled by [lib.nvim.git.remote](https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/git/README.md)'s
@@ -33,7 +41,7 @@ The handful of things worth knowing before reading anything else.
 
 - **Every feature works with zero adapter plugins installed.** gitsigns,
   diffview and neogit each make one narrow slice better (gitsigns' own
-  hunk engine, diffview's side-by-side view, neogit's staging UI) but
+  hunk engine, diffview's side-by-side view, neogit's own UI) but
   nothing *requires* them — the native adapter (plain `git`, via
   `lib.nvim.git`) covers the rest. See [architecture.md](architecture.md).
 

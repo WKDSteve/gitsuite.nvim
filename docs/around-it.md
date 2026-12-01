@@ -21,9 +21,15 @@ falling back to `diff.nvim`'s own split view otherwise. Folding diffview's
 years of edge-case work into this plugin was considered and rejected —
 see [architecture.md](architecture.md).
 
-**neogit** — adapted only. The staging UI is neogit's own; `:Git ui neogit`
-opens it if installed and reports "not installed" otherwise. Nothing here
-reimplements staging.
+**neogit** — adapted only. `:Git ui neogit` opens neogit if installed and
+reports "not installed" otherwise. gitsuite.nvim's own `:Git ui panel` stages,
+unstages and discards whole files without it (built on `lib.nvim.git`, not on
+neogit); neogit's own UI, its popups and its commit flow stay neogit's.
+
+**lazygit (the program)** — still launched, next to gitsuite's own panel.
+`:Git ui panel` covers the everyday part of lazygit's files view (status,
+stage, unstage, discard, a diff preview); rebase, stash, cherry-pick and the
+rest stay with `:Git ui lazygit`.
 
 **vim-fugitive / vim-rhubarb / git-conflict.nvim / lazygit.nvim** —
 replaced outright, not adapted. `:Git blame *` (fugitive), `:Gbrowse`

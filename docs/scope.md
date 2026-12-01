@@ -23,9 +23,12 @@ noted:
   (`lib.nvim.git.remote`), no git-hosting API client.
 - **`branch`** — list, switch to, and show the current local branch. A
   real picker (pickers.nvim) when installed, `vim.ui.select` otherwise.
-- **`ui`** — launchers for `lazygit` (a real TUI in a float, with an `nvr`
-  bridge back into the parent Neovim), `neogit` and `diffview.nvim`, each
-  a thin pass-through to the real plugin/binary.
+- **`ui`** — `panel`, gitsuite's own status panel (stage, unstage and
+  discard files, a section or a selection, with a diff preview; own
+  implementation on `lib.nvim.git`), and launchers for `lazygit` (a real
+  TUI in a float, with an `nvr` bridge back into the parent Neovim),
+  `neogit` and `diffview.nvim`, each a thin pass-through to the real
+  plugin/binary.
 - **`status`** — repository status (branch, ahead/behind, dirty) and a
   quickfix export of the same: one asynchronous `git status` each (parsed
   with `lib.nvim.git.parse_status` for the quickfix list), so the editor
@@ -48,8 +51,8 @@ noted:
 
 ## Does not
 
-- **No staging UI.** neogit owns that; `:Git ui neogit` opens it, nothing
-  here reimplements it.
+- **No hunk or line staging of its own.** `:Git ui panel` stages whole
+  files; a hunk or a line is gitsigns' job (`:Git hunk stage`).
 - **No side-by-side diff engine.** diffview.nvim and `diff.nvim` own that.
 - **No interactive rebase, no commit editor.** Outside every one of the
   ten families above — `lazygit` or the terminal is the intended tool for

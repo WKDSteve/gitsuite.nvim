@@ -1,0 +1,250 @@
+-- TESTS/gitsuite/panel_model_spec.lua -- gitsuite.features.ui.panel.model: the status panel's pure logic
+-- (sections, lines, targets, which lib.nvim.git call a key makes), without a window and without git.
+---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's
+local model = require("gitsuite.features.ui.panel.model")
+
+---@param t table<string, string|{ [1]: string, [2]: string }> path -> code, or { code, orig_path }
+---@return Lib.Git.StatusMap
+local function status(t)
+  local map = {}
+  for path, v in pairs(t) do
+    if type(v) == "table" then
+      map[path] = { code = v[1], orig_path = v[2] }
+    else
+      map[path] = { code = v }
+    end
+  end
+  return map
+end
+
+describe("gitsuite.features.ui.panel.model", function()
+  describe("classify", function()
+    it("puts a file into staged, unstaged or both by its XY code", function()
+      assert.same({ "staged" }, model.classify("M "))
+      assert.same({ "unstaged" }, model.classify(" M"))
+      assert.same({ "staged", "unstaged" }, model.classify("MM"))
+      assert.same({ "staged", "unstaged" }, model.classify("AM"))
+      assert.same({ "staged" }, model.classify("R "))
+      assert.same({ "unstaged" }, model.classify(" D"))
+    end)
+
+    it("knows untracked, ignored and every unmerged code", function()
+      assert.same({ "untracked" }, model.classify("??"))
+      assert.same({}, model.classify("!!"))
+      for _, code in ipairs({ "DD", "AU", "UD", "UA", "DU", "AA", "UU" }) do
+        assert.same({ "conflicts" }, model.classify(code), code)
+      end
+    end)
+  end)
+
+  describe("entries and render", function()
+    local by = model.entries(status({
+      ["b.lua"] = "MM",
+      ["a.lua"] = " M",
+      ["new.lua"] = { "R ", "old.lua" },
+      ["c.txt"] = "??",
+      ["x.lua"] = "UU",
+      ["ign"] = "!!",
+    }))
+
+    it("sorts every section by path and shows the section's own mark", function()
+      local function paths(list)
+        local out = {}
+        for i, e in ipairs(list) do
+          out[i] = e.path .. ":" .. e.mark
+        end
+        return out
+      end
+      assert.same({ "b.lua:M", "new.lua:R" }, paths(by.staged))
+      assert.same({ "a.lua:M", "b.lua:M" }, paths(by.unstaged))
+      assert.same({ "c.txt:?" }, paths(by.untracked))
+      assert.same({ "x.lua:U" }, paths(by.conflicts))
+    end)
+
+    it("draws sections in a fixed order with a blank line between them", function()
+      local lines, items = model.render(by)
+      assert.same({
+        "▾ Conflicts (1)",
+        "  U  x.lua",
+        "",
+        "▾ Staged (2)",
+        "  M  b.lua",
+        "  R  new.lua ← old.lua",
+        "",
+        "▾ Unstaged (2)",
+        "  M  a.lua",
+        "  M  b.lua",
+        "",
+        "▾ Untracked (1)",
+        "  ?  c.txt",
+      }, lines)
+      assert.equals("header", items[1].kind)
+      assert.equals("x.lua", items[2].entry.path)
+      assert.is_nil(items[3])
+      assert.equals("staged", items[5].section)
+      assert.equals("unstaged", items[10].section)
+      assert.equals("old.lua", items[6].entry.orig_path)
+    end)
+
+    it("shows only the header of a collapsed section", function()
+      local lines, items = model.render(by, { staged = true })
+      assert.equals("▸ Staged (2)", lines[4])
+      assert.equals("", lines[5])
+      assert.equals("▾ Unstaged (2)", lines[6])
+      assert.equals("header", items[4].kind)
+    end)
+
+    it("says so for a clean tree", function()
+      local lines, items = model.render(model.entries({}))
+      assert.same({ "Nothing to commit, working tree clean" }, lines)
+      assert.same({}, items)
+    end)
+
+    it("highlights the mark of each file line", function()
+      local _, _, hls = model.render(by)
+      local seen = {}
+      for _, h in ipairs(hls) do
+        seen[h.group] = true
+      end
+      assert.is_true(seen.GitsuitePanelConflict)
+      assert.is_true(seen.GitsuitePanelRenamed)
+      assert.is_true(seen.GitsuitePanelUntracked)
+      assert.is_true(seen.GitsuitePanelHeader)
+    end)
+
+    it("finds a file's line again, else its section's header", function()
+      local _, items = model.render(by)
+      assert.equals(10, model.find_line(items, "unstaged", "b.lua"))
+      assert.equals(8, model.find_line(items, "unstaged", "gone.lua"))
+      assert.equals(2, model.find_line(items, "conflicts", "x.lua"))
+      local _, after = model.render(model.entries(status({ ["a.lua"] = " M" })))
+      assert.is_nil(model.find_line(after, "staged", "b.lua"))
+    end)
+  end)
+
+  describe("targets and plan", function()
+    local by = model.entries(status({
+      ["a.lua"] = " M",
+      ["b.lua"] = "MM",
+      ["new.lua"] = { "R ", "old.lua" },
+      ["c.txt"] = "??",
+      ["x.lua"] = "UU",
+    }))
+    local _, items = model.render(by)
+    -- lines: 1 Conflicts, 2 x.lua, 4 Staged, 5 b.lua, 6 new.lua, 8 Unstaged, 9 a.lua, 10 b.lua, 12 Untracked, 13 c.txt
+
+    it("a header line targets every file of its section, also a collapsed one", function()
+      local t = model.targets(items, by, 8, 8)
+      assert.equals(2, #t)
+      local _, closed = model.render(by, { unstaged = true })
+      assert.equals(2, #model.targets(closed, by, 8, 8))
+    end)
+
+    it("a Visual range targets each file once, even when its header is in the range", function()
+      local t = model.targets(items, by, 8, 10)
+      assert.equals(2, #t)
+    end)
+
+    it(
+      "stage stages conflicts, unstaged and untracked files and skips staged ones with a reason",
+      function()
+        local plans, skipped = model.plan("stage", model.targets(items, by, 1, 13))
+        assert.equals(3, #plans)
+        assert.same({ "x.lua" }, plans[1].paths)
+        assert.equals("conflicts", plans[1].section)
+        assert.same({ "a.lua", "b.lua" }, plans[2].paths)
+        assert.same({ "c.txt" }, plans[3].paths)
+        for _, p in ipairs(plans) do
+          assert.equals("stage_async", p.fn)
+        end
+        assert.same({ "Staged: already staged" }, skipped)
+      end
+    )
+
+    it("unstage of a staged rename takes its source path along", function()
+      local plans = model.plan("unstage", model.targets(items, by, 6, 6))
+      assert.equals("unstage_async", plans[1].fn)
+      assert.same({ "new.lua", "old.lua" }, plans[1].paths)
+    end)
+
+    it("discard picks the right options per section and refuses a conflict", function()
+      local plans, skipped = model.plan("discard", model.targets(items, by, 1, 13))
+      assert.equals(3, #plans)
+      assert.same({ staged = true }, plans[1].opts)
+      assert.same({ "b.lua", "new.lua", "old.lua" }, plans[1].paths)
+      assert.same({}, plans[2].opts)
+      assert.same({ untracked = true }, plans[3].opts)
+      assert.equals(1, #skipped)
+      assert.truthy(skipped[1]:find(":Git conflict", 1, true))
+    end)
+
+    it("plans do not share their option tables", function()
+      local a = model.plan("discard", model.targets(items, by, 13, 13))
+      a[1].opts.dir = "/somewhere"
+      local b = model.plan("discard", model.targets(items, by, 13, 13))
+      assert.is_nil(b[1].opts.dir)
+    end)
+  end)
+
+  describe("chunks", function()
+    it("keeps every path, in order, in lists under the budget", function()
+      local paths = {}
+      for i = 1, 1000 do
+        paths[i] = ("dir/file-%04d.lua"):format(i)
+      end
+      local chunks = model.chunks(paths, 1000)
+      assert.is_true(#chunks > 1)
+      local flat = {}
+      for _, c in ipairs(chunks) do
+        local size = 0
+        for _, p in ipairs(c) do
+          flat[#flat + 1] = p
+          size = size + #p + 3
+        end
+        assert.is_true(size <= 1000)
+      end
+      assert.same(paths, flat)
+    end)
+
+    it("puts a path longer than the budget into a list of its own", function()
+      local long = ("x"):rep(50)
+      assert.same({ { "a" }, { long }, { "b" } }, model.chunks({ "a", long, "b" }, 10))
+    end)
+  end)
+
+  describe("preview_args", function()
+    it("diffs the index for staged, the work tree otherwise, nothing for untracked", function()
+      local e = { path = "a.lua", code = "MM", mark = "M" }
+      assert.same(
+        { "--no-optional-locks", "diff", "--no-color", "--no-ext-diff", "--cached", "--", "a.lua" },
+        model.preview_args("staged", e)
+      )
+      assert.same(
+        { "--no-optional-locks", "diff", "--no-color", "--no-ext-diff", "--", "a.lua" },
+        model.preview_args("unstaged", e)
+      )
+      assert.is_nil(model.preview_args("untracked", e))
+    end)
+
+    it("shows a staged rename as one diff of both paths", function()
+      local args =
+        model.preview_args("staged", { path = "new", orig_path = "old", code = "R ", mark = "R" })
+      assert.same({ "-M", "--", "new", "old" }, vim.list_slice(args, 6, 9))
+    end)
+  end)
+
+  it("draws 10 000 changed files well within a frame budget (no quadratic step)", function()
+    local map = {}
+    for i = 1, 10000 do
+      map[("src/module-%05d/file.lua"):format(i)] = { code = (i % 3 == 0) and "MM" or " M" }
+    end
+    local t0 = vim.uv.hrtime()
+    local by = model.entries(map)
+    local lines, items = model.render(by)
+    local ms = (vim.uv.hrtime() - t0) / 1e6
+    assert.is_true(#lines > 10000)
+    assert.equals("file", items[#lines].kind)
+    -- Generous for a loaded CI machine; quadratic work on 13 334 lines would take seconds.
+    assert.is_true(ms < 500, ("entries + render took %.1f ms"):format(ms))
+  end)
+end)

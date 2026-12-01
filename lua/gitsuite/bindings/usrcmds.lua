@@ -276,6 +276,15 @@ local function build_routes()
         require("gitsuite.features.ui").lazygit(ctx.args.dir)
       end,
     },
+    -- panel: gitsuite's own status panel (stage, unstage, discard, preview), no binary needed.
+    {
+      path = { "ui", "panel" },
+      args = { { name = "dir", type = "DIR", optional = true } },
+      desc = "Open the status panel: stage, unstage and discard files with a diff preview (optionally for the repo containing <dir>)",
+      run = function(ctx)
+        require("gitsuite.features.ui").panel(ctx.args.dir)
+      end,
+    },
     {
       path = { "ui", "neogit" },
       desc = "Open neogit",

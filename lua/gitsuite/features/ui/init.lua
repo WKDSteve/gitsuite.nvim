@@ -1,5 +1,7 @@
 ---@module 'gitsuite.features.ui'
---- `:Git ui lazygit|neogit|diffview {open|close}` -- TUI launchers. lazygit
+--- `:Git ui panel|lazygit|neogit|diffview {open|close}` -- the status panel
+--- and the TUI launchers. The panel is gitsuite.nvim's own UI
+--- (`features/ui/panel/`, built on `lib.nvim.git`, no binary). lazygit
 --- is gitsuite.nvim's own (`features/ui/lazygit/`, a float + the real
 --- `lazygit` binary); neogit and diffview are thin adapters, never
 --- reimplemented. diffview's file-history is not exposed here -- moved
@@ -24,6 +26,14 @@ local M = {}
 ---@return nil
 function M.lazygit(repo_dir)
   require("gitsuite.features.ui.lazygit").open(repo_dir)
+end
+
+---Open the status panel (`features/ui/panel/`), for the repo containing
+---`repo_dir`, else the current buffer's repo, else the cwd's.
+---@param repo_dir? string
+---@return nil
+function M.panel(repo_dir)
+  require("gitsuite.features.ui.panel").open(repo_dir)
 end
 
 ---Open neogit.

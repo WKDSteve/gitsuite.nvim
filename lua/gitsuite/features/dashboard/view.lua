@@ -2004,6 +2004,19 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    keys = { "c" },
+    desc = "Open the status panel (stage, unstage, discard) for the repository under cursor",
+    run = function(ctx)
+      local record = _record_at_cursor(ctx.records)
+      if not record then return end
+      if not require("gitsuite.config").get().features.ui then
+        notify("The 'ui' feature is disabled (features.ui = false)", 3)
+        return
+      end
+      require("gitsuite.features.ui").panel(record.path)
+    end,
+  },
+  {
     keys = { "s" },
     label = "s Sort",
     desc = "Cycle sort order (discovery / name / state / age)",
