@@ -23,7 +23,8 @@ The handful of things worth knowing before reading anything else.
 - **`:Git ui lazygit` opens the real `lazygit` binary** in a float, not a
   reimplementation — and its own `O`/`<C-o>` open a file in the *parent*
   Neovim via `nvr`, not a second nested editor. See
-  [docs/lazygit-config.yml](lazygit-config.yml).
+  [docs/lazygit-config.yml](lazygit-config.yml). In `:Git dashboard`, `L` on
+  a row opens it in that row's repository.
 
 - **`:Git browse *` needs no git-hosting plugin** — GitHub, GitLab,
   Codeberg and any self-hosted instance you add to `browse.hosts` are all
@@ -58,7 +59,8 @@ The handful of things worth knowing before reading anything else.
   last-commit age) across a whole folder of clones, or a configured set
   of named pages (`dashboard.groups`) you flip between with
   `<C-l>`/`<C-h>` — with push/pull/fetch per row, per marked set, or for
-  the whole page; with `dashboard.fetch_on_open` it fetches the page while
+  the whole page, `L` for lazygit in a row's repository, `<CR>` for its
+  `README.md`; with `dashboard.fetch_on_open` it fetches the page while
   it opens, row by row. See [configuration.md](configuration.md#dashboard) for
   `dashboard.*` and [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local)
   for its own keys.
