@@ -42,7 +42,9 @@ noted:
 - **`dashboard`** — a multi-repo git-status panel (branch, ahead/behind,
   dirty, last-commit age) across a whole directory of clones, or a
   configured set of named pages (`dashboard.groups`), with row/marked-set/
-  whole-page push, pull and fetch. Moved here from reposcope.nvim, which
+  whole-page push, pull and fetch; `L` hands the repository of a row to
+  `:Git ui lazygit` (no second lazygit of its own, the dashboard just
+  names the directory). Moved here from reposcope.nvim, which
   stays scoped to GitHub/GitLab/Codeberg discovery. One of the two
   [multi-repository scopes](#multi-repository-scopes).
 
@@ -76,7 +78,7 @@ reasons:
 | --- | --- | --- |
 | Question | What is the git state of all these repositories? | What did the plugins I installed change? |
 | Repositories | A directory (`dashboard.base_dir`, `$REPOS_DIR`) or configured groups | The clones a plugin manager installed |
-| Acts on them | Yes — push, pull and fetch, per row, marked set or page | **No** — reads files and `git log`; nothing is fetched or changed |
+| Acts on them | Yes — push, pull and fetch, per row, marked set or page; `L` opens lazygit in a row's repository, and lazygit can change it | **No** — reads files and `git log`; nothing is fetched or changed |
 | Keeps | Only the per-page paths you add or hide with `a`/`x` (`stdpath("data")/gitsuite/dashboard_pages.json`); the table itself is a live view | Reports under `stdpath("state")/gitsuite/` |
 | Switch | No `features.*` flag — always registered | No `features.*` flag — always registered |
 
