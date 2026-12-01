@@ -43,6 +43,13 @@ pull over every repository in `dir`/`dashboard.base_dir`, no UI, one
 summary notification when it's done — the same pair the dashboard's own
 `gu` key runs without leaving the panel.
 
+Two keys on a row go beyond git: `L` opens lazygit in that row's repository
+(the same float as `:Git ui lazygit`, started in the repository of the row
+under the cursor, not in Neovim's cwd), and `<CR>` opens its `README.md`.
+`L` needs `features.ui` (on by default) and `lazygit` on `$PATH`; without
+either it says which and opens nothing. Every key of the dashboard:
+[BINDINGS.md](BINDINGS.md#dashboard-keys-component-local) (or `?` in the panel).
+
 Without an editor at all, `scripts/gitsuite.lua status --dir=<dir>` prints the
 same rows as JSON — see [cli.md](cli.md).
 
