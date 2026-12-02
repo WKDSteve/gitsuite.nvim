@@ -20,7 +20,9 @@ local IS_WIN = vim.fn.has("win32") == 1
 ---@param path string
 ---@return string
 local function norm(path)
-  local p = vim.fs.normalize(path)
+  -- The real path: git writes it into the `.git` file of a worktree (`/private/tmp/...` on macOS), while
+  -- the dashboard may name the clone through a symlink (`/tmp/...`, or a repository linked into place).
+  local p = vim.fs.normalize(uv.fs_realpath(path) or path)
   p = p:gsub("/+$", "")
   return IS_WIN and p:lower() or p
 end

@@ -41,6 +41,20 @@ describe("gitsuite.features.dashboard.worktrees", function()
       assert.not_equals(key, worktrees.common_dir(other))
     end)
 
+    it("is the same when the clone is named through a symlink (git writes real paths)", function()
+      local link = root .. "-link"
+      local ok = (vim.uv or vim.loop).fs_symlink(root, link, { dir = true })
+      if not ok then
+        print("n/a  symbolic links cannot be made here")
+        return
+      end
+      local ok_spec, err = pcall(function()
+        assert.equals(worktrees.common_dir(link .. "/main"), worktrees.common_dir(wt1))
+      end)
+      vim.fn.delete(link)
+      assert(ok_spec, err)
+    end)
+
     it("is nil for a directory without .git", function()
       vim.fn.mkdir(root .. "/plain", "p")
       assert.is_nil(worktrees.common_dir(root .. "/plain"))
