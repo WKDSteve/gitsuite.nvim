@@ -74,7 +74,12 @@ end
 ---@param title string
 local function show_quickfix(items, title)
   vim.fn.setqflist({}, "r", { title = title, items = items })
+  local win = vim.api.nvim_get_current_win()
+  local floating = vim.api.nvim_win_get_config(win).relative ~= ""
   vim.cmd("copen")
+  -- Run from a float (the status panel's commit buffer, whose gates answer while the message is
+  -- being typed): the list opens below, the cursor stays where the typing is.
+  if floating and vim.api.nvim_win_is_valid(win) then vim.api.nvim_set_current_win(win) end
 end
 
 ---Pre-commit gate: TODO/FIXME/... annotations in the changed files only,

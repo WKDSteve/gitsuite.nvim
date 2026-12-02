@@ -218,6 +218,25 @@ local function create(root, amend, staged, prefill, on_done)
       pcall(api.nvim_del_augroup_by_name, AUGROUP_PREFIX .. bufnr)
     end,
   })
+  -- Closing the window drops the message (`:q!`, `:q`), as git does when its
+  -- editor quits without a commit. Not while a commit runs: `:wq` closes the
+  -- window right after the write, and a failed commit brings it back.
+  api.nvim_create_autocmd("BufWinLeave", {
+    group = group,
+    buffer = bufnr,
+    callback = function()
+      vim.schedule(function()
+        if c.busy or not api.nvim_buf_is_valid(bufnr) or vim.fn.bufwinid(bufnr) ~= -1 then
+          return
+        end
+        local msg = M.message(api.nvim_buf_get_lines(bufnr, 0, -1, false))
+        open_buffers[bufnr] = nil
+        pcall(api.nvim_buf_delete, bufnr, { force = true })
+        if msg then notify.info("commit: message dropped, nothing committed") end
+      end)
+    end,
+    desc = "gitsuite.nvim: closing the commit buffer drops the message",
+  })
   c.winid = open_window(bufnr, amend)
   api.nvim_win_set_cursor(c.winid, { 1, 0 })
   if not prefill or prefill == "" then vim.cmd("startinsert") end

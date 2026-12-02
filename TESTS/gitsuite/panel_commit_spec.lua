@@ -294,6 +294,52 @@ describe("gitsuite.features.ui.panel.commit: :w commits", function()
     assert.equals("Merge branch 'topic'", vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1])
   end)
 
+  it(":q! drops the message: the next c starts empty, nothing was committed", function()
+    vim.fn.writefile({ "two" }, repo .. "/a.txt")
+    F.git(repo, "add", "a.txt")
+    open_panel()
+    local before = commit_count()
+    panel.commit(false)
+    local buf = commit_buffer()
+    write_message(buf, { "never written" })
+    vim.api.nvim_win_close(vim.fn.bufwinid(buf), true) -- what :q! does to the float
+    assert(
+      vim.wait(5000, function()
+        return not vim.api.nvim_buf_is_valid(buf)
+      end, 10),
+      "the dropped buffer is gone"
+    )
+    assert.is_true(said("message dropped"), vim.inspect(messages))
+    panel.commit(false)
+    local again = commit_buffer()
+    assert.are_not.equal(buf, again)
+    assert.equals("", vim.api.nvim_buf_get_lines(again, 0, 1, false)[1], "a fresh, empty message")
+    assert.equals(before, commit_count())
+  end)
+
+  it("a gate's quickfix list opens below without taking the focus from the message", function()
+    require("gitsuite.config").setup({ panel = { commit_gates = { "spell" } } })
+    local ok, err = pcall(function()
+      vim.fn.writefile({ "teh qick brwn fox" }, repo .. "/a.txt")
+      F.git(repo, "add", "a.txt")
+      open_panel()
+      panel.commit(false)
+      local buf = commit_buffer()
+      assert(
+        vim.wait(10000, function()
+          return vim.fn.getqflist({ title = 0 }).title == "gitsuite: status spell"
+            and vim.fn.getqflist({ winid = 0 }).winid ~= 0
+        end, 10),
+        "the spell gate opened its list"
+      )
+      vim.wait(50)
+      assert.equals(buf, vim.api.nvim_get_current_buf(), "the cursor stays in the message")
+    end)
+    pcall(vim.cmd, "cclose")
+    require("gitsuite.config").setup({})
+    assert.is_true(ok, tostring(err))
+  end)
+
   it("runs the configured gates on the panel's repository", function()
     local gates = require("gitsuite.features.status.gates")
     local real = gates.todos
