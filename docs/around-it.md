@@ -28,8 +28,9 @@ neogit); neogit's own UI, its popups and its commit flow stay neogit's.
 
 **lazygit (the program)** — still launched, next to gitsuite's own panel.
 `:Git ui panel` covers the everyday part of lazygit's files view (status,
-stage, unstage, discard, a diff preview); rebase, stash, cherry-pick and the
-rest stay with `:Git ui lazygit`.
+stage, unstage, discard, a diff preview), `:Git ui log` the reading part of its
+commits view (log, a commit's files, a file's diff in diff.nvim); rebase,
+stash, cherry-pick and the rest stay with `:Git ui lazygit`.
 
 **vim-fugitive / vim-rhubarb / git-conflict.nvim / lazygit.nvim** —
 replaced outright, not adapted. `:Git blame *` (fugitive), `:Gbrowse`

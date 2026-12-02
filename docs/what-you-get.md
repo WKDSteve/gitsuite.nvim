@@ -36,6 +36,12 @@ The handful of things worth knowing before reading anything else.
   (`lib.nvim.git`), so a big repository never freezes the editor. In
   `:Git dashboard`, `c` on a row opens it in that row's repository.
 
+- **`:Git ui log` reads the history without an external tool** — the
+  commits of the current branch with graph, refs, author and age, a page at
+  a time; a commit unfolds its files, a file opens its diff in diff.nvim, `y`
+  copies the sha. `l` in the status panel and `s` in the log switch between
+  the two.
+
 - **`:Git browse *` needs no git-hosting plugin** — GitHub, GitLab,
   Codeberg and any self-hosted instance you add to `browse.hosts` are all
   handled by [lib.nvim.git.remote](https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/git/README.md)'s

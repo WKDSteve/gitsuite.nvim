@@ -85,6 +85,8 @@ local DEFAULTS = {
     -- Gates (`:Git status todos|lint|spell`) run on the panel's repository when its
     -- commit buffer opens; they report, they do not block. Empty = none.
     commit_gates = {},
+    -- `:Git ui log` draws the commit graph in a column of its own (`t` toggles it).
+    log_graph = true,
   },
   -- `:Git plugins` -- the history of the clones a plugin manager installed.
   plugins = {

@@ -220,6 +220,7 @@ mouse pointer — see [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local).
 ```lua
 panel = {
   commit_gates = {}, -- e.g. { "todos", "spell" }
+  log_graph = true,
 },
 ```
 
@@ -227,6 +228,10 @@ panel = {
 status panel's repository whenever its commit buffer opens (`c`/`A` in
 `:Git ui panel`). They report the way the commands do (quickfix list,
 notification) and do not block the commit. Empty by default.
+
+`log_graph` draws the commit graph in `:Git ui log` (`t` toggles it while the
+panel is open). The graph is computed from the parents `git log` already
+reports, without a second git call.
 
 ## `plugins`
 

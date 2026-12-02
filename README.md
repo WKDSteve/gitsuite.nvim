@@ -31,8 +31,9 @@
 
 One `:Git <scope> <action>` command tree for everything git in Neovim — own
 implementation where that pays off (merge-conflict resolution, blame,
-browse, and `:Git ui panel`, a status panel to stage, unstage and discard
-files with a diff preview), thin adapters where it does not (gitsigns' hunk
+browse, `:Git ui panel`, a status panel to stage, unstage and discard
+files with a diff preview, and `:Git ui log`, the branch's commits with
+their files and diffs), thin adapters where it does not (gitsigns' hunk
 engine, neogit, diffview, the real `lazygit` TUI in a float). Plus `:Git
 dashboard`, a multi-repo git-status panel across a whole folder of clones,
 with push/pull/fetch per row, per marked set, or for the whole folder (its

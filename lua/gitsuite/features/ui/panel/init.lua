@@ -14,6 +14,7 @@
 --- buffer is written.
 
 local gitq = require("gitsuite.util.gitq")
+local keytable = require("gitsuite.features.ui.keytable")
 local model = require("gitsuite.features.ui.panel.model")
 local ops = require("gitsuite.features.ui.panel.ops")
 local notify = require("gitsuite.util.notify")
@@ -238,7 +239,7 @@ local function draw()
   -- Only the verb in capitals ("REBASING feat 2/5"): a branch name stays as it is spelled.
   if S.op then title = title .. ("· %s "):format((S.op.label:gsub("^%S+", string.upper))) end
   S.files:set_title(title)
-  pcall(api.nvim_win_set_config, S.files.winid, { footer = footer_chunks(), footer_pos = "center" })
+  keytable.set_footer(S.files.winid, footer_chunks())
   S.preview_key = nil
   schedule_preview()
 end
@@ -497,6 +498,14 @@ function M.op_menu()
   })
 end
 
+--- Close the panel and open the log panel of the same repository.
+function M.log()
+  if not valid() then return end
+  local root = S.root
+  M.close()
+  require("gitsuite.features.ui.log").open(root)
+end
+
 --- Close the panel (both floats).
 function M.close()
   if S then
@@ -603,7 +612,7 @@ local show_help
 --- Every key of the panel, in one table: the mappings, the footer legend and
 --- the `?` list are all built from it, so they cannot drift apart.
 --- `when`: the footer shows the label only while it holds.
----@type { keys: string[], label?: string, when?: fun(): boolean, desc: string, run: fun(), visual?: fun() }[]
+---@type Gitsuite.Ui.Key[]
 local KEYS = {
   {
     keys = { "s" },
@@ -717,6 +726,14 @@ local KEYS = {
       M.net("fetch")
     end,
   },
+  {
+    keys = { "l" },
+    label = "l Log",
+    desc = "Go to the log panel of this repository",
+    run = function()
+      M.log()
+    end,
+  },
   { keys = { "R" }, desc = "Reload", run = M.refresh },
   { keys = { "q", "<Esc>" }, label = "q Close", desc = "Close the panel", run = M.close },
   {
@@ -730,76 +747,17 @@ local KEYS = {
 }
 
 show_help = function()
-  local rows, widest = {}, 0
-  for _, k in ipairs(KEYS) do
-    local lhs = table.concat(k.keys, " ")
-    rows[#rows + 1] = { lhs, k.desc .. (k.visual and " (also Visual)" or "") }
-    widest = math.max(widest, vim.fn.strdisplaywidth(lhs))
-  end
-  local lines = { "", " Status panel keys", "" }
-  for _, r in ipairs(rows) do
-    lines[#lines + 1] = ("  %s%s   %s"):format(
-      r[1],
-      (" "):rep(widest - vim.fn.strdisplaywidth(r[1])),
-      r[2]
-    )
-  end
-  lines[#lines + 1] = ""
-  local width = 40
-  for _, l in ipairs(lines) do
-    width = math.max(width, vim.fn.strdisplaywidth(l))
-  end
-  require("ui.kit").viewer({
-    lines = lines,
-    title = "GitSuite Status Panel Keys",
-    filetype = "gitsuite-help",
-    width = math.min(width + 2, math.floor(vim.o.columns * 0.9)),
-    height = math.min(#lines, math.floor(vim.o.lines * 0.8)),
-  })
+  keytable.help(KEYS, "Status panel keys", "GitSuite Status Panel Keys")
 end
 
 footer_chunks = function()
-  local chunks = {}
-  for _, k in ipairs(KEYS) do
-    if k.label and (not k.when or k.when()) then
-      local key, text = k.label:match("^(%S+)%s+(.*)$")
-      if #chunks > 0 then chunks[#chunks + 1] = { "  ", "GitsuitePanelMuted" } end
-      chunks[#chunks + 1] = { key, "GitsuitePanelKey" }
-      chunks[#chunks + 1] = { " " .. text, "GitsuitePanelMuted" }
-    end
-  end
-  return chunks
+  return keytable.footer(KEYS, "GitsuitePanelKey", "GitsuitePanelMuted")
 end
 
 --- The key table, for the docs and the tests.
----@return { keys: string[], label?: string, desc: string }[]
+---@return { keys: string[], label?: string, desc: string, visual: boolean }[]
 function M.keys()
-  local out = {}
-  for i, k in ipairs(KEYS) do
-    out[i] = { keys = k.keys, label = k.label, desc = k.desc, visual = k.visual ~= nil }
-  end
-  return out
-end
-
-local function attach_keymaps(bufnr)
-  for _, k in ipairs(KEYS) do
-    for _, lhs in ipairs(k.keys) do
-      vim.keymap.set(
-        "n",
-        lhs,
-        k.run,
-        { buffer = bufnr, nowait = true, desc = "[gitsuite] " .. k.desc }
-      )
-      if k.visual then
-        vim.keymap.set(
-          "x",
-          lhs,
-          k.visual,
-          { buffer = bufnr, nowait = true, desc = "[gitsuite] " .. k.desc }
-        )
-      end
-    end
-  end
+  return keytable.list(KEYS)
 end
 
 -- =========================================================
@@ -862,7 +820,7 @@ local function mount(root, origin_win)
       pcall(api.nvim_del_augroup_by_name, AUGROUP)
     end
   end)
-  attach_keymaps(files.bufnr)
+  keytable.attach(KEYS, files.bufnr)
   put_lines(files, { "", "  Reading the status of " .. root .. " …" })
 
   local group = api.nvim_create_augroup(AUGROUP, { clear = true })

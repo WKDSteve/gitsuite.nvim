@@ -252,6 +252,7 @@ local KNOWN = {
       ok = is_gate_list,
       expect = 'a list of "todos", "lint", "spell" (may be empty)',
     },
+    log_graph = { ok = is_boolean, expect = "a boolean" },
   },
   plugins = {
     sources = { ok = is_sources, expect = '"auto" or a list of "lazy", "pack", "clones"' },

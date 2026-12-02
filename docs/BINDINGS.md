@@ -83,6 +83,7 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `:Git ui diffview close` | Close the current diffview |
 | `:Git ui diffview open` | Open diffview |
 | `:Git ui lazygit [{dir:DIR}]` | Open lazygit in a floating terminal (optionally for the repo containing <dir>) |
+| `:Git ui log [{dir:DIR}]` | Open the log panel: the commits of the current branch, their files, a file's diff in diff.nvim (optionally for the repo containing <dir>) |
 | `:Git ui neogit` | Open neogit |
 | `:Git ui panel [{dir:DIR}]` | Open the status panel: stage, unstage and discard files with a diff preview (optionally for the repo containing <dir>) |
 
@@ -204,6 +205,7 @@ which also builds the legend in the bottom border and the `?` list.
 | `O` | n | Add the file to the buffer list and keep the panel open |
 | `<Tab>` | n | Fold or unfold the section under the cursor |
 | `<C-d>` / `<C-u>` | n | Scroll the preview down / up |
+| `l` | n | Close the panel and open the [log panel](#log-panel-keys-component-local) of the same repository |
 | `R` | n | Reload |
 | `q`, `<Esc>` | n | Close the panel |
 | `?` | n | List every one of these keys |
@@ -225,6 +227,36 @@ todos|lint|spell` on the panel's repository when the buffer opens.
 Hunks and single lines are staged with gitsigns (`:Git hunk stage`), not in the
 panel. Paths go to git as literal file names (`lib.nvim.git`'s staging verbs),
 in batches short enough for the Windows command line.
+
+## Log panel keys (component-local)
+
+`:Git ui log [dir]` opens two floats: the commits of the current branch of one
+repository (the one containing `dir`, else the current buffer's, else the
+cwd's), newest first, and a preview of the commit or file under the cursor
+(`git show`: message, stat and patch; for a file its patch in that commit).
+A commit line shows the short sha, the graph, the refs (`HEAD`, branches,
+remote branches, tags), the subject, the author and the age (a list narrower
+than 60 columns leaves the author out). The log is read
+200 commits at a time; the next page comes when the cursor nears the end. The
+graph is drawn one row per commit (`●` the commit, `│` a lane passing by,
+`┐`/`┌` a merge's other parent, `┘` where a branch forked off); it costs no
+extra git call, `t` hides it, and `panel.log_graph = false` starts without it. The panel only
+reads: no reset, revert or cherry-pick (`:Git ui lazygit` does those). The keys
+are declared in one table in
+[`features/ui/log/init.lua`](../lua/gitsuite/features/ui/log/init.lua), which
+also builds the legend and the `?` list.
+
+| Key | Mode | Action |
+| --- | --- | --- |
+| `<CR>`, `<2-LeftMouse>` | n | On a commit: show or hide its changed files (against its first parent; a merge shows what it brought into the branch). On a file: open its diff in that commit in diff.nvim (both versions handed over as buffers named `gitsuite://<sha>/<path>`) and close the panel; a binary file is named instead |
+| `<Tab>` | n | Show or hide the changed files of the commit under the cursor (on a file: of its commit) |
+| `y` | n | Copy the full sha of the commit under the cursor (unnamed register, and `+` where there is a clipboard) |
+| `t` | n | Show or hide the graph |
+| `s` | n | Close the log and open the [status panel](#status-panel-keys-component-local) of the same repository |
+| `<C-d>` / `<C-u>` | n | Scroll the preview down / up |
+| `R` | n | Read the log again from the top |
+| `q`, `<Esc>` | n | Close the panel |
+| `?` | n | List every one of these keys |
 
 ## Plugins report keys (component-local)
 

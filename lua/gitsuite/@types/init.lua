@@ -28,6 +28,7 @@
 
 ---@class GitSuite.Config.Panel
 ---@field commit_gates ("todos"|"lint"|"spell")[]  Gates run on the panel's repository when its commit buffer opens (`:Git status todos|lint|spell`); they report, they do not block. Default empty.
+---@field log_graph boolean  `:Git ui log` draws the commit graph (`t` toggles it). Default true.
 
 ---@class GitSuite.Config.Branch
 ---@field sessions boolean  GS-24, opt-in, default false: save the current branch's window/tab layout (sessions.nvim, optional soft dep) before a `branch.switch()` checkout, load the target branch's layout after. Off by default -- an automatic load can discard unsaved buffers.

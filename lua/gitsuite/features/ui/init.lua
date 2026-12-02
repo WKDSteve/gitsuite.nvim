@@ -36,6 +36,14 @@ function M.panel(repo_dir)
   require("gitsuite.features.ui.panel").open(repo_dir)
 end
 
+---Open the log panel (`features/ui/log/`), for the repo containing
+---`repo_dir`, else the current buffer's repo, else the cwd's.
+---@param repo_dir? string
+---@return nil
+function M.log(repo_dir)
+  require("gitsuite.features.ui.log").open(repo_dir)
+end
+
 ---Open neogit.
 ---@return nil
 function M.neogit()

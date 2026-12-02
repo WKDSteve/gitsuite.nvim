@@ -65,11 +65,24 @@ throw away. `c` commits what is staged in a `gitcommit` buffer (`:w`
 commits, `:q!` drops it), `A` amends the last commit. `<CR>` opens the file
 where you came from (a conflicted one on its first conflict, with the conflict
 keys). `p`, `P` and `f` pull (fast-forward only), push and fetch; a merge or
-rebase that stopped is named in the title, and `m` continues or aborts it. No external program:
+rebase that stopped is named in the title, and `m` continues or aborts it. `l` goes to
+the [log panel](#ui-log--the-log-panel) of the same repository. No external program:
 every git call goes through `lib.nvim.git`, asynchronously, so a repository
 with thousands of changes does not freeze the editor. Starting a rebase,
 stash and the rest stay with `:Git ui lazygit`. Every key:
 [BINDINGS.md](BINDINGS.md#status-panel-keys-component-local).
+
+## `ui log` — the log panel
+
+`:Git ui log [dir]` is the reading part of lazygit's commits view: the
+commits of the current branch with short sha, graph, refs, subject, author
+and age, beside a preview of the commit under the cursor. It reads 200 commits
+at a time and the next ones as you scroll down. `<CR>` on a commit shows its
+changed files, `<CR>` on a file opens that file's diff in the commit in
+diff.nvim; `y` copies the sha, `t` hides the graph, `s` goes to the status
+panel (whose `l` comes back). It never changes the repository: reset, revert
+and cherry-pick stay with `:Git ui lazygit`. Every key:
+[BINDINGS.md](BINDINGS.md#log-panel-keys-component-local).
 
 ### `plugins` — the history of the clones a plugin manager installed
 

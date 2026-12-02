@@ -285,6 +285,15 @@ local function build_routes()
         require("gitsuite.features.ui").panel(ctx.args.dir)
       end,
     },
+    -- log: gitsuite's own log panel (commits, their files, a file's diff in diff.nvim), read-only.
+    {
+      path = { "ui", "log" },
+      args = { { name = "dir", type = "DIR", optional = true } },
+      desc = "Open the log panel: the commits of the current branch, their files, a file's diff in diff.nvim (optionally for the repo containing <dir>)",
+      run = function(ctx)
+        require("gitsuite.features.ui").log(ctx.args.dir)
+      end,
+    },
     {
       path = { "ui", "neogit" },
       desc = "Open neogit",
