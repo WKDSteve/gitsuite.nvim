@@ -122,6 +122,14 @@ describe("gitsuite.features.ui.log", function()
     )
   end
 
+  --- A path with its symlinks resolved: on macOS `/tmp` is `/private/tmp`, and git reports the
+  --- repository root resolved.
+  ---@param path string
+  ---@return string
+  local function resolved(path)
+    return F.path(vim.uv.fs_realpath(path) or path)
+  end
+
   ---@return string[]
   local function lines()
     return vim.api.nvim_buf_get_lines(log.state().list.bufnr, 0, -1, false)
@@ -353,12 +361,12 @@ describe("gitsuite.features.ui.log", function()
       "the status panel did not open"
     )
     assert.is_nil(log.state())
-    assert.equals(repo, panel.state().root)
+    assert.equals(resolved(repo), panel.state().root)
     assert.equals(start_win, panel.state().origin_win, "the window it came from carries over")
     panel.log()
     wait_idle()
     assert.is_nil(panel.state())
-    assert.equals(repo, log.state().root)
+    assert.equals(resolved(repo), log.state().root)
     assert.equals(start_win, log.state().origin_win)
   end)
 
@@ -372,11 +380,11 @@ describe("gitsuite.features.ui.log", function()
       end, 10),
       "the status panel did not open"
     )
-    assert.equals(repo, panel.state().root)
+    assert.equals(resolved(repo), panel.state().root)
     assert.is_nil(log.state(), "the log closed")
     require("gitsuite.features.ui").log()
     wait_idle()
-    assert.equals(repo, log.state().root)
+    assert.equals(resolved(repo), log.state().root)
     assert.is_nil(panel.state(), "the status panel closed")
   end)
 end)
