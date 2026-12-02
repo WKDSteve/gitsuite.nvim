@@ -68,6 +68,16 @@ return {
     { keys = ":Git hunk inline<CR>" },
     { keys = ":Git hunk inline<CR>", note = "twice: on and off without an error" },
     { keys = "<Esc>" },
+    {
+      -- In WSL2 the preview and inline steps leave gitsigns recomputing its hunks for a moment; a stage that
+      -- starts then finds "No hunk to stage" and leaves the index alone. Wait until it sees the hunk again.
+      wait = [[(function()
+        local ok, h = pcall(function() return require("gitsigns").get_hunks() end)
+        return ok and h ~= nil and #h == 1
+      end)()]],
+      timeout = 8000,
+      note = "gitsigns sees the hunk again before it is staged",
+    },
     { keys = ":Git hunk stage<CR>" },
     {
       wait = [[vim.fn.system({ "git", "-C", _G.repo, "diff", "--cached", "--stat" }):find("notes.txt", 1, true) ~= nil]],
