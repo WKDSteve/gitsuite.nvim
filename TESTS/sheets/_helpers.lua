@@ -78,7 +78,7 @@ end
 
 ---A repository with two commits on main (`notes.txt`), a branch `topic`, an origin URL, the plugin set
 ---up, and `notes.txt` open.
-function _G.boot()
+function _G.boot(opts)
   _G.opened = {}
   package.loaded["lib.nvim.cross.open_default"] = function(url)
     _G.opened[#_G.opened + 1] = url
@@ -95,7 +95,7 @@ function _G.boot()
   _G.git(dir, "commit", "-q", "-a", "-m", "second")
   _G.git(dir, "branch", "topic")
   _G.git(dir, "remote", "add", "origin", "https://github.com/me/proj.git")
-  require("gitsuite").setup({})
+  require("gitsuite").setup(opts or {})
   vim.cmd("cd " .. vim.fn.fnameescape(dir))
   vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/notes.txt"))
 end

@@ -564,11 +564,11 @@ describe("gitsuite.features.ui", function()
 
     before_each(function()
       ui_calls = {}
-      local ui = require("gitsuite.features.ui")
-      ui.lazygit = function()
+      local features_ui = require("gitsuite.features.ui")
+      features_ui.lazygit = function()
         table.insert(ui_calls, "lazygit")
       end
-      ui.neogit = function()
+      features_ui.neogit = function()
         table.insert(ui_calls, "neogit")
       end
       ---@diagnostic disable-next-line: duplicate-set-field
@@ -650,7 +650,7 @@ describe("gitsuite.features.ui", function()
     it("refuses in the feature function too: `L` on a dashboard row ends there", function()
       setup({})
       package.loaded["gitsuite.features.ui"] = nil
-      local ui = require("gitsuite.features.ui")
+      local features_ui = require("gitsuite.features.ui")
       local said = {}
       notify.warn = function(msg)
         table.insert(said, msg)
@@ -662,7 +662,7 @@ describe("gitsuite.features.ui", function()
         end,
       }
 
-      ui.lazygit("/some/repo")
+      features_ui.lazygit("/some/repo")
       package.loaded["gitsuite.features.ui.lazygit"] = nil
 
       assert.is_false(opened)

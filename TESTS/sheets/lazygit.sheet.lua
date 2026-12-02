@@ -1,4 +1,4 @@
--- Live check of `:Git ui lazygit` with a recording stand-in for lazygit (`fakes`): the real lazygit is an
+-- Live check of `:Git ui lazygit` (opt-in: launchers.lazygit = true) with a recording stand-in for lazygit (`fakes`): the real lazygit is an
 -- interactive program that needs a person, the stand-in proves what gitsuite starts and where. Without a
 -- directory it is rooted at the repository of the current directory, with one (a subdirectory works) at the
 -- repository that holds it; both start `lazygit -p <root>` in gitsuite's own float (no terminal.nvim here), which
@@ -14,7 +14,7 @@ return {
   fakes = { "lazygit" },
   steps = {
     {
-      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua"); _G.boot()
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua"); _G.boot({ launchers = { lazygit = true } })
       vim.fn.mkdir(_G.repo .. "/sub", "p")
       _G.calls = function() return require("testing.fake_programs").read(vim.env.TESTING_FAKES, "lazygit") end
       -- no float left and no terminal whose job still runs
