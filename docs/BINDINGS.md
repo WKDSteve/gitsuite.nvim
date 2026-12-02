@@ -196,7 +196,7 @@ which also builds the legend in the bottom border and the `?` list.
 | `a` | n | Stage every change of the work tree |
 | `c` | n | Commit what is staged: opens the [commit buffer](#commit-buffer) |
 | `A` | n | Amend the last commit: the commit buffer with its message filled in; the staged changes are added to it |
-| `m` | n | Continue or abort the merge, rebase, cherry-pick or revert that stopped (shown in the legend only then). Continue first checks that no file is unmerged and that nothing staged still has a conflict marker (`git diff --cached --check`), then runs `git <op> --continue` with the message git prepared; Abort asks again before `git <op> --abort` |
+| `m` | n | Continue or abort the merge, rebase, cherry-pick or revert that stopped (shown in the legend only then). Continue first checks that no file is unmerged (else it names them) and asks before it goes on when something staged still has a conflict marker (`git diff --cached --check`; a file may hold such lines on purpose), then runs `git <op> --continue` with the message git prepared; Abort asks again before `git <op> --abort` |
 | `p` | n | Pull the current branch from its upstream, fast-forward only (the dashboard's pull) |
 | `P` | n | Push the current branch (`git push`, to wherever git's config sends it) |
 | `f` | n | Fetch every remote (`git fetch --all --prune`) |

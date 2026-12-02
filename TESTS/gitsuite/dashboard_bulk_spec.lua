@@ -26,6 +26,26 @@ describe("gitsuite.features.dashboard.repo_state", function()
     assert.is_true(state.try_lock("/a", "fetch"))
   end)
 
+  it(
+    "two spellings of one repository are one lock and one phase (the panel's and a row's)",
+    function()
+      assert.is_true(state.try_lock("E:\\repos\\x\\", "pull"))
+      local ok, holder = state.try_lock("e:/repos/x", "push")
+      assert.is_false(ok)
+      assert.equals("pull", holder)
+      assert.equals("pull", state.holder("E:/repos/x"))
+      state.unlock("e:/REPOS/x")
+      assert.is_nil(state.holder("E:\\repos\\x"))
+      state.begin_bulk("fetch", { "E:\\repos\\y" })
+      assert.equals("pending", state.phase("e:/repos/y"))
+      assert.is_false((state.acquire("E:/repos/y", "push")))
+      -- A POSIX path keeps its case: two folders that differ in it are two repositories.
+      assert.is_true(state.try_lock("/srv/R", "pull"))
+      assert.is_false((state.try_lock("/srv/R/", "pull")), "a trailing slash is the same folder")
+      assert.is_true(state.try_lock("/srv/r", "pull"))
+    end
+  )
+
   it("acquire refuses pending and fetching rows, allows done and failed ones", function()
     state.begin_bulk("fetch", { "/p", "/f", "/d", "/x" })
     state.set_phase("/f", "fetching")

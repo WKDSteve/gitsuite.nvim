@@ -235,7 +235,8 @@ local function draw()
   local target = model.locate(items, spot, #lines)
   api.nvim_win_set_cursor(S.files.winid, { math.max(1, math.min(target, #lines)), 0 })
   local title = (" %s · %s "):format(vim.fs.basename(S.root), S.head)
-  if S.op then title = title .. ("· %s "):format(S.op.label:upper()) end
+  -- Only the verb in capitals ("REBASING feat 2/5"): a branch name stays as it is spelled.
+  if S.op then title = title .. ("· %s "):format((S.op.label:gsub("^%S+", string.upper))) end
   S.files:set_title(title)
   pcall(api.nvim_win_set_config, S.files.winid, { footer = footer_chunks(), footer_pos = "center" })
   S.preview_key = nil

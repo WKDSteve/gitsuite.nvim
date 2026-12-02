@@ -157,16 +157,37 @@ describe("gitsuite.features.ui.panel: network and stopped operations", function(
       assert.truthy(messages("warn"):find("a.txt", 1, true), messages("warn"))
     end)
 
-    it("does not continue while a staged file still has conflict markers", function()
+    it(
+      "asks before it continues with conflict markers staged, and Cancel keeps the merge",
+      function()
+        open(merging)
+        F.git(repo, "add", "a.txt") -- the markers are still in it
+        panel.refresh()
+        wait_idle()
+        local asked
+        kit.confirm = function(opts)
+          asked = opts.question
+          opts.on_answer("Cancel")
+        end
+        panel.continue_op()
+        wait_idle()
+        assert.is_true(in_gitdir("MERGE_HEAD"))
+        assert.truthy((asked or ""):find("Conflict markers", 1, true), asked)
+        assert.truthy((asked or ""):find("a.txt", 1, true), asked)
+      end
+    )
+
+    it("continues anyway when told so: a file may hold markers on purpose", function()
       open(merging)
-      F.git(repo, "add", "a.txt") -- the markers are still in it
+      F.git(repo, "add", "a.txt")
       panel.refresh()
       wait_idle()
+      answer_with({ "Continue anyway" })
       panel.continue_op()
       wait_idle()
-      assert.is_true(in_gitdir("MERGE_HEAD"))
-      assert.truthy(messages("warn"):find("conflict markers", 1, true), messages("warn"))
-      assert.truthy(messages("warn"):find("a.txt", 1, true), messages("warn"))
+      assert.equals("", messages("error"))
+      assert.is_false(in_gitdir("MERGE_HEAD"))
+      assert.equals(other_sha, F.git(repo, "rev-parse", "HEAD^2"))
     end)
 
     it(
@@ -222,7 +243,8 @@ describe("gitsuite.features.ui.panel: network and stopped operations", function(
   describe("a rebase that stopped", function()
     it("is named in the title with its branch and step", function()
       open(rebasing)
-      assert.truthy(title():find("REBASING OTHER 1/1", 1, true), title())
+      -- Only the verb in capitals: a branch name is shown as it is spelled.
+      assert.truthy(title():find("REBASING other 1/1", 1, true), title())
       assert.truthy(title():find("· other ·", 1, true), "the branch, not 'detached': " .. title())
     end)
 

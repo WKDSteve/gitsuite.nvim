@@ -33,11 +33,24 @@
 ---@class GitSuiteDashboardRepoState
 local M = {}
 
----Lock holders, keyed by repository path -> verb of the action holding it.
+---The key a repository path is stored under: slashes unified, no trailing one, and a Windows path
+---(one with a drive letter) lowercased, as its filesystem ignores case. The dashboard names a
+---repository as its folder setting spells it, the status panel as git prints it (`E:\repos\x\`
+---and `E:/repos/x`); both must find the same lock.
+---@param path string
+---@return string
+local function key(path)
+  local k = path:gsub("\\", "/")
+  if #k > 1 then k = k:gsub("/+$", "") end
+  if k:match("^%a:") then k = k:lower() end
+  return k
+end
+
+---Lock holders, keyed by `key(path)` -> verb of the action holding it.
 ---@type table<string, string>
 local _locks = {}
 
----Bulk phases, keyed by repository path. Empty while no bulk runs.
+---Bulk phases, keyed by `key(path)`. Empty while no bulk runs.
 ---@type table<string, GitSuiteDashboardPhase>
 local _phases = {}
 
@@ -59,9 +72,9 @@ local _generation = 0
 ---@return boolean ok
 ---@return string|nil holder Verb already holding the lock, when `ok` is false
 function M.try_lock(path, verb)
-  local holder = _locks[path]
+  local holder = _locks[key(path)]
   if holder then return false, holder end
-  _locks[path] = verb
+  _locks[key(path)] = verb
   return true, nil
 end
 
@@ -69,14 +82,14 @@ end
 ---@param path string
 ---@return nil
 function M.unlock(path)
-  _locks[path] = nil
+  _locks[key(path)] = nil
 end
 
 ---The verb holding `path`'s lock, or nil when it is free.
 ---@param path string
 ---@return string|nil
 function M.holder(path)
-  return _locks[path]
+  return _locks[key(path)]
 end
 
 ---Starts a bulk over `paths`: every one of them becomes `pending`.
@@ -88,7 +101,7 @@ function M.begin_bulk(verb, paths)
   _bulk_verb = verb
   _phases = {}
   for _, path in ipairs(paths) do
-    _phases[path] = "pending"
+    _phases[key(path)] = "pending"
   end
   return _generation
 end
@@ -107,14 +120,14 @@ end
 ---@param generation? integer The bulk's own generation, from `begin_bulk`
 ---@return nil
 function M.set_phase(path, phase, generation)
-  if _bulk_verb and _current(generation) then _phases[path] = phase end
+  if _bulk_verb and _current(generation) then _phases[key(path)] = phase end
 end
 
 ---`path`'s phase in the running bulk, or nil when it is not part of one.
 ---@param path string
 ---@return GitSuiteDashboardPhase|nil
 function M.phase(path)
-  return _phases[path]
+  return _phases[key(path)]
 end
 
 ---Verb of the running bulk, or nil.
@@ -154,7 +167,7 @@ end
 ---@return boolean ok
 ---@return string|nil reason Why not, as a message fit for the user
 function M.acquire(path, verb)
-  local phase = _phases[path]
+  local phase = _phases[key(path)]
   if phase == "pending" then
     return false,
       ("still queued in the bulk %s - wait until its row is done"):format(_bulk_verb or "action")

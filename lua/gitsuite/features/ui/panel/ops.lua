@@ -94,8 +94,8 @@ local function output_of(res, fallback)
   return text ~= "" and text or fallback
 end
 
---- Continue `op`, once nothing is left to resolve: no unmerged file, and no
---- staged change with a conflict marker left in it.
+--- Continue `op` once no file is unmerged. A staged change with a conflict
+--- marker left in it is named and asked about first (default: Cancel).
 ---@param root string
 ---@param op Gitsuite.Panel.Operation
 ---@param conflicts Gitsuite.Panel.Entry[] the panel's Conflicts section
@@ -120,30 +120,43 @@ function M.continue(root, op, conflicts, on_done)
     { "diff", "--cached", "--check" },
     { dir = root, read_only = true, env = C_LOCALE },
     function(check)
-      local marked = model.marker_files(check.stdout)
-      if #marked > 0 then
-        notify.warn(
-          ("Cannot continue the %s: conflict markers are left in what is staged:\n%s"):format(
-            op.kind,
-            listed(marked)
-          )
+      local function go()
+        git.run_async(
+          model.op_args(op, "continue"),
+          -- The message git prepared is taken as it is; the panel has no editor to offer here.
+          { dir = root, env = { GIT_EDITOR = "true" }, timeout_ms = CONTINUE_TIMEOUT_MS },
+          function(res)
+            if res.ok then
+              notify.info(("Continued the %s"):format(op.kind))
+            else
+              notify.error(output_of(res, ("git %s --continue failed"):format(op.kind)))
+            end
+            on_done(res.ok == true)
+          end
         )
-        on_done(false)
+      end
+      local marked = model.marker_files(check.stdout)
+      if #marked == 0 then
+        go()
         return
       end
-      git.run_async(
-        model.op_args(op, "continue"),
-        -- The message git prepared is taken as it is; the panel has no editor to offer here.
-        { dir = root, env = { GIT_EDITOR = "true" }, timeout_ms = CONTINUE_TIMEOUT_MS },
-        function(res)
-          if res.ok then
-            notify.info(("Continued the %s"):format(op.kind))
+      -- Asked, not refused: a file may hold marker-shaped lines on purpose (a test fixture, docs).
+      require("ui.kit").confirm({
+        question = ("Conflict markers are left in what is staged:\n%s\nContinue the %s anyway?"):format(
+          listed(marked),
+          op.kind
+        ),
+        choices = { "Continue anyway", "Cancel" },
+        default = 2,
+        kind = "warn",
+        on_answer = function(choice)
+          if choice == "Continue anyway" then
+            go()
           else
-            notify.error(output_of(res, ("git %s --continue failed"):format(op.kind)))
+            on_done(false)
           end
-          on_done(res.ok == true)
-        end
-      )
+        end,
+      })
     end
   )
 end
