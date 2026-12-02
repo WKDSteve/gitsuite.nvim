@@ -477,6 +477,78 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     assert.truthy(joined:find("fetch: 1 of 4 failed", 1, true), joined)
   end)
 
+  ---The layout `git worktree add` leaves -- a clone `main`, two worktrees of it and an unrelated
+  ---clone `solo` -- written by hand: no git process. `rec(name)` is the dashboard record of one.
+  local function worktree_layout()
+    local base = vim.fn.tempname() .. "-gitsuite-wt"
+    vim.fn.mkdir(base .. "/main/.git", "p")
+    for _, wt in ipairs({ "wt1", "wt2" }) do
+      local gitdir = base .. "/main/.git/worktrees/" .. wt
+      vim.fn.mkdir(gitdir, "p")
+      vim.fn.writefile({ "../.." }, gitdir .. "/commondir")
+      vim.fn.mkdir(base .. "/" .. wt, "p")
+      vim.fn.writefile({ "gitdir: " .. gitdir }, base .. "/" .. wt .. "/.git")
+    end
+    vim.fn.mkdir(base .. "/solo/.git", "p")
+    return base,
+      function(name)
+        local r = record(name)
+        r.path = base .. "/" .. name
+        return r
+      end
+  end
+
+  it("fetch on open fetches a clone and its worktrees once as well", function()
+    local base, rec = worktree_layout()
+    actions.fetch = fake("fetch")
+    view.show({ rec("wt1"), rec("main"), rec("wt2") }, { output = "buffer" })
+    local feeder = view.fetch_pipeline()
+    assert.is_not_nil(feeder)
+    for _, name in ipairs({ "wt1", "main", "wt2" }) do
+      feeder.push({ path = base .. "/" .. name, name = name })
+    end
+    feeder.close()
+    wait_for(function()
+      return waiting["fetch " .. base .. "/wt1"] ~= nil
+    end, "the first row fetching")
+    release("fetch " .. base .. "/wt1", true)
+    wait_for(function()
+      return state.bulk_verb() == nil
+    end, "the queue to end")
+    assert.same({ "fetch " .. base .. "/wt1" }, calls, "one fetch for the three rows")
+    vim.fn.delete(base, "rf")
+  end)
+
+  it(
+    "gf fetches a clone and its two worktrees once and says where the others were fetched",
+    function()
+      local base, rec = worktree_layout()
+      require("gitsuite.config").setup({ dashboard = { fetch_jobs = 4 } })
+      actions.fetch = fake("fetch")
+      view.show({ rec("main"), rec("wt1"), rec("wt2"), rec("solo") }, { output = "buffer" })
+
+      press("gf")
+      assert.same(
+        { "fetch " .. base .. "/main", "fetch " .. base .. "/solo" },
+        calls,
+        "the two worktrees wait for the clone's fetch instead of fetching the remote again"
+      )
+      release("fetch " .. base .. "/main", true)
+      release("fetch " .. base .. "/solo", true)
+      wait_for(function()
+        return state.bulk_verb() == nil
+      end, "bulk finished")
+
+      assert.equals(2, #calls, "two git fetches for four rows")
+      local joined = table.concat(messages, "\n")
+      assert.truthy(joined:find("fetch: 4 repositories done", 1, true), joined)
+      assert.truthy(joined:find("Skipped:", 1, true), joined)
+      assert.truthy(joined:find("wt1: fetched with main", 1, true), joined)
+      assert.truthy(joined:find("wt2: fetched with main", 1, true), joined)
+      vim.fn.delete(base, "rf")
+    end
+  )
+
   it(
     "with fetch_precheck, gf fetches only what GitHub reports moved and says how many it saved",
     function()

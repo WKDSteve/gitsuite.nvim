@@ -89,6 +89,7 @@ local repo_state = require("gitsuite.features.dashboard.repo_state")
 local traffic = require("gitsuite.integrations.github_stats")
 local bulk = require("gitsuite.features.dashboard.bulk")
 local bulk_report = require("gitsuite.features.dashboard.bulk_report")
+local worktrees = require("gitsuite.features.dashboard.worktrees")
 local progress = require("gitsuite.util.progress")
 local notify = require("gitsuite.util.notify").notify
 local notify_success = require("gitsuite.util.notify").success
@@ -1310,6 +1311,17 @@ local function _run_bulk(bufnr, records, verb, action_fn, targets)
       paths[i] = target.path
     end
     pc:start(paths)
+  end
+
+  -- Worktrees of one clone share its remote-tracking refs: fetch that remote once, not once per row.
+  if verb == "fetch" then
+    local names = {}
+    for _, target in ipairs(targets) do
+      names[target.path] = target.name
+    end
+    action_fn = worktrees.share_fetch(action_fn, function(path)
+      return names[path] or vim.fn.fnamemodify(path, ":t")
+    end)
   end
 
   bulk.run({
@@ -2835,12 +2847,13 @@ function M.fetch_pipeline()
   if repo_state.bulk_verb() or _page_switching then return nil end
   local cfg = require("gitsuite.config").get().dashboard
   local pc = _new_precheck("fetch")
+  local fetch = worktrees.share_fetch(repo_actions.fetch)
   local feeder = bulk.run({
     verb = "fetch",
     targets = {},
     open = true,
     stop_after_failures = FETCH_ON_OPEN_STOP_AFTER,
-    action = pc and pc:wrap_action(repo_actions.fetch) or repo_actions.fetch,
+    action = pc and pc:wrap_action(fetch) or fetch,
     limit = cfg.fetch_jobs,
     open_limit = math.min(FETCH_ON_OPEN_WHILE_SCANNING, cfg.fetch_jobs),
     reread = pc and pc:wrap_reread(dashboard_one) or dashboard_one,

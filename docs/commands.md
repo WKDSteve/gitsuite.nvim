@@ -50,6 +50,12 @@ progress line (`read 83 of 83 repositories in 19,0 s`), and `:Git dashboard
 update` into its summary. So a before/after of a change to the dashboard needs
 no stopwatch.
 
+Linked worktrees (`git worktree add`) share the remote-tracking refs of their
+clone, so `gf` and fetch on open fetch that remote once when a clone and its
+worktrees are on the same page: the first of them fetches, the others show
+`fetched with <clone>` under "Skipped" and are read again afterwards. A
+worktree whose clone is not on the page is fetched as before.
+
 Three keys on a row open more of that row's repository: `c` the status panel
 (the same as `:Git ui panel`, see [below](#ui-panel--the-status-panel)), `L`
 lazygit (the same float as `:Git ui lazygit`, started in the repository of the
