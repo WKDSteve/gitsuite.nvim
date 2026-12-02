@@ -12,6 +12,10 @@
 ---@field ui       boolean  `:Git ui lazygit|neogit|diffview` TUI launcher.
 ---@field status   boolean  Repo status / quickfix export.
 
+---@class GitSuite.Config.Launchers
+---@field lazygit boolean  Opt-in, default false: `:Git ui lazygit` and its key `keymaps.ui_lazygit`.
+---@field neogit  boolean  Opt-in, default false: `:Git ui neogit`.
+
 ---@class GitSuite.Config.Commands
 ---@field git string  Name of the compound user command (default "Git").
 
@@ -87,6 +91,7 @@
 --- therefore always present.
 ---@class GitSuite.Config
 ---@field features GitSuite.Config.Features
+---@field launchers GitSuite.Config.Launchers
 ---@field commands GitSuite.Config.Commands
 ---@field keymaps  GitSuite.Config.Keymaps
 ---@field browse   GitSuite.Config.Browse

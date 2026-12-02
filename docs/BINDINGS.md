@@ -8,7 +8,7 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | Default lhs | Action | Runs |
 | --- | --- | --- |
 | `<leader>gb` | `blame_full` | `:Git blame full` |
-| `<leader>lg` | `ui_lazygit` | `:Git ui lazygit` |
+| `<leader>lg` | `ui_lazygit` | `:Git ui lazygit` (only with `launchers.lazygit = true`) |
 | `<leader>di` | `hunk_inline` | `:Git hunk inline` |
 | `<leader>dv` | `diffview_open` | `:Git ui diffview open` |
 | `<leader>dc` | `diffview_close` | `:Git ui diffview close` |
@@ -82,9 +82,9 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `:Git status todos` | Pre-commit gate: TODO/FIXME/... annotations in the changed files only |
 | `:Git ui diffview close` | Close the current diffview |
 | `:Git ui diffview open` | Open diffview |
-| `:Git ui lazygit [{dir:DIR}]` | Open lazygit in a floating terminal (optionally for the repo containing <dir>) |
+| `:Git ui lazygit [{dir:DIR}]` | Open lazygit in a floating terminal (optionally for the repo containing <dir>); opt-in: `launchers.lazygit` |
 | `:Git ui log [{dir:DIR}]` | Open the log panel: the commits of the current branch, their files, a file's diff in diff.nvim (optionally for the repo containing <dir>) |
-| `:Git ui neogit` | Open neogit |
+| `:Git ui neogit` | Open neogit; opt-in: `launchers.neogit` |
 | `:Git ui panel [{dir:DIR}]` | Open the status panel: stage, unstage and discard files with a diff preview (optionally for the repo containing <dir>) |
 
 `--mode` ∈ `updated | pending`  
@@ -120,7 +120,7 @@ lists every key either way.
 | `gS` | n | Sync every repository on the current page: fetch, then pull what is behind or push what is ahead; a diverged one is left alone and reported as failed. `dashboard.fetch_jobs` at once |
 | `gs` | n | The same sync, but only for the repositories the current status shows ahead or behind, so right after a `gf` the others are not fetched again. Each target is still fetched first, so a stale status cannot cause a wrong pull or push. The prompt names the targets; diverged repositories and ones that look level with no fetch recorded are left out and named. Marks ignored |
 | `S` | n | Full `git status --short` plus the last five commits, in a nested popup |
-| `L` | n | Open lazygit (the `:Git ui lazygit` float) in the repository of the row under the cursor, not in Neovim's cwd. Needs `features.ui` (on by default) and `lazygit` on `$PATH`; without either it says which and opens nothing |
+| `L` | n | Open lazygit (the `:Git ui lazygit` float) in the repository of the row under the cursor, not in Neovim's cwd. Needs `features.ui` (on by default), `launchers.lazygit = true` and `lazygit` on `$PATH`; without either it says which and opens nothing |
 | `c` | n | Open the status panel (`:Git ui panel`, see [below](#status-panel-keys-component-local)) in the repository of the row under the cursor. Needs `features.ui` (on by default) |
 | `s` | n | Cycle sort order: discovery → name → state (worst first) → last-commit age → discovery |
 | `r` / `R` | n | Re-read the row under the cursor / re-scan the current page |

@@ -20,11 +20,16 @@ local notify = require("gitsuite.util.notify")
 
 local M = {}
 
----Open the lazygit float, rooted at the cwd's repo or -- with `repo_dir` --
+---Open the lazygit float (only with `launchers.lazygit`), rooted at the cwd's repo or -- with `repo_dir` --
 ---at the repo containing that directory.
 ---@param repo_dir? string
 ---@return nil
 function M.lazygit(repo_dir)
+  -- opt-in (`launchers.lazygit`, off by default): every way in -- the route, `L` on a dashboard row -- ends here
+  if not require("gitsuite.config").get().launchers.lazygit then
+    notify.warn("ui lazygit is off: it is opt-in, set `launchers = { lazygit = true }` in setup()")
+    return
+  end
   require("gitsuite.features.ui.lazygit").open(repo_dir)
 end
 

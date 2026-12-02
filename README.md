@@ -34,11 +34,12 @@ implementation where that pays off (merge-conflict resolution, blame,
 browse, `:Git ui panel`, a status panel to stage, unstage and discard
 files with a diff preview, and `:Git ui log`, the branch's commits with
 their files and diffs), thin adapters where it does not (gitsigns' hunk
-engine, neogit, diffview, the real `lazygit` TUI in a float). Plus `:Git
+engine, diffview, and, opt-in through `launchers`, neogit and the real
+`lazygit` TUI in a float). Plus `:Git
 dashboard`, a multi-repo git-status panel across a whole folder of clones,
 with push/pull/fetch per row, per marked set, or for the whole folder (its
 column headings stay in view while the rows scroll); on a row, `L` opens
-lazygit in that repository and `<CR>` its `README.md` (all keys:
+lazygit (opt-in) in that repository and `<CR>` its `README.md` (all keys:
 [docs/BINDINGS.md](docs/BINDINGS.md#dashboard-keys-component-local)) —
 moved here from
 [reposcope.nvim](https://github.com/WKDSteve/reposcope.nvim), which

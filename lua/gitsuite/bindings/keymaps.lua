@@ -9,7 +9,7 @@
 local M = {}
 
 ---@internal
----@type table<string, { command_args: string, feature: string, label: string }>
+---@type table<string, { command_args: string, feature: string, label: string, launcher?: string }>
 local ACTIONS = {
   blame_full = {
     command_args = "blame full",
@@ -19,6 +19,7 @@ local ACTIONS = {
   ui_lazygit = {
     command_args = "ui lazygit",
     feature = "ui",
+    launcher = "lazygit",
     label = "[gitsuite.nvim] Open lazygit",
   },
   hunk_inline = {
@@ -79,6 +80,9 @@ function M.register(cfg)
             table.concat(accepted, ", ")
           )
         )
+      elseif spec.launcher and not (cfg.launchers or {})[spec.launcher] then
+        -- an opt-in launcher that is off: its default key is not bound (no warning, the default is off)
+        user[name] = false
       elseif not cfg.features[spec.feature] then
         notify.warn(
           ("keymaps.%s needs features.%s, which is off -- not registering"):format(

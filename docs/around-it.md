@@ -21,7 +21,7 @@ falling back to `diff.nvim`'s own split view otherwise. Folding diffview's
 years of edge-case work into this plugin was considered and rejected —
 see [architecture.md](architecture.md).
 
-**neogit** — adapted only. `:Git ui neogit` opens neogit if installed and
+**neogit** — adapted only, and opt-in (`launchers.neogit = true`). `:Git ui neogit` opens neogit if installed and
 reports "not installed" otherwise. gitsuite.nvim's own `:Git ui panel` stages,
 unstages and discards whole files without it (built on `lib.nvim.git`, not on
 neogit); neogit's own UI, its popups and its commit flow stay neogit's.

@@ -175,6 +175,9 @@ describe("gitsuite.features.ui", function()
     end
 
     before_each(function()
+      -- the launcher is opt-in: these cases are about what it does once switched on
+      package.loaded["gitsuite.config"] = nil
+      require("gitsuite.config").setup({ launchers = { lazygit = true } })
       original_cwd = vim.fn.getcwd()
       spawned, errors = {}, {}
       wins_before = vim.api.nvim_list_wins()
@@ -204,6 +207,7 @@ describe("gitsuite.features.ui", function()
     end)
 
     after_each(function()
+      package.loaded["gitsuite.config"] = nil
       package.loaded["terminal"] = nil
       package.preload["terminal"] = nil
       vim.fn.executable = original_executable
@@ -283,6 +287,9 @@ describe("gitsuite.features.ui", function()
     end)
 
     it(":Git ui lazygit <dir> and :Git ui lazygit go through the same route", function()
+      -- the launcher is opt-in: the route runs only with `launchers.lazygit` switched on
+      package.loaded["gitsuite.config"] = nil
+      require("gitsuite.config").setup({ launchers = { lazygit = true } })
       require("gitsuite.bindings.usrcmds").register({ commands = { git = "Git" } })
       local repo = scratch .. "/repo"
       git_init(repo)
@@ -539,29 +546,72 @@ describe("gitsuite.features.ui", function()
     end)
   end)
 
-  -- Bug regression: `:Git ui <Tab>` used to list lazygit/neogit unconditionally,
-  -- including when the binary/plugin behind them isn't actually available --
-  -- composer.complete now reads each route's own `check` (usrcmds.lua) to
-  -- decide, the same test its `run` already applies.
-  describe(":Git ui <Tab> completion", function()
+  -- `:Git ui lazygit` and `:Git ui neogit` are opt-in (`launchers.lazygit`, `launchers.neogit`, both off by
+  -- default): a launcher that is off is neither completed nor run, and `ui_lazygit`'s key is not bound.
+  -- The completion reads each route's own `available`, the same test its `run` applies.
+  describe(":Git ui lazygit|neogit opt-in launchers", function()
     local original_executable = vim.fn.executable
+    local notify = require("gitsuite.util.notify")
+    local original_warn = notify.warn
+    local ui_calls
+
+    ---@param launchers table
+    local function setup(launchers)
+      package.loaded["gitsuite.config"] = nil
+      require("gitsuite.config").setup({ launchers = launchers })
+      require("gitsuite.bindings.usrcmds").register(require("gitsuite.config").get())
+    end
 
     before_each(function()
-      require("gitsuite.bindings.usrcmds").register({ commands = { git = "Git" } })
+      ui_calls = {}
+      local ui = require("gitsuite.features.ui")
+      ui.lazygit = function()
+        table.insert(ui_calls, "lazygit")
+      end
+      ui.neogit = function()
+        table.insert(ui_calls, "neogit")
+      end
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.fn.executable = function(name)
+        if name == "lazygit" then return 1 end
+        return original_executable(name)
+      end
+      package.loaded["neogit"] = { open = function() end }
     end)
 
     after_each(function()
       vim.fn.executable = original_executable
-      -- Unconditional, not just the one test that sets it: if a case errors
-      -- between the set and its own cleanup, an inline reset never runs, and
-      -- `scripts/test.sh` runs every spec file in ONE nvim process
-      -- (`sequential = true`) -- a leaked package.loaded["neogit"] would
-      -- silently flip "not installed" assertions in whatever spec happens to
-      -- run after this file.
+      notify.warn = original_warn
+      -- Unconditional: `scripts/test.sh` runs every spec file in ONE nvim process (`sequential = true`),
+      -- so a leaked package.loaded["neogit"] or a replaced ui function would flip other specs.
       package.loaded["neogit"] = nil
+      package.loaded["gitsuite.features.ui"] = nil
+      package.loaded["gitsuite.config"] = nil
     end)
 
-    it("omits lazygit and neogit when neither is available", function()
+    it("offers neither by default, even with the binary and the plugin there", function()
+      setup({})
+
+      local candidates = vim.fn.getcompletion("Git ui ", "cmdline")
+
+      assert.is_falsy(vim.tbl_contains(candidates, "lazygit"))
+      assert.is_falsy(vim.tbl_contains(candidates, "neogit"))
+      -- diffview, panel and log are gitsuite's own: no switch
+      assert.is_truthy(vim.tbl_contains(candidates, "diffview"))
+      assert.is_truthy(vim.tbl_contains(candidates, "panel"))
+    end)
+
+    it("offers lazygit when switched on and the executable is on $PATH", function()
+      setup({ lazygit = true })
+
+      local candidates = vim.fn.getcompletion("Git ui ", "cmdline")
+
+      assert.is_truthy(vim.tbl_contains(candidates, "lazygit"))
+      assert.is_falsy(vim.tbl_contains(candidates, "neogit"))
+    end)
+
+    it("omits lazygit when switched on but the executable is missing", function()
+      setup({ lazygit = true })
       ---@diagnostic disable-next-line: duplicate-set-field
       vim.fn.executable = function(name)
         if name == "lazygit" then return 0 end
@@ -571,33 +621,77 @@ describe("gitsuite.features.ui", function()
       local candidates = vim.fn.getcompletion("Git ui ", "cmdline")
 
       assert.is_falsy(vim.tbl_contains(candidates, "lazygit"))
-      assert.is_falsy(vim.tbl_contains(candidates, "neogit"))
-      -- diffview has no `check` (it degrades to diff.nvim's split, never
-      -- "not installed" -- see features/ui/init.lua) -- always offered.
-      assert.is_truthy(vim.tbl_contains(candidates, "diffview"))
     end)
 
-    it("offers lazygit once the executable is on $PATH", function()
-      ---@diagnostic disable-next-line: duplicate-set-field
-      vim.fn.executable = function(name)
-        if name == "lazygit" then return 1 end
-        return original_executable(name)
-      end
-
-      local candidates = vim.fn.getcompletion("Git ui ", "cmdline")
-
-      assert.is_truthy(vim.tbl_contains(candidates, "lazygit"))
-      -- neogit's own check reads package.loaded (LUA-91: never `require`d to
-      -- probe) -- this suite never loads it, so it stays excluded here too.
-      assert.is_falsy(vim.tbl_contains(candidates, "neogit"))
-    end)
-
-    it("offers neogit once it is loaded (package.loaded set)", function()
-      package.loaded["neogit"] = { open = function() end }
+    it("offers neogit when switched on and the plugin is loaded", function()
+      setup({ neogit = true })
 
       local candidates = vim.fn.getcompletion("Git ui ", "cmdline")
 
       assert.is_truthy(vim.tbl_contains(candidates, "neogit"))
+    end)
+
+    it("does not run a launcher that is off: it says how to switch it on", function()
+      setup({})
+      local said = {}
+      notify.warn = function(msg)
+        table.insert(said, msg)
+      end
+
+      vim.cmd("Git ui lazygit")
+      vim.cmd("Git ui neogit")
+
+      assert.are.same({}, ui_calls)
+      assert.equals(2, #said)
+      assert.truthy(said[1]:find("launchers = { lazygit = true }", 1, true))
+      assert.truthy(said[2]:find("launchers = { neogit = true }", 1, true))
+    end)
+
+    it("refuses in the feature function too: `L` on a dashboard row ends there", function()
+      setup({})
+      package.loaded["gitsuite.features.ui"] = nil
+      local ui = require("gitsuite.features.ui")
+      local said = {}
+      notify.warn = function(msg)
+        table.insert(said, msg)
+      end
+      local opened = false
+      package.loaded["gitsuite.features.ui.lazygit"] = {
+        open = function()
+          opened = true
+        end,
+      }
+
+      ui.lazygit("/some/repo")
+      package.loaded["gitsuite.features.ui.lazygit"] = nil
+
+      assert.is_false(opened)
+      assert.equals(1, #said)
+      assert.truthy(said[1]:find("launchers = { lazygit = true }", 1, true))
+    end)
+
+    it("runs a launcher that is switched on", function()
+      setup({ lazygit = true, neogit = true })
+
+      vim.cmd("Git ui lazygit")
+      vim.cmd("Git ui neogit")
+
+      assert.are.same({ "lazygit", "neogit" }, ui_calls)
+    end)
+
+    it("binds the lazygit key only when lazygit is switched on", function()
+      local keymaps = require("gitsuite.bindings.keymaps")
+      local lhs = "<leader>lg"
+      pcall(vim.keymap.del, "n", lhs)
+
+      setup({})
+      keymaps.register(require("gitsuite.config").get())
+      assert.equals("", vim.fn.maparg(lhs, "n"))
+
+      setup({ lazygit = true })
+      keymaps.register(require("gitsuite.config").get())
+      assert.truthy(vim.fn.maparg(lhs, "n"):find("ui lazygit", 1, true))
+      pcall(vim.keymap.del, "n", lhs)
     end)
   end)
 end)

@@ -14,6 +14,25 @@ local composer = require("lib.nvim.bindings.usercmd.composer")
 
 local M = {}
 
+---Whether the config switched a foreign TUI launcher on (`launchers.<name>`, both off by default).
+---@param name "lazygit"|"neogit"
+---@return boolean
+local function launcher_on(name)
+  local launchers = require("gitsuite.config").get().launchers
+  return type(launchers) == "table" and launchers[name] == true
+end
+
+---The guard of a launcher route's `run`: true when it is on; otherwise says how to switch it on.
+---@param name "lazygit"|"neogit"
+---@return boolean
+local function ensure_launcher(name)
+  if launcher_on(name) then return true end
+  require("gitsuite.util.notify").warn(
+    ("ui %s is off: it is opt-in, set `launchers = { %s = true }` in setup()"):format(name, name)
+  )
+  return false
+end
+
 ---@internal
 ---@return table[] routes
 local function build_routes()
@@ -268,11 +287,12 @@ local function build_routes()
     {
       path = { "ui", "lazygit" },
       args = { { name = "dir", type = "DIR", optional = true } },
-      desc = "Open lazygit in a floating terminal (optionally for the repo containing <dir>)",
+      desc = "Open lazygit in a floating terminal (optionally for the repo containing <dir>); opt-in: launchers.lazygit",
       available = function()
-        return vim.fn.executable("lazygit") == 1
+        return launcher_on("lazygit") and vim.fn.executable("lazygit") == 1
       end,
       run = function(ctx)
+        if not ensure_launcher("lazygit") then return end
         require("gitsuite.features.ui").lazygit(ctx.args.dir)
       end,
     },
@@ -296,11 +316,12 @@ local function build_routes()
     },
     {
       path = { "ui", "neogit" },
-      desc = "Open neogit",
+      desc = "Open neogit; opt-in: launchers.neogit",
       available = function()
-        return require("gitsuite.adapter").resolve("neogit") ~= nil
+        return launcher_on("neogit") and require("gitsuite.adapter").resolve("neogit") ~= nil
       end,
       run = function()
+        if not ensure_launcher("neogit") then return end
         require("gitsuite.features.ui").neogit()
       end,
     },

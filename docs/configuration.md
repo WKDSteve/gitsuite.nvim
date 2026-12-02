@@ -23,7 +23,7 @@ features = {
   diff = true,      -- diff.nvim-backed diffing (:Git diff *)
   browse = true,    -- open file/selection/repo on its web host (:Git browse *)
   branch = true,    -- list/switch/show the current branch (:Git branch *)
-  ui = true,        -- lazygit/neogit/diffview launchers (:Git ui *)
+  ui = true,        -- the status/log panels and the launchers (:Git ui *)
   status = true,     -- repo status / quickfix export (:Git status *)
 },
 ```
@@ -31,6 +31,21 @@ features = {
 A family set to `false` does not register that scope's routes at all —
 `:Git conflict ours` with `features.conflict = false` fails the same way
 an unrecognized scope would, not with a "disabled" message.
+
+## `launchers`
+
+```lua
+launchers = {
+  lazygit = false,  -- :Git ui lazygit, the key keymaps.ui_lazygit, `L` on a dashboard row
+  neogit = false,   -- :Git ui neogit
+},
+```
+
+Both launchers start a foreign program or plugin and are **opt-in**: with the default `false` the
+route is neither offered in `:Git ui <Tab>` nor run (`:Git ui lazygit` says how to switch it on), the
+`<leader>lg` key is not bound and the `GitsuiteLazygitBadd`/`GitsuiteLazygitReplace` commands are not
+created. `:Git ui panel`, `:Git ui log` and `:Git ui diffview` are gitsuite's own and need no switch.
+Switching one on still needs what it launches: the `lazygit` executable, the neogit plugin.
 
 ## `commands`
 
@@ -50,7 +65,7 @@ below still runs through whatever name you set here.
 ```lua
 keymaps = {
   blame_full = "<leader>gb",       -- :Git blame full
-  ui_lazygit = "<leader>lg",       -- :Git ui lazygit
+  ui_lazygit = "<leader>lg",       -- :Git ui lazygit (bound only with launchers.lazygit)
   hunk_inline = "<leader>di",      -- :Git hunk inline
   diffview_open = "<leader>dv",    -- :Git ui diffview open
   diffview_close = "<leader>dc",   -- :Git ui diffview close

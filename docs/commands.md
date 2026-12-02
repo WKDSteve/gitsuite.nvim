@@ -64,7 +64,7 @@ Three keys on a row open more of that row's repository: `c` the status panel
 (the same as `:Git ui panel`, see [below](#ui-panel--the-status-panel)), `L`
 lazygit (the same float as `:Git ui lazygit`, started in the repository of the
 row under the cursor, not in Neovim's cwd), and `<CR>` its `README.md`.
-`c` and `L` need `features.ui` (on by default), `L` also `lazygit` on `$PATH`;
+`c` and `L` need `features.ui` (on by default), `L` also `launchers.lazygit = true` and `lazygit` on `$PATH`;
 without either it says which and opens nothing. Every key of the dashboard:
 [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local) (or `?` in the panel).
 

@@ -217,6 +217,10 @@ local KNOWN = {
     ui = { ok = is_boolean, expect = "a boolean" },
     status = { ok = is_boolean, expect = "a boolean" },
   },
+  launchers = {
+    lazygit = { ok = is_boolean, expect = "a boolean" },
+    neogit = { ok = is_boolean, expect = "a boolean" },
+  },
   commands = {
     git = { ok = is_string, expect = "a non-empty string" },
   },

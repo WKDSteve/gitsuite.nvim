@@ -17,6 +17,13 @@ local DEFAULTS = {
     ui = true,
     status = true,
   },
+  -- Opt-in launchers of foreign TUIs: `:Git ui lazygit` and `:Git ui neogit` (and the `ui_lazygit` key)
+  -- exist only where the config switches them on; both are off by default. `:Git ui panel`, `log` and
+  -- `diffview` are gitsuite's own and need no switch.
+  launchers = {
+    lazygit = false,
+    neogit = false,
+  },
   commands = {
     git = "Git",
   },

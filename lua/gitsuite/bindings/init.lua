@@ -16,7 +16,7 @@ function M.register(cfg)
 
   require("gitsuite.bindings.autocmds").register(cfg)
 
-  if cfg.features.ui then
+  if cfg.features.ui and cfg.launchers.lazygit then
     -- GitsuiteLazygitBadd/GitsuiteLazygitReplace: lazygit's O/<C-o> nvr
     -- targets, not part of the :Git tree (see features/ui/lazygit/init.lua).
     require("gitsuite.features.ui.lazygit").setup()
