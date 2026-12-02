@@ -395,6 +395,7 @@ local function read_statuses(repos, progress_text, on_complete, stream)
 
   local total = #repos
   local handle = progress.create(progress_text, total)
+  local stopwatch = require("gitsuite.features.dashboard.elapsed").start()
 
   -- At most one repository's reads (its two git starts) per event-loop tick. libuv starts a process
   -- synchronously on the editor thread (CreateProcess on Windows, ~7 ms idle and far more under load), so
@@ -449,7 +450,10 @@ local function read_statuses(repos, progress_text, on_complete, stream)
           .. (failures[i] or "unknown error")
       end
     end
-    if handle then handle:finish(("read %d of %d repositories"):format(total - #errors, total)) end
+    local took = require("gitsuite.features.dashboard.elapsed").format(stopwatch())
+    if handle then
+      handle:finish(("read %d of %d repositories in %s"):format(total - #errors, total, took))
+    end
     on_complete(records, errors)
   end, {
     on_progress = function(finished, _total, index, result, err)

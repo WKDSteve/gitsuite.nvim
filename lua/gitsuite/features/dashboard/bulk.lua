@@ -38,6 +38,7 @@ local notify = require("gitsuite.util.notify").notify
 ---@field cancelled boolean Through the progress handle
 ---@field stopped boolean By `stop_after_failures`
 ---@field abandoned boolean By the feeder's `cancel`: nobody is looking at the result any more
+---@field elapsed_ms number From the start of the walk to its last answer (`dashboard.elapsed`'s clock)
 
 ---@class GitSuiteDashboardBulk
 local M = {}
@@ -106,6 +107,7 @@ function M.run(opts)
   -- bulk), this one's late callbacks still release their locks but neither move
   -- the newer batch's rows nor end it.
   local generation = repo_state.begin_bulk(verb, paths)
+  local stopwatch = require("gitsuite.features.dashboard.elapsed").start()
   redraw()
 
   local cancelled, stopped, abandoned = false, false, false
@@ -147,7 +149,12 @@ function M.run(opts)
     for pos = 1, #targets do
       if results[pos] then ordered[#ordered + 1] = results[pos] end
     end
-    opts.on_finish(ordered, { cancelled = cancelled, stopped = stopped, abandoned = abandoned })
+    opts.on_finish(ordered, {
+      cancelled = cancelled,
+      stopped = stopped,
+      abandoned = abandoned,
+      elapsed_ms = stopwatch(),
+    })
   end
 
   local function launch(target, pos)

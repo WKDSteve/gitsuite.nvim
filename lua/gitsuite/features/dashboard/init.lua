@@ -165,7 +165,7 @@ end
 ---repositories) are reported via notification and abort early without
 ---invoking `on_complete`.
 ---@param path string|nil Optional directory override (defaults to `dashboard.base_dir`)
----@param on_complete fun(updated: integer, errors: string[]): nil|nil Called once on completion
+---@param on_complete fun(updated: integer, errors: string[], elapsed_ms: number): nil|nil Called once on completion
 ---@return nil
 function M.update_all(path, on_complete)
   if vim.fn.executable("git") ~= 1 then
@@ -199,6 +199,8 @@ function M.update_all(path, on_complete)
   local index = 1
 
   local handle = progress.create(("updating %d repositories"):format(#repos), #repos)
+  local elapsed = require("gitsuite.features.dashboard.elapsed")
+  local stopwatch = elapsed.start()
 
   -- Cancelling stops the queue rather than killing the in-flight `git`
   -- process: a half-applied fetch is harmless and finishes in a moment
@@ -213,11 +215,14 @@ function M.update_all(path, on_complete)
   local function run_next()
     local repo = repos[index]
     if not repo or cancelled then
+      local took = stopwatch()
       if handle and not cancelled then
-        handle:finish(("updated %d of %d repositories"):format(updated, #repos))
+        handle:finish(
+          ("updated %d of %d repositories in %s"):format(updated, #repos, elapsed.format(took))
+        )
       end
       vim.schedule(function()
-        if on_complete then on_complete(updated, errors) end
+        if on_complete then on_complete(updated, errors, took) end
       end)
       return
     end

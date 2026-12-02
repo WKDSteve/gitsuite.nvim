@@ -361,6 +361,8 @@ describe("gitsuite.features.dashboard.bulk", function()
         return run.results ~= nil
       end)
       assert.same({ "a", "b", "c", "d" }, names_of(run.results))
+      assert.is_number(run.ended.elapsed_ms)
+      run.ended.elapsed_ms = nil
       assert.same({ cancelled = false, stopped = false, abandoned = false }, run.ended)
       assert.is_nil(state.bulk_verb())
     end)
@@ -459,6 +461,8 @@ describe("gitsuite.features.dashboard.bulk", function()
         return run.results ~= nil
       end)
       assert.same({ "a", "b", "c" }, names_of(run.results))
+      assert.is_number(run.ended.elapsed_ms)
+      run.ended.elapsed_ms = nil
       assert.same({ cancelled = true, stopped = true, abandoned = false }, run.ended)
       assert.is_nil(state.bulk_verb())
     end)

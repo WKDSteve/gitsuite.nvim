@@ -43,6 +43,13 @@ pull over every repository in `dir`/`dashboard.base_dir`, no UI, one
 summary notification when it's done — the same pair the dashboard's own
 `gu` key runs without leaving the panel.
 
+Every closing message says how long the run took: the summary of `gf`, `f` on
+marked rows, `gp`, `gP`, `gS`/`gs` and fetch on open ends its first line with
+`in 12,3 s`, the first scan after `:Git dashboard` writes it into its last
+progress line (`read 83 of 83 repositories in 19,0 s`), and `:Git dashboard
+update` into its summary. So a before/after of a change to the dashboard needs
+no stopwatch.
+
 Three keys on a row open more of that row's repository: `c` the status panel
 (the same as `:Git ui panel`, see [below](#ui-panel--the-status-panel)), `L`
 lazygit (the same float as `:Git ui lazygit`, started in the repository of the

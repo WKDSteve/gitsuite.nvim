@@ -410,19 +410,32 @@ local function build_routes()
       run = function(ctx)
         local notify = require("gitsuite.util.notify").notify
         notify("Updating repositories...", vim.log.levels.INFO)
-        require("gitsuite.features.dashboard").update_all(ctx.args.dir, function(updated, errors)
-          if #errors > 0 then
-            notify(
-              ("Updated %d, %d failed:\n\n%s"):format(updated, #errors, table.concat(errors, "\n")),
-              vim.log.levels.WARN
-            )
-          else
-            notify(
-              ("Updated %d repositor%s"):format(updated, updated == 1 and "y" or "ies"),
-              vim.log.levels.INFO
-            )
+        require("gitsuite.features.dashboard").update_all(
+          ctx.args.dir,
+          function(updated, errors, ms)
+            local took = require("gitsuite.features.dashboard.elapsed").format(ms)
+            if #errors > 0 then
+              notify(
+                ("Updated %d, %d failed in %s:\n\n%s"):format(
+                  updated,
+                  #errors,
+                  took,
+                  table.concat(errors, "\n")
+                ),
+                vim.log.levels.WARN
+              )
+            else
+              notify(
+                ("Updated %d repositor%s in %s"):format(
+                  updated,
+                  updated == 1 and "y" or "ies",
+                  took
+                ),
+                vim.log.levels.INFO
+              )
+            end
           end
-        end)
+        )
       end,
     },
 

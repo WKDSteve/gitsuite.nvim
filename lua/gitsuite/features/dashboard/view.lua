@@ -1330,8 +1330,8 @@ local function _run_bulk(bufnr, records, verb, action_fn, targets)
       ("%s %d repositor%s"):format(verb, total, total == 1 and "y" or "ies"),
       total
     ),
-    on_finish = function(results)
-      local message, any_failed = bulk_report.format(verb, results, total)
+    on_finish = function(results, ended)
+      local message, any_failed = bulk_report.format(verb, results, total, ended.elapsed_ms)
       local extra = pc and pc:summary(#results)
       if extra then message = message .. "\n\n" .. extra end
       if any_failed then
@@ -2860,7 +2860,7 @@ function M.fetch_pipeline()
     on_finish = function(results, ended)
       -- The dashboard was closed meanwhile: a result popup would come out of nowhere.
       if ended.abandoned or #results == 0 then return end
-      local message, any_failed = bulk_report.format("fetch", results, #results)
+      local message, any_failed = bulk_report.format("fetch", results, #results, ended.elapsed_ms)
       local extra = pc and pc:summary(#results)
       if extra then message = message .. "\n\n" .. extra end
       if ended.stopped then

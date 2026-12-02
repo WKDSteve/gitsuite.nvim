@@ -67,9 +67,10 @@ end
 ---@param verb string The batch's verb ("sync", "fetch", ...)
 ---@param results GitSuiteBulkResult[] One per repository that ran, in row order
 ---@param total integer Repositories the batch was started for (more than `#results` when cancelled)
+---@param elapsed_ms? number How long the batch took; named at the end of the first line ("... in 12,3 s")
 ---@return string message
 ---@return boolean failed Whether any repository failed
-function M.format(verb, results, total)
+function M.format(verb, results, total, elapsed_ms)
   ---@type string[], string[], string[]
   local failed, changed, skipped = {}, {}, {}
   local unchanged = 0
@@ -98,8 +99,12 @@ function M.format(verb, results, total)
   local not_started = total - #results
   if not_started > 0 then head[#head + 1] = ("%d not started (cancelled)"):format(not_started) end
 
+  local first = table.concat(head, ", ")
+  if elapsed_ms then
+    first = first .. " in " .. require("gitsuite.features.dashboard.elapsed").format(elapsed_ms)
+  end
   ---@type string[]
-  local lines = { table.concat(head, ", ") }
+  local lines = { first }
   for _, section in ipairs({
     { "Failed:", failed },
     { "Changed:", changed },
