@@ -225,6 +225,38 @@ local function open_own_float(repo_dir)
   end
 end
 
+---@internal
+--- Run `start` with the variables of a git editor session taken out of
+--- Neovim's environment (`lib.nvim.git.session_env`: the editor of
+--- `git commit`, a `reword`), and put them back afterwards. lazygit would
+--- otherwise inherit them and stage into that one command's index
+--- (`GIT_INDEX_FILE`, for `commit -a` its `index.lock`), commit with its frozen
+--- author and date, or follow its `GIT_DIR`/`GIT_WORK_TREE=.`. `jobstart`
+--- copies the environment when it is called, and both the own float and
+--- terminal.nvim's native backend call it before `start` returns. A
+--- multiplexer pane (tmux, WezTerm) gets its environment from the
+--- multiplexer, not from Neovim. Says which variables lazygit runs without.
+---@param start fun()
+---@return nil
+local function without_session_env(start)
+  local git = require("lib.nvim.git")
+  local names = type(git.session_env) == "function" and git.session_env() or {}
+  if #names == 0 then return start() end
+  local saved = {}
+  for _, name in ipairs(names) do
+    saved[name] = vim.env[name]
+    vim.env[name] = nil
+  end
+  local ok, err = pcall(start)
+  for name, value in pairs(saved) do
+    vim.env[name] = value
+  end
+  notify.info(
+    ("Neovim was started by git: lazygit runs without %s"):format(table.concat(names, ", "))
+  )
+  if not ok then error(err, 0) end
+end
+
 ---Open lazygit in a floating terminal. Without `repo_dir` it is rooted at the
 ---repo of the current cwd; with one, at the repo containing that directory
 ---(any subdirectory of a work tree works, not only its root). With
@@ -253,9 +285,11 @@ function M.open(repo_dir)
     last_root = root
     -- terminal.nvim first; when it is missing or did not start lazygit (it
     -- reported why), the own float.
-    local term = terminal_facade()
-    if term and open_via_terminal(term, root) then return end
-    open_own_float(root)
+    without_session_env(function()
+      local term = terminal_facade()
+      if term and open_via_terminal(term, root) then return end
+      open_own_float(root)
+    end)
   end)
 end
 

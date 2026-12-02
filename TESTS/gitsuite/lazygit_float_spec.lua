@@ -67,6 +67,70 @@ describe("gitsuite.features.ui.lazygit own float", function()
     vim.api.nvim_buf_delete(calls.bufnr, { force = true })
   end)
 
+  it("starts lazygit without the variables of the git command that started Neovim", function()
+    -- What the editor of `git commit -a` inherits (lib.nvim.git.session_env lists them).
+    local session = {
+      GIT_PREFIX = "sub/",
+      GIT_INDEX_FILE = vim.fn.tempname() .. "index.lock",
+      GIT_AUTHOR_NAME = "Frozen Author",
+    }
+    local before = {}
+    for name, value in pairs(session) do
+      before[name] = vim.env[name]
+      vim.env[name] = value
+    end
+    local infos = {}
+    local real_info = notify_mod.info
+    notify_mod.info = function(msg)
+      infos[#infos + 1] = msg
+    end
+    -- A real child started where spawn starts lazygit: it reports what it inherited.
+    local probe = vim.fn.tempname() .. "_probe.lua"
+    vim.fn.writefile({
+      'for _, n in ipairs({ "GIT_PREFIX", "GIT_INDEX_FILE", "GIT_AUTHOR_NAME", "PATH" }) do',
+      '  io.write(n, "=", os.getenv(n) and "set" or "unset", ";")',
+      "end",
+    }, probe)
+    local seen
+    libterm.spawn = function(opts)
+      calls[#calls + 1] = opts
+      seen = vim.fn.system({
+        vim.v.progpath,
+        "-n",
+        "-i",
+        "NONE",
+        "--headless",
+        "-u",
+        "NONE",
+        "-l",
+        probe,
+      })
+      return { bufnr = 0, winid = 0, job = 1 }
+    end
+    local ok, err = pcall(function()
+      lazygit.open()
+      assert(vim.wait(10000, require("gitsuite.util.gitq").idle), "git did not answer")
+    end)
+    local after = {}
+    for name in pairs(session) do
+      after[name] = vim.env[name]
+      vim.env[name] = before[name]
+    end
+    notify_mod.info = real_info
+    assert(ok, err)
+
+    assert.equals(1, #calls)
+    assert.equals(
+      "GIT_PREFIX=unset;GIT_INDEX_FILE=unset;GIT_AUTHOR_NAME=unset;PATH=set;",
+      vim.trim(seen or "")
+    )
+    assert.same(session, after, "Neovim's own environment is back")
+    assert.same({
+      "Neovim was started by git: lazygit runs without GIT_AUTHOR_NAME, GIT_INDEX_FILE, GIT_PREFIX",
+    }, infos)
+    assert.same({}, errors)
+  end)
+
   it("names an outdated lib.nvim instead of calling a missing spawn", function()
     libterm.spawn = nil
     local ok = pcall(lazygit.open)
