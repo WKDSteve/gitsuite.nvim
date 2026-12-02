@@ -189,7 +189,8 @@ time. In a Neovim that git started (the editor of `git commit`, a `reword` in
 `git rebase -i`) the panel's git calls leave out the variables git handed
 over for that one command (`GIT_INDEX_FILE`, `GIT_AUTHOR_*`, `GIT_DIR`, ...;
 `lib.nvim.git.session_env`), so they act on the panel's own repository, and
-the panel says so once when it opens. The keys below are declared in one table in
+the panel says so once when it opens. `:Git ui lazygit` starts lazygit without
+them as well and says so. The keys below are declared in one table in
 [`features/ui/panel/init.lua`](../lua/gitsuite/features/ui/panel/init.lua),
 which also builds the legend in the bottom border and the `?` list.
 
