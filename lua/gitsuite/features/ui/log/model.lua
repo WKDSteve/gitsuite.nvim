@@ -14,6 +14,9 @@ local AUTHOR_WIDTH = 14
 --- Below this window width a commit line shows no author, only the age.
 local NARROW = 60
 
+--- The graph follows at most this many lanes at once.
+M.MAX_LANES = 16
+
 -- =========================================================
 -- Small pieces
 -- =========================================================
@@ -161,6 +164,12 @@ function M.graph_row(state, entry)
       end
       cells[j] = j > col and "┐" or "┌"
     end
+  end
+  -- Lanes past the cap stop being followed: a merge whose other parent never shows up (a shallow
+  -- clone's boundary, a side branch beyond the pages read) would keep its lane open for ever, and
+  -- every later row would grow wider -- quadratic over the log (PERF-17).
+  for i = #lanes, M.MAX_LANES + 1, -1 do
+    lanes[i] = nil
   end
   while #lanes > 0 and not lanes[#lanes] do
     lanes[#lanes] = nil

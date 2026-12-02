@@ -143,6 +143,16 @@ describe("gitsuite.features.ui.log.model", function()
       assert.same({ "p2", "p1" }, state.lanes)
     end)
 
+    it("follows at most MAX_LANES lanes when merge parents never show up", function()
+      local state = model.graph_new()
+      for i = 1, 100 do
+        model.graph_row(state, entry("m" .. i, { "m" .. (i + 1), "gone" .. i }))
+        assert.is_true(#state.lanes <= model.MAX_LANES, "lanes: " .. #state.lanes)
+      end
+      local row = model.graph_row(state, entry("m101", { "m102" }))
+      assert.is_true(vim.fn.strchars(row) <= 2 * model.MAX_LANES, row)
+    end)
+
     it("carries over from one page to the next", function()
       local state = model.graph_new()
       model.graph_row(state, entry("m", { "x", "y" }))
