@@ -498,12 +498,10 @@ function M.op_menu()
   })
 end
 
---- Close the panel and open the log panel of the same repository.
+--- Open the log panel of the same repository in place of this panel.
 function M.log()
   if not valid() then return end
-  local root = S.root
-  M.close()
-  require("gitsuite.features.ui.log").open(root)
+  require("gitsuite.features.ui.log").open(S.root)
 end
 
 --- Close the panel (both floats).
@@ -840,13 +838,29 @@ local function mount(root, origin_win)
   M.refresh()
 end
 
+--- The repository of this panel when its list has the focus, else nil.
+---@return string|nil
+function M.focused_root()
+  if valid() and api.nvim_get_current_buf() == S.files.bufnr then return S.root end
+  return nil
+end
+
+--- The other panel (status or log) when it is open: opening this one closes it,
+--- and takes over its repository and the window it was opened from.
+---@return table|nil module
+local function other_panel()
+  local other = package.loaded["gitsuite.features.ui.log"]
+  return (other and other.state()) and other or nil
+end
+
 ---@param dir string|nil
 ---@return string|nil dir to start from
 ---@return string|nil err
 local function start_dir(dir)
-  -- From inside the panel (`:Git ui panel` again) it stays on its own repository.
-  if (dir == nil or dir == "") and valid() and api.nvim_get_current_buf() == S.files.bufnr then
-    return S.root, nil
+  if dir == nil or dir == "" then
+    -- From inside the panel or the log panel it stays on that panel's repository.
+    local root = M.focused_root() or (other_panel() and other_panel().focused_root())
+    if root then return root, nil end
   end
   if dir ~= nil and dir ~= "" then
     local d = vim.fs.normalize(dir)
@@ -872,7 +886,8 @@ function M.open(dir)
     notify.error("ui panel: " .. err)
     return
   end
-  local origin_win = api.nvim_get_current_win()
+  local other = other_panel()
+  local origin_win = other and other.state().origin_win or api.nvim_get_current_win()
   gitq.run({ "rev-parse", "--show-toplevel" }, { dir = from, read_only = true }, function(res)
     local root = gitq.line(res)
     if not root then
@@ -889,6 +904,8 @@ function M.open(dir)
       origin_win = S.origin_win
       M.close()
     end
+    other = other_panel()
+    if other then other.close() end
     mount(root, origin_win)
   end)
 end

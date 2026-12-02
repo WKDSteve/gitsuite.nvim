@@ -262,7 +262,8 @@ function M.refresh()
   if not valid() then return end
   S.gen = S.gen + 1
   S.rows, S.seen, S.graph_state = {}, {}, model.graph_new()
-  S.files, S.done, S.err, S.loading = {}, false, nil, false
+  -- `S.files` stays: a commit's files never change, and an unfolded commit keeps them.
+  S.done, S.err, S.loading = false, nil, false
   local gen, root = S.gen, S.root
   gitq.all({
     { args = { "rev-parse", "--abbrev-ref", "HEAD" }, opts = { dir = root, read_only = true } },
@@ -291,7 +292,8 @@ end
 local function toggle(row)
   local sha = row.entry.sha
   S.expanded[sha] = not S.expanded[sha] or nil
-  if S.expanded[sha] and S.files[sha] == nil then
+  -- Read when not read yet, or when the last read failed (a note other than "…").
+  if S.expanded[sha] and type(S.files[sha]) ~= "table" and S.files[sha] ~= "…" then
     S.files[sha] = "…"
     local root = S.root
     gitq.run(model.files_args(row.entry), { dir = root, read_only = true }, function(res)
@@ -440,12 +442,10 @@ function M.close()
   end
 end
 
---- Close the log and open the status panel of the same repository.
+--- Open the status panel of the same repository in place of the log.
 function M.status()
   if not valid() then return end
-  local root = S.root
-  M.close()
-  require("gitsuite.features.ui.panel").open(root)
+  require("gitsuite.features.ui.panel").open(S.root)
 end
 
 ---@param keys string
@@ -602,12 +602,29 @@ local function mount(root, origin_win)
   M.refresh()
 end
 
+--- The repository of this panel when its list has the focus, else nil.
+---@return string|nil
+function M.focused_root()
+  if valid() and api.nvim_get_current_buf() == S.list.bufnr then return S.root end
+  return nil
+end
+
+--- The other panel (status or log) when it is open: opening this one closes it,
+--- and takes over its repository and the window it was opened from.
+---@return table|nil module
+local function other_panel()
+  local other = package.loaded["gitsuite.features.ui.panel"]
+  return (other and other.state()) and other or nil
+end
+
 ---@param dir string|nil
 ---@return string|nil dir to start from
 ---@return string|nil err
 local function start_dir(dir)
-  if (dir == nil or dir == "") and valid() and api.nvim_get_current_buf() == S.list.bufnr then
-    return S.root, nil
+  if dir == nil or dir == "" then
+    -- From inside the log or the status panel it stays on that panel's repository.
+    local root = M.focused_root() or (other_panel() and other_panel().focused_root())
+    if root then return root, nil end
   end
   if dir ~= nil and dir ~= "" then
     local d = vim.fs.normalize(dir)
@@ -633,7 +650,8 @@ function M.open(dir)
     notify.error("ui log: " .. err)
     return
   end
-  local origin_win = api.nvim_get_current_win()
+  local other = other_panel()
+  local origin_win = other and other.state().origin_win or api.nvim_get_current_win()
   gitq.run({ "rev-parse", "--show-toplevel" }, { dir = from, read_only = true }, function(res)
     local root = gitq.line(res)
     if not root then
@@ -650,6 +668,8 @@ function M.open(dir)
       origin_win = S.origin_win
       M.close()
     end
+    other = other_panel()
+    if other then other.close() end
     mount(root, origin_win)
   end)
 end
