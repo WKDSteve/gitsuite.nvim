@@ -110,8 +110,8 @@ only if the base section itself holds a `=======`-looking line (the
 around an unchanged underline apart).
 
                                                         *gitsuite-dashboard*
-`:Git dashboard [dir] [--out=...] [--to=...]` and `:Git dashboard update
-[dir]` are the one multi-repo exception -- every other scope above
+`:Git dashboard [dir] [--out=...] [--to=...] [--fetch|--no-fetch]` and `:Git
+dashboard update [dir]` are the one multi-repo exception -- every other scope above
 operates on the current buffer's repository, `dashboard` reads the git
 status of every repository in `dir`/`dashboard.base_dir` ($REPOS_DIR by
 default), or a configured `dashboard.groups` page. Row/marked-set/whole-

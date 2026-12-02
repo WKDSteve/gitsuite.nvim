@@ -397,10 +397,36 @@ local function build_routes()
           type = "PATH",
           desc = "File that --out=path writes; default: a file in the cache dir",
         },
+        {
+          name = "fetch",
+          bool = true,
+          desc = "Fetch the page while it opens, even with dashboard.fetch_on_open = false",
+        },
+        {
+          name = "no-fetch",
+          bool = true,
+          desc = "Do not fetch while it opens, even with dashboard.fetch_on_open = true",
+        },
       },
       desc = "Show the git dashboard of every repository in dir/$REPOS_DIR (or one repository); <C-l>/<C-h> flip through dashboard.groups",
       run = function(ctx)
-        require("gitsuite.features.dashboard").show(ctx.args.dir, ctx.flags.out, ctx.flags.to)
+        local fetch = nil
+        if ctx.flags.fetch and ctx.flags["no-fetch"] then
+          require("gitsuite.util.notify").error(
+            "dashboard: --fetch and --no-fetch contradict each other"
+          )
+          return
+        elseif ctx.flags.fetch then
+          fetch = true
+        elseif ctx.flags["no-fetch"] then
+          fetch = false
+        end
+        require("gitsuite.features.dashboard").show(
+          ctx.args.dir,
+          ctx.flags.out,
+          ctx.flags.to,
+          fetch
+        )
       end,
     },
     {

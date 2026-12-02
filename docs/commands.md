@@ -34,9 +34,13 @@ see [scope.md](scope.md) for the boundary and [configuration.md](configuration.m
 for `dashboard.base_dir`/`extra_paths`/`groups`.
 
 ```vim
-:Git dashboard [dir] [--out=popup|buffer|split|vsplit|clipboard|path] [--to=<path>]
+:Git dashboard [dir] [--out=popup|buffer|split|vsplit|clipboard|path] [--to=<path>] [--fetch|--no-fetch]
 :Git dashboard update [dir]
 ```
+
+`--fetch` fetches the page while it opens and `--no-fetch` does not, for that one
+opening and whatever [`dashboard.fetch_on_open`](configuration.md#dashboard) says
+(both together are refused; only an interactive `--out` fetches).
 
 `:Git dashboard update` is the headless counterpart: fetch + fast-forward
 pull over every repository in `dir`/`dashboard.base_dir`, no UI, one

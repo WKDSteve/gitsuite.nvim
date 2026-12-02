@@ -70,11 +70,14 @@ end
 ---it opens with: every repository whose row the scan has read goes into an open
 ---fetch queue (`view.fetch_pipeline`) right away, and the queue is closed once
 ---the scan is through. So fetching overlaps the scan instead of waiting for it.
+---`fetch` overrules the option for this one opening: `true` fetches even with
+---`fetch_on_open = false`, `false` does not even with `true`, `nil` follows the option.
 ---@param dir string|nil
 ---@param output GitSuiteDashboardOutputMode|nil
 ---@param out_path string|nil
+---@param fetch boolean|nil `:Git dashboard --fetch` / `--no-fetch`
 ---@return nil
-function M.show(dir, output, out_path)
+function M.show(dir, output, out_path, fetch)
   local pages = build_pages()
   local view = require("gitsuite.features.dashboard.view")
   local live = view.live_begin(output or "popup")
@@ -88,7 +91,9 @@ function M.show(dir, output, out_path)
   local feeder
   ---@type GitSuitePrecheck|nil
   local precheck
-  if interactive and config.get().dashboard.fetch_on_open then
+  local fetch_wanted = fetch
+  if fetch_wanted == nil then fetch_wanted = config.get().dashboard.fetch_on_open end
+  if interactive and fetch_wanted then
     feeder, precheck = view.fetch_pipeline()
   end
 

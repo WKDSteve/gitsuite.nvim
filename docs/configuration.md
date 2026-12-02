@@ -163,7 +163,8 @@ the rows show `· fetch queued` / `⟳ fetch...`, the title counts it, one summa
 at the end — just fed by the scan and without the question. While the scan
 itself still runs (up to eight status reads at once) only one fetch runs, so
 the two together do not pile up processes; `fetch_jobs` once the scan is through. Off by default:
-opening a panel should not reach the network unasked. What it does not do:
+opening a panel should not reach the network unasked. `:Git dashboard --fetch` and
+`--no-fetch` overrule the option for one opening. What it does not do:
 
 - only interactive outputs fetch (`popup`, `buffer`, `split`, `vsplit`), never
   `--out=clipboard` or `--out=path`, and never `<C-l>`/`<C-h>` or `R`;

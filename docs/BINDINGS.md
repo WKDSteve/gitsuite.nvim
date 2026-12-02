@@ -53,7 +53,7 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `:Git conflict prev` | Jump to the previous conflict marker in this buffer |
 | `:Git conflict refresh` | Re-scan the current buffer for conflict markers |
 | `:Git conflict theirs` | Resolve the conflict under the cursor: keep theirs |
-| `:Git dashboard [{dir:GITSUITE_DASHBOARD_DIR}] [--out=<popup\|buffer\|split\|vsplit\|clipboard\|path>] [--to=<value>]` | Show the git dashboard of every repository in dir/$REPOS_DIR (or one repository); <C-l>/<C-h> flip through dashboard.groups |
+| `:Git dashboard [{dir:GITSUITE_DASHBOARD_DIR}] [--out=<popup\|buffer\|split\|vsplit\|clipboard\|path>] [--to=<value>] [--fetch] [--no-fetch]` | Show the git dashboard of every repository in dir/$REPOS_DIR (or one repository); <C-l>/<C-h> flip through dashboard.groups (`--fetch` / `--no-fetch`: fetch the page while it opens or not, whatever dashboard.fetch_on_open says) |
 | `:Git dashboard update [{dir:GITSUITE_DASHBOARD_DIR}]` | Update (fetch + ff-only pull) every repository in dir/$REPOS_DIR, headless |
 | `:Git diff close` | Close every open diff view and leave diff mode (diff.nvim :DiffClear) |
 | `:Git diff head` | Diff the current file against HEAD |
