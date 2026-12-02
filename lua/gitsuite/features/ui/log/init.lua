@@ -599,6 +599,7 @@ local function mount(root, origin_win)
     end,
     desc = "gitsuite.nvim: log panel preview and paging",
   })
+  require("gitsuite.features.ui.panel.ops").session_note()
   M.refresh()
 end
 

@@ -835,6 +835,7 @@ local function mount(root, origin_win)
     end,
     desc = "gitsuite.nvim: reload the status panel",
   })
+  ops.session_note()
   M.refresh()
 end
 

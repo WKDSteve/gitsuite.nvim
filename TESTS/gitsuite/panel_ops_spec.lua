@@ -323,4 +323,49 @@ describe("gitsuite.features.ui.panel: network and stopped operations", function(
       assert.are_not.equal(F.git(repo, "rev-parse", "HEAD"), F.git(remote, "rev-parse", "main"))
     end)
   end)
+
+  it("stages into its own repository when git started Neovim as its editor", function()
+    count = count + 1
+    repo = root .. "/case" .. count
+    F.copy(base, repo)
+    vim.fn.writefile({ "changed" }, repo .. "/b.txt")
+    local foreign = root .. "/foreign-index-" .. count
+    -- What `git --git-dir=<elsewhere> commit -a` hands its editor (measured with git 2.53).
+    local vars = {
+      GIT_PREFIX = "sub/",
+      GIT_INDEX_FILE = foreign,
+      GIT_DIR = root .. "/elsewhere/.git",
+      GIT_WORK_TREE = ".",
+      GIT_AUTHOR_DATE = "@1000000000 +0000",
+    }
+    local uv = vim.uv
+    local old = {}
+    for k, v in pairs(vars) do
+      old[k] = uv.os_getenv(k) or false
+      uv.os_setenv(k, v)
+    end
+    local ok, err = pcall(function()
+      panel.open(repo)
+      wait_idle()
+      local lnum
+      for i, l in ipairs(vim.api.nvim_buf_get_lines(panel.state().files.bufnr, 0, -1, false)) do
+        if l == "  M  b.txt" then lnum = i end
+      end
+      assert(lnum, "b.txt is listed as changed")
+      panel.act("stage", lnum, lnum)
+      wait_idle()
+    end)
+    for k, v in pairs(old) do
+      if v then
+        uv.os_setenv(k, v)
+      else
+        uv.os_unsetenv(k)
+      end
+    end
+    assert(ok, err)
+    assert.equals("M  b.txt", F.git(repo, "status", "--porcelain", "--", "b.txt"))
+    assert.is_nil(vim.uv.fs_stat(foreign), "the inherited index was not written")
+    assert.truthy(messages("info"):find("GIT_INDEX_FILE", 1, true), messages("info"))
+    assert.equals("", messages("error"))
+  end)
 end)

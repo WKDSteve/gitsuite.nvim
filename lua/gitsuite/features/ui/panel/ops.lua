@@ -37,6 +37,21 @@ local NET = {
   fetch = { doing = "Fetching", nothing = "No new refs" },
 }
 
+--- Say once, when a panel opens, that git started this Neovim (as the editor
+--- of `git commit`, a `reword`, a hook) and which of the variables it handed
+--- over the panel's git calls leave out (`lib.nvim.git.session_env`): its index
+--- (`GIT_INDEX_FILE`) and author belong to that one git command.
+---@return string|nil message, nil when git did not start this Neovim
+function M.session_note()
+  local names = type(git.session_env) == "function" and git.session_env() or {}
+  if #names == 0 then return nil end
+  local msg = ("Neovim was started by git: the panel's git calls leave out %s"):format(
+    table.concat(names, ", ")
+  )
+  notify.info(msg)
+  return msg
+end
+
 --- Push, pull (fast-forward only) or fetch `root`.
 ---@param root string
 ---@param verb "push"|"pull"|"fetch"
