@@ -30,7 +30,9 @@ The handful of things worth knowing before reading anything else.
   of one repository in sections (conflicts, staged, unstaged, untracked)
   next to a diff preview of the file under the cursor; `s`/`u`/`x` stage,
   unstage and discard a file, a whole section (on its header) or a Visual
-  selection, `<CR>` opens the file. Every git call is asynchronous
+  selection, `<CR>` opens the file; `c` commits, `p`/`P`/`f` pull, push
+  and fetch, and a merge or rebase that stopped is shown and continued or
+  aborted with `m`. Every git call is asynchronous
   (`lib.nvim.git`), so a big repository never freezes the editor. In
   `:Git dashboard`, `c` on a row opens it in that row's repository.
 

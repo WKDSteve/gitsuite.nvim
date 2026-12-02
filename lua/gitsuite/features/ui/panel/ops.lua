@@ -1,0 +1,166 @@
+---@module 'gitsuite.features.ui.panel.ops'
+--- The status panel's calls that reach beyond the index: push, pull and fetch
+--- (the dashboard's own actions, `gitsuite.features.dashboard.actions`, so
+--- both mean the same: pull is `--ff-only`), and continuing or aborting a
+--- merge, rebase, cherry-pick or revert that stopped on a conflict.
+---
+--- A network call takes the repository's lock in the dashboard's
+--- `repo_state`, so the panel and a dashboard row never run git on the same
+--- repository at once.
+---
+--- Every function reports to the user itself and ends with `on_done(ok)`; the
+--- panel only reloads.
+
+local git = require("lib.nvim.git")
+local model = require("gitsuite.features.ui.panel.model")
+local notify = require("gitsuite.util.notify")
+
+local M = {}
+
+--- git's own wording, whatever language it is set to: `marker_files` reads it.
+local C_LOCALE = { LC_ALL = "C", LANGUAGE = "C" }
+
+--- Continuing commits; a hook may take its time.
+local CONTINUE_TIMEOUT_MS = 120000
+
+--- The longest a status file of git's directory is read (they hold a ref name or a number).
+local PROBE_MAX_BYTES = 4096
+
+---@class Gitsuite.Panel.NetVerb
+---@field doing string
+---@field nothing string what a call that changed nothing reports
+
+---@type table<"push"|"pull"|"fetch", Gitsuite.Panel.NetVerb>
+local NET = {
+  push = { doing = "Pushing", nothing = "Nothing to push" },
+  pull = { doing = "Pulling", nothing = "Already up to date" },
+  fetch = { doing = "Fetching", nothing = "No new refs" },
+}
+
+--- Push, pull (fast-forward only) or fetch `root`.
+---@param root string
+---@param verb "push"|"pull"|"fetch"
+---@param on_done fun(ok: boolean)
+function M.net(root, verb, on_done)
+  local repo_state = require("gitsuite.features.dashboard.repo_state")
+  local acquired, why = repo_state.acquire(root, verb)
+  if not acquired then
+    notify.warn(("%s: %s"):format(verb, why or "busy"))
+    on_done(false)
+    return
+  end
+  notify.info(("%s %s …"):format(NET[verb].doing, vim.fs.basename(root)))
+  require("gitsuite.features.dashboard.actions")[verb](root, function(ok, err, detail, skipped)
+    repo_state.unlock(root)
+    if not ok then
+      notify.error(("%s failed: %s"):format(verb, err or "unknown error"))
+    else
+      notify.info(detail or skipped or NET[verb].nothing)
+    end
+    on_done(ok)
+  end)
+end
+
+--- A `probe` for `model.operation` over the git directory `gitdir`.
+---@param gitdir string
+---@return fun(name: string): string|true|nil
+function M.probe(gitdir)
+  return function(name)
+    local path = vim.fs.joinpath(gitdir, name)
+    local stat = vim.uv.fs_stat(path)
+    if not stat then return nil end
+    if stat.type == "directory" then return true end
+    local fd = io.open(path, "rb")
+    if not fd then return "" end
+    local text = fd:read(PROBE_MAX_BYTES) or ""
+    fd:close()
+    return text
+  end
+end
+
+---@param paths string[]
+---@return string
+local function listed(paths)
+  local shown = vim.list_slice(paths, 1, 5)
+  local more = #paths > 5 and ("\n  … and %d more"):format(#paths - 5) or ""
+  return "  " .. table.concat(shown, "\n  ") .. more
+end
+
+---@param res { stdout?: string, stderr?: string, code?: integer }
+---@param fallback string
+---@return string
+local function output_of(res, fallback)
+  local text = vim.trim(((res.stderr or "") .. "\n" .. (res.stdout or "")))
+  return text ~= "" and text or fallback
+end
+
+--- Continue `op`, once nothing is left to resolve: no unmerged file, and no
+--- staged change with a conflict marker left in it.
+---@param root string
+---@param op Gitsuite.Panel.Operation
+---@param conflicts Gitsuite.Panel.Entry[] the panel's Conflicts section
+---@param on_done fun(ok: boolean)
+function M.continue(root, op, conflicts, on_done)
+  if #conflicts > 0 then
+    local paths = vim.tbl_map(function(e)
+      return e.path
+    end, conflicts)
+    notify.warn(
+      ("Cannot continue the %s: %d file%s still unmerged. Resolve, then stage (s):\n%s"):format(
+        op.kind,
+        #paths,
+        #paths == 1 and " is" or "s are",
+        listed(paths)
+      )
+    )
+    on_done(false)
+    return
+  end
+  git.run_async(
+    { "diff", "--cached", "--check" },
+    { dir = root, read_only = true, env = C_LOCALE },
+    function(check)
+      local marked = model.marker_files(check.stdout)
+      if #marked > 0 then
+        notify.warn(
+          ("Cannot continue the %s: conflict markers are left in what is staged:\n%s"):format(
+            op.kind,
+            listed(marked)
+          )
+        )
+        on_done(false)
+        return
+      end
+      git.run_async(
+        model.op_args(op, "continue"),
+        -- The message git prepared is taken as it is; the panel has no editor to offer here.
+        { dir = root, env = { GIT_EDITOR = "true" }, timeout_ms = CONTINUE_TIMEOUT_MS },
+        function(res)
+          if res.ok then
+            notify.info(("Continued the %s"):format(op.kind))
+          else
+            notify.error(output_of(res, ("git %s --continue failed"):format(op.kind)))
+          end
+          on_done(res.ok == true)
+        end
+      )
+    end
+  )
+end
+
+--- Abort `op`: the work tree and the index go back to where it started.
+---@param root string
+---@param op Gitsuite.Panel.Operation
+---@param on_done fun(ok: boolean)
+function M.abort(root, op, on_done)
+  git.run_async(model.op_args(op, "abort"), { dir = root }, function(res)
+    if res.ok then
+      notify.info(("Aborted the %s"):format(op.kind))
+    else
+      notify.error(output_of(res, ("git %s --abort failed"):format(op.kind)))
+    end
+    on_done(res.ok == true)
+  end)
+end
+
+return M

@@ -78,11 +78,20 @@ function M.register(cfg)
       -- that DOES have a conflict. refresh() already returns the regions
       -- it found, so that single call answers both "are there any" and
       -- "highlight them" at once.
-      local conflict = require("gitsuite.features.conflict")
-      local regions = conflict.refresh(args.buf)
-      if #regions > 0 then setup_buffer_mappings(args.buf) end
+      M.attach_conflict(args.buf)
     end,
   })
+end
+
+---Highlights the conflict regions of `bufnr` and, when it has any, binds the conflict keys on it
+---(once per buffer). The same as a freshly read buffer gets; for a caller that opens a conflicted
+---file which may already be loaded, so no `BufReadPost` fires (the status panel).
+---@param bufnr integer
+---@return GitSuite.Conflict.Region[] regions
+function M.attach_conflict(bufnr)
+  local regions = require("gitsuite.features.conflict").refresh(bufnr)
+  if #regions > 0 then setup_buffer_mappings(bufnr) end
+  return regions
 end
 
 return M

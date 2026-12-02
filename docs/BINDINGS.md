@@ -180,7 +180,9 @@ Skipped:
 sections Conflicts, Staged, Unstaged and Untracked, and a preview of the file
 under the cursor: its staged or unstaged diff, the file itself when it is
 untracked. The title shows the repository, the branch and how far it is ahead
-(`↑`) or behind (`↓`) its upstream. The panel reloads after every action, when
+(`↑`) or behind (`↓`) its upstream, and a merge, rebase, cherry-pick or
+revert that stopped on a conflict (`MERGING`, `REBASING feat 2/5`; during a
+rebase the branch being rebased instead of "detached"). The panel reloads after every action, when
 Neovim gets the focus back and when a buffer is written; one panel is open at a
 time. The keys below are declared in one table in
 [`features/ui/panel/init.lua`](../lua/gitsuite/features/ui/panel/init.lua),
@@ -194,7 +196,11 @@ which also builds the legend in the bottom border and the `?` list.
 | `a` | n | Stage every change of the work tree |
 | `c` | n | Commit what is staged: opens the [commit buffer](#commit-buffer) |
 | `A` | n | Amend the last commit: the commit buffer with its message filled in; the staged changes are added to it |
-| `<CR>`, `<2-LeftMouse>` | n | Open the file in the window the panel was opened from and close the panel; on a section header, fold it |
+| `m` | n | Continue or abort the merge, rebase, cherry-pick or revert that stopped (shown in the legend only then). Continue first checks that no file is unmerged and that nothing staged still has a conflict marker (`git diff --cached --check`), then runs `git <op> --continue` with the message git prepared; Abort asks again before `git <op> --abort` |
+| `p` | n | Pull the current branch from its upstream, fast-forward only (the dashboard's pull) |
+| `P` | n | Push the current branch (`git push`, to wherever git's config sends it) |
+| `f` | n | Fetch every remote (`git fetch --all --prune`) |
+| `<CR>`, `<2-LeftMouse>` | n | Open the file in the window the panel was opened from and close the panel; on a section header, fold it. A conflicted file opens on its first conflict with the [conflict keys](#autocommands) bound (`co`, `ct`, `cb`, `c0`, `]x`, `[x`; only with `features.conflict`), also when its buffer was already loaded |
 | `O` | n | Add the file to the buffer list and keep the panel open |
 | `<Tab>` | n | Fold or unfold the section under the cursor |
 | `<C-d>` / `<C-u>` | n | Scroll the preview down / up |

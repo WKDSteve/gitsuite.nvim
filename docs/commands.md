@@ -63,10 +63,12 @@ and `x` stage, unstage and discard the file under the cursor, a whole section
 (on its header) or a Visual selection; `x` asks first and names what it will
 throw away. `c` commits what is staged in a `gitcommit` buffer (`:w`
 commits, `:q!` drops it), `A` amends the last commit. `<CR>` opens the file
-where you came from. No external program:
+where you came from (a conflicted one on its first conflict, with the conflict
+keys). `p`, `P` and `f` pull (fast-forward only), push and fetch; a merge or
+rebase that stopped is named in the title, and `m` continues or aborts it. No external program:
 every git call goes through `lib.nvim.git`, asynchronously, so a repository
-with thousands of changes does not freeze the editor. Rebase, stash and the
-rest stay with `:Git ui lazygit`. Every key:
+with thousands of changes does not freeze the editor. Starting a rebase,
+stash and the rest stay with `:Git ui lazygit`. Every key:
 [BINDINGS.md](BINDINGS.md#status-panel-keys-component-local).
 
 ### `plugins` — the history of the clones a plugin manager installed

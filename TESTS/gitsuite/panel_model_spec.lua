@@ -297,4 +297,84 @@ describe("gitsuite.features.ui.panel.model", function()
     -- Generous for a loaded CI machine; quadratic work on 13 334 lines would take seconds.
     assert.is_true(ms < 500, ("entries + render took %.1f ms"):format(ms))
   end)
+  describe("operation", function()
+    ---@param files table<string, string|true>
+    local function probe(files)
+      return function(name)
+        return files[name]
+      end
+    end
+
+    it("is nil when nothing stopped", function()
+      assert.is_nil(model.operation(probe({})))
+    end)
+
+    it("names a merge, a cherry-pick and a revert", function()
+      assert.same(
+        { kind = "merge", label = "merging" },
+        model.operation(probe({ MERGE_HEAD = "abc\n" }))
+      )
+      assert.equals("cherry-pick", model.operation(probe({ CHERRY_PICK_HEAD = "abc" })).kind)
+      assert.equals("revert", model.operation(probe({ REVERT_HEAD = "abc" })).kind)
+    end)
+
+    it(
+      "names a rebase with its branch and step, before a MERGE_HEAD of a merge it replays",
+      function()
+        local op = model.operation(probe({
+          ["rebase-merge"] = true,
+          ["rebase-merge/head-name"] = "refs/heads/feat/x\n",
+          ["rebase-merge/msgnum"] = "2\n",
+          ["rebase-merge/end"] = "5\r\n",
+          MERGE_HEAD = "abc",
+        }))
+        assert.same({ kind = "rebase", label = "rebasing feat/x 2/5", branch = "feat/x" }, op)
+      end
+    )
+
+    it("reads an apply rebase's step from next/last, and tells git am apart", function()
+      local op = model.operation(probe({
+        ["rebase-apply"] = true,
+        ["rebase-apply/head-name"] = "refs/heads/main",
+        ["rebase-apply/next"] = "1",
+        ["rebase-apply/last"] = "3",
+      }))
+      assert.equals("rebasing main 1/3", op.label)
+      local am = model.operation(probe({ ["rebase-apply"] = true, ["rebase-apply/applying"] = "" }))
+      assert.equals("am", am.kind)
+    end)
+
+    it("a rebase of a detached HEAD has no branch", function()
+      local op = model.operation(
+        probe({ ["rebase-merge"] = true, ["rebase-merge/head-name"] = "detached HEAD\n" })
+      )
+      assert.same({ kind = "rebase", label = "rebasing" }, op)
+      op = model.operation(probe({ ["rebase-merge"] = true }))
+      assert.same({ kind = "rebase", label = "rebasing" }, op)
+    end)
+
+    it("continues and aborts with the operation's own command", function()
+      assert.same(
+        { "rebase", "--continue" },
+        model.op_args({ kind = "rebase", label = "" }, "continue")
+      )
+      assert.same(
+        { "cherry-pick", "--abort" },
+        model.op_args({ kind = "cherry-pick", label = "" }, "abort")
+      )
+    end)
+  end)
+
+  it("marker_files reads the files with leftover conflict markers from git diff --check", function()
+    local out = table.concat({
+      "b c.txt:3: leftover conflict marker",
+      "b c.txt:3: trailing whitespace.",
+      "+<<<<<<< HEAD",
+      "a.txt:1: leftover conflict marker",
+      "a.txt:5: leftover conflict marker",
+      "z.txt:2: trailing whitespace.",
+    }, "\n")
+    assert.same({ "a.txt", "b c.txt" }, model.marker_files(out))
+    assert.same({}, model.marker_files(nil))
+  end)
 end)

@@ -24,7 +24,8 @@ noted:
 - **`branch`** — list, switch to, and show the current local branch. A
   real picker (pickers.nvim) when installed, `vim.ui.select` otherwise.
 - **`ui`** — `panel`, gitsuite's own status panel (stage, unstage and
-  discard files, a section or a selection, with a diff preview; own
+  discard files, a section or a selection, with a diff preview; commit,
+  push, pull, fetch, continue or abort a stopped merge or rebase; own
   implementation on `lib.nvim.git`), and launchers for `lazygit` (a real
   TUI in a float, with an `nvr` bridge back into the parent Neovim),
   `neogit` and `diffview.nvim`, each a thin pass-through to the real

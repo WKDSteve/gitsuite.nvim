@@ -15,6 +15,7 @@
 
 local gitq = require("gitsuite.util.gitq")
 local model = require("gitsuite.features.ui.panel.model")
+local ops = require("gitsuite.features.ui.panel.ops")
 local notify = require("gitsuite.util.notify")
 
 local api = vim.api
@@ -50,6 +51,7 @@ local STATUS_TIMEOUT_MS = 60000
 ---@field items Gitsuite.Panel.Item[]
 ---@field collapsed table<Gitsuite.Panel.SectionId, boolean>
 ---@field head string branch line of the title
+---@field op Gitsuite.Panel.Operation|nil a merge, rebase, ... that stopped
 ---@field loading boolean
 ---@field reload_again boolean
 ---@field busy boolean an action is running
@@ -232,7 +234,9 @@ local function draw()
   end
   local target = model.locate(items, spot, #lines)
   api.nvim_win_set_cursor(S.files.winid, { math.max(1, math.min(target, #lines)), 0 })
-  S.files:set_title((" %s · %s "):format(vim.fs.basename(S.root), S.head))
+  local title = (" %s · %s "):format(vim.fs.basename(S.root), S.head)
+  if S.op then title = title .. ("· %s "):format(S.op.label:upper()) end
+  S.files:set_title(title)
   pcall(api.nvim_win_set_config, S.files.winid, { footer = footer_chunks(), footer_pos = "center" })
   S.preview_key = nil
   schedule_preview()
@@ -262,18 +266,20 @@ function M.refresh()
       args = { "rev-list", "--left-right", "--count", "HEAD...@{upstream}" },
       opts = { dir = root, read_only = true },
     },
+    { args = { "rev-parse", "--absolute-git-dir" }, opts = { dir = root, read_only = true } },
   }, function(res)
     if not valid() or S.root ~= root then return end
     S.loading = false
-    local status, branch, counts = res[1], res[2], res[3]
+    local status, branch, counts, gitdir = res[1], res[2], res[3], gitq.line(res[4])
     if status.code ~= 0 then
       S.by = { conflicts = {}, staged = {}, unstaged = {}, untracked = {} }
       notify.error(gitq.failure(status, vim.trim(status.stderr or "git status failed")))
     else
       S.by = model.entries(require("lib.nvim.git").parse_status(status.stdout or ""))
     end
+    S.op = gitdir and model.operation(ops.probe(gitdir)) or nil
     local head = gitq.line(branch) or "?"
-    if head == "HEAD" then head = "detached" end
+    if head == "HEAD" then head = S.op and S.op.branch or "detached" end
     local ahead, behind = (gitq.line(counts) or ""):match("^(%d+)%s+(%d+)$")
     if ahead then
       local ab = {}
@@ -406,6 +412,90 @@ function M.commit(amend)
   })
 end
 
+--- Run `start(root, done)` as the panel's one action: nothing else runs
+--- meanwhile, and the panel reloads once it is done.
+---@param start fun(root: string, done: fun(ok: boolean))
+local function run_op(start)
+  if not valid() then return end
+  if S.busy then
+    notify.warn("Still working on the last action")
+    return
+  end
+  S.busy = true
+  local root = S.root
+  start(root, function()
+    if S and S.root == root then
+      S.busy = false
+      M.refresh()
+    end
+  end)
+end
+
+--- Push, pull (fast-forward only) or fetch the panel's repository.
+---@param verb "push"|"pull"|"fetch"
+function M.net(verb)
+  run_op(function(root, done)
+    ops.net(root, verb, done)
+  end)
+end
+
+---@return Gitsuite.Panel.Operation|nil
+local function stopped_op()
+  if valid() and S.op then return S.op end
+  notify.info("No merge, rebase, cherry-pick or revert is in progress")
+  return nil
+end
+
+--- Continue the merge, rebase, ... that stopped, once nothing is left to resolve.
+function M.continue_op()
+  local op = stopped_op()
+  if not op then return end
+  local conflicts = S.by.conflicts
+  run_op(function(root, done)
+    ops.continue(root, op, conflicts, done)
+  end)
+end
+
+--- Abort the merge, rebase, ... that stopped (asks first).
+function M.abort_op()
+  local op = stopped_op()
+  if not op then return end
+  local label = "Abort " .. op.kind
+  require("ui.kit").confirm({
+    question = ("Abort the %s? The work tree and the index go back to where it started; "):format(
+      op.kind
+    ) .. "every conflict resolved so far is lost.",
+    choices = { label, "Cancel" },
+    default = 2,
+    kind = "danger",
+    on_answer = function(choice)
+      if choice == label and valid() and S.op and S.op.kind == op.kind then
+        run_op(function(root, done)
+          ops.abort(root, op, done)
+        end)
+      end
+    end,
+  })
+end
+
+--- Ask whether to continue or abort the merge, rebase, ... that stopped.
+function M.op_menu()
+  local op = stopped_op()
+  if not op then return end
+  require("ui.kit").confirm({
+    question = ("%s: continue or abort?"):format((op.label:gsub("^%l", string.upper))),
+    choices = { "Continue", "Abort", "Cancel" },
+    default = 1,
+    on_answer = function(choice)
+      if choice == "Continue" then
+        M.continue_op()
+      elseif choice == "Abort" then
+        M.abort_op()
+      end
+    end,
+  })
+end
+
 --- Close the panel (both floats).
 function M.close()
   if S then
@@ -459,6 +549,7 @@ local function open_file(keep)
     notify.info(("Added %s to the buffer list"):format(item.entry.path))
     return
   end
+  local conflicted = item.section == "conflicts"
   local win = M._editor_window(S.origin_win)
   M.close()
   if win then
@@ -466,6 +557,12 @@ local function open_file(keep)
     vim.cmd.edit(vim.fn.fnameescape(path))
   else
     vim.cmd.split(vim.fn.fnameescape(path))
+  end
+  if conflicted and require("gitsuite.config").get().features.conflict then
+    -- A buffer loaded before gets no BufReadPost, so the conflict keys are bound here.
+    local regions =
+      require("gitsuite.bindings.autocmds").attach_conflict(api.nvim_get_current_buf())
+    if regions[1] then api.nvim_win_set_cursor(0, { regions[1].start_line + 1, 0 }) end
   end
 end
 
@@ -504,7 +601,8 @@ local show_help
 
 --- Every key of the panel, in one table: the mappings, the footer legend and
 --- the `?` list are all built from it, so they cannot drift apart.
----@type { keys: string[], label?: string, desc: string, run: fun(), visual?: fun() }[]
+--- `when`: the footer shows the label only while it holds.
+---@type { keys: string[], label?: string, when?: fun(): boolean, desc: string, run: fun(), visual?: fun() }[]
 local KEYS = {
   {
     keys = { "s" },
@@ -588,6 +686,36 @@ local KEYS = {
       scroll_preview("<C-u>")
     end,
   },
+  {
+    keys = { "m" },
+    label = "m Continue/abort",
+    when = function()
+      return S ~= nil and S.op ~= nil
+    end,
+    desc = "Continue or abort the merge, rebase, cherry-pick or revert that stopped",
+    run = M.op_menu,
+  },
+  {
+    keys = { "p" },
+    desc = "Pull the current branch from its upstream (fast-forward only)",
+    run = function()
+      M.net("pull")
+    end,
+  },
+  {
+    keys = { "P" },
+    desc = "Push the current branch",
+    run = function()
+      M.net("push")
+    end,
+  },
+  {
+    keys = { "f" },
+    desc = "Fetch every remote",
+    run = function()
+      M.net("fetch")
+    end,
+  },
   { keys = { "R" }, desc = "Reload", run = M.refresh },
   { keys = { "q", "<Esc>" }, label = "q Close", desc = "Close the panel", run = M.close },
   {
@@ -632,7 +760,7 @@ end
 footer_chunks = function()
   local chunks = {}
   for _, k in ipairs(KEYS) do
-    if k.label then
+    if k.label and (not k.when or k.when()) then
       local key, text = k.label:match("^(%S+)%s+(.*)$")
       if #chunks > 0 then chunks[#chunks + 1] = { "  ", "GitsuitePanelMuted" } end
       chunks[#chunks + 1] = { key, "GitsuitePanelKey" }

@@ -373,4 +373,80 @@ function M.preview_args(section, entry)
   return args
 end
 
+-- =========================================================
+-- A merge, rebase, cherry-pick or revert that stopped
+-- =========================================================
+
+---@alias Gitsuite.Panel.OpKind "merge"|"rebase"|"cherry-pick"|"revert"|"am"
+
+---@class Gitsuite.Panel.Operation
+---@field kind Gitsuite.Panel.OpKind also the git command that continues or aborts it
+---@field label string what the title says, e.g. "rebasing feat 2/5"
+---@field branch string|nil the branch a rebase works on (HEAD is detached meanwhile)
+
+--- The first line of a file's content, trimmed; nil for none or an empty one.
+---@param text string|true|nil
+---@return string|nil
+local function first_line(text)
+  if type(text) ~= "string" then return nil end
+  local line = (text:match("^[^\r\n]*") or ""):match("^%s*(.-)%s*$")
+  return line ~= "" and line or nil
+end
+
+--- What stopped in the middle, read from the files git leaves in its directory
+--- (what `git status` reads too). `probe(name)` answers for a path relative to
+--- the git directory: nil when it does not exist, `true` for a directory, the
+--- content for a file.
+---@param probe fun(name: string): string|true|nil
+---@return Gitsuite.Panel.Operation|nil
+function M.operation(probe)
+  for _, dir in ipairs({ "rebase-merge", "rebase-apply" }) do
+    if probe(dir) ~= nil then
+      if dir == "rebase-apply" and probe("rebase-apply/applying") ~= nil then
+        return { kind = "am", label = "applying patches (am)" }
+      end
+      local head = first_line(probe(dir .. "/head-name"))
+      -- "detached HEAD" for a rebase that did not start on a branch
+      local branch = head and head:match("^refs/heads/(.+)$") or nil
+      local merge = dir == "rebase-merge"
+      local step = first_line(probe(dir .. (merge and "/msgnum" or "/next")))
+      local total = first_line(probe(dir .. (merge and "/end" or "/last")))
+      local label = "rebasing" .. (branch and (" " .. branch) or "")
+      if step and total then label = ("%s %s/%s"):format(label, step, total) end
+      return { kind = "rebase", label = label, branch = branch }
+    end
+  end
+  if probe("MERGE_HEAD") ~= nil then return { kind = "merge", label = "merging" } end
+  if probe("CHERRY_PICK_HEAD") ~= nil then
+    return { kind = "cherry-pick", label = "cherry-picking" }
+  end
+  if probe("REVERT_HEAD") ~= nil then return { kind = "revert", label = "reverting" } end
+  return nil
+end
+
+--- The git arguments that continue or abort `op`.
+---@param op Gitsuite.Panel.Operation
+---@param verb "continue"|"abort"
+---@return string[]
+function M.op_args(op, verb)
+  return { op.kind, "--" .. verb }
+end
+
+--- The files `git diff --check` (run with `LC_ALL=C`) finds a leftover conflict
+--- marker in, sorted, each once.
+---@param output string|nil
+---@return string[]
+function M.marker_files(output)
+  local seen, out = {}, {}
+  for line in (output or ""):gmatch("[^\r\n]+") do
+    local path = line:match("^(.-):%d+: leftover conflict marker")
+    if path and not seen[path] then
+      seen[path] = true
+      out[#out + 1] = path
+    end
+  end
+  table.sort(out)
+  return out
+end
+
 return M
