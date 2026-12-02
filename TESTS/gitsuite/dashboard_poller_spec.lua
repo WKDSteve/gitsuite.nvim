@@ -370,6 +370,8 @@ describe("gitsuite.features.dashboard.poller", function()
       assert.is_true(timer.closed)
       assert.is_false(poller.state().running)
       assert.equals(0, precheck.verdict_ttl_ms)
+      -- with the lifetime back on, an old verdict would count again: it is gone
+      precheck.verdict_ttl_ms = 600000
       assert.is_false(precheck.is_moved(one))
       assert.equals(0, vim.fn.exists("#GitsuiteFetchPoll"))
     end)
