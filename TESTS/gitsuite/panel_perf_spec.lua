@@ -1,7 +1,7 @@
 -- TESTS/gitsuite/panel_perf_spec.lua -- the status and log panels stay fast on a large repository
 -- (PERFORMANCE.md). Absolute millisecond budgets flake on a loaded runner, so the model checks are
 -- RELATIVE, measured in the same process (best of several runs): four times the input may cost at
--- most eight times the time -- linear work costs about four (a sort a little more), work per
+-- most eleven times the time -- linear work costs about four (a sort a little more), work per
 -- element over all elements (PERF-17, O(n^2)) sixteen. The panels themselves must not block the
 -- editor while they open on thousands of files or commits (PERF-13): every git call is
 -- asynchronous, so the longest pause of the event loop stays short.
@@ -16,6 +16,11 @@ local uv = vim.uv or vim.loop
 --- (the first draw of the lines). Reading the whole history or the status synchronously, or
 --- drawing every commit at once, takes seconds on these repositories.
 local PAUSE_LIMIT_MS = 1000
+
+--- 4x the input may cost at most this many times the time. Linear work measured 4-6x (a sort
+--- grows n log n, and bigger tables miss the cache more), 9.8x once on a hosted macOS runner;
+--- work per element over all elements is 16x.
+local LINEAR_LIMIT = 11
 
 ---@param fn fun()
 ---@param runs integer
@@ -39,12 +44,13 @@ local function assert_linear(small, large, what)
   -- A floor keeps a sub-millisecond small run from turning timer noise into a ratio.
   local ratio = large / math.max(small, 0.5)
   assert.is_true(
-    ratio < 8,
-    ("%s: 4x the input took %.1fx the time (%.2f ms -> %.2f ms, limit 8x)"):format(
+    ratio < LINEAR_LIMIT,
+    ("%s: 4x the input took %.1fx the time (%.2f ms -> %.2f ms, limit %dx)"):format(
       what,
       ratio,
       small,
-      large
+      large,
+      LINEAR_LIMIT
     )
   )
 end
@@ -85,7 +91,7 @@ describe("panel performance", function()
     end
 
     it("sorts and draws its sections in linear time", function()
-      local small, large = status_map(2000), status_map(8000)
+      local small, large = status_map(8000), status_map(32000)
       local function run(map)
         return function()
           local by = model.entries(map)
@@ -93,7 +99,7 @@ describe("panel performance", function()
         end
       end
       run(small)()
-      assert_linear(best_ms(run(small), 5), best_ms(run(large), 5), "status entries + render")
+      assert_linear(best_ms(run(small), 7), best_ms(run(large), 7), "status entries + render")
     end)
 
     it("finds the targets of a selection over every line in linear time", function()
@@ -160,9 +166,9 @@ describe("panel performance", function()
           })
         end
       end
-      local small, large = history(500), history(2000)
+      local small, large = history(1000), history(4000)
       run(small)()
-      assert_linear(best_ms(run(small), 5), best_ms(run(large), 5), "log graph + render")
+      assert_linear(best_ms(run(small), 7), best_ms(run(large), 7), "log graph + render")
     end)
   end)
 
