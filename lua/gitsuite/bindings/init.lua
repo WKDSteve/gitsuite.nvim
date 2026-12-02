@@ -22,6 +22,9 @@ function M.register(cfg)
     require("gitsuite.features.ui.lazygit").setup()
   end
 
+  -- `dashboard.fetch_poll`: the opt-in background check of which clones moved on GitHub.
+  if cfg.dashboard.fetch_poll then require("gitsuite.features.dashboard.poller").setup(cfg) end
+
   -- `plugins.after_sync`: the optional `User LazySync` listener. "off" (the
   -- default) does not even load the integration.
   if cfg.plugins.after_sync ~= "off" then require("gitsuite.integrations.lazy").setup(cfg) end

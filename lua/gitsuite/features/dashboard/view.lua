@@ -435,6 +435,10 @@ function M.render(records)
       state = ("%s %s..."):format(SPINNER, repo_state.bulk_verb())
     elseif phase == "failed" then
       state = ("%s %s failed"):format(FAILED, repo_state.bulk_verb())
+    elseif require("gitsuite.features.dashboard.precheck").is_moved(r.path) then
+      -- GitHub said (the background poller, `dashboard.fetch_poll`, or an earlier precheck) that the
+      -- default branch has commits this clone has not fetched
+      state = state .. " ⇣"
     end
     state_cells[i] = state
     age_cells[i] = _relative_age(r.last_commit)

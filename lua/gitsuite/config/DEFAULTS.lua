@@ -81,6 +81,14 @@ local DEFAULTS = {
     -- and fetch only the repositories whose default branch moved ("github"; needs a
     -- token: `gh auth login` or github_stats' token variable). false fetches every one.
     fetch_precheck = false,
+    -- Opt-in background poller: every `fetch_poll_interval` seconds, even with no dashboard open,
+    -- ask GitHub (the precheck's one GraphQL query per 50 clones, needs a token) which clones of the
+    -- default page moved. It only remembers it, it never runs git: the dashboard shows a "⇣" behind
+    -- the state of a clone that moved when it opens, and a fetch reuses a verdict that is at most one
+    -- interval old. Pauses while Neovim is out of focus. Off by default; keep it off on a machine whose
+    -- policy forbids background network traffic.
+    fetch_poll = false,
+    fetch_poll_interval = 900,
     -- `<RightMouse>` on the dashboard opens a menu of the same row/whole-page
     -- actions the keys already run (lib.nvim.contextmenu.bind_buffer),
     -- instead of ui.nvim's global one. Off disables the binding only --

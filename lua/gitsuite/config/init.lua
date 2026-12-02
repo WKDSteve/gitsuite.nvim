@@ -249,6 +249,13 @@ local KNOWN = {
       end,
       expect = 'false or "github"',
     },
+    fetch_poll = { ok = is_boolean, expect = "a boolean" },
+    fetch_poll_interval = {
+      ok = function(v)
+        return type(v) == "number" and v >= 60 and v <= 86400 and v == math.floor(v)
+      end,
+      expect = "a whole number of seconds from 60 to 86400",
+    },
     context_menu = { ok = is_boolean, expect = "a boolean" },
   },
   panel = {

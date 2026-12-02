@@ -223,6 +223,13 @@ is compared, and only while it is checked out; a non-GitHub `origin`, another
 branch, no token (`gh auth login`) or a failed query fall back to the plain
 fetch. The summary says how many fetches were saved.
 
+`dashboard.fetch_poll = true` (off by default): every `fetch_poll_interval`
+seconds (60 to 86400, default 900) the same GitHub query runs in the
+background for the default page. It only remembers, it never runs git: the
+dashboard shows a `⇣` behind the state of a clone that moved, and a fetch
+reuses a verdict that is at most one interval old. It pauses while Neovim is
+out of focus and backs off after a failure.
+
 ==============================================================================
 6. ADAPTERS                                                    *gitsuite-adapters*
 

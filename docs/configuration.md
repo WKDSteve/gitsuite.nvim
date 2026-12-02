@@ -125,6 +125,8 @@ dashboard = {
   fetch_jobs = 4,    -- gf, gS and gs work on this many repositories at once (1 to 16); gp and gP stay one by one
   fetch_on_open = false, -- :Git dashboard fetches the page it opens with, row by row as the scan reads them
   fetch_precheck = false, -- "github": gf and fetch on open ask GitHub once and fetch only what moved
+  fetch_poll = false,     -- opt-in: ask GitHub in the background which clones moved (it only remembers)
+  fetch_poll_interval = 900, -- seconds between two background checks (60 to 86400)
   context_menu = true, -- <RightMouse> opens the dashboard's own menu; false disables the binding only
 },
 ```
@@ -223,6 +225,25 @@ Other remote branches and tags are not looked at: a repository whose default
 branch did not move counts as up to date even if a feature branch on GitHub
 did. Fetch that row by hand (`f` on it with nothing marked is always a plain
 fetch), or leave the option off. `gS`/`gs` (sync) always fetch.
+
+### `fetch_poll`: the background check
+
+`fetch_poll = true` (opt-in, off by default) runs the same GitHub query as the precheck every
+`fetch_poll_interval` seconds (default 900, from 60 to 86400) for the repositories of the default page
+(`base_dir` and `extra_paths`), even with no dashboard open. **It only remembers**: it never starts git
+and never fetches. What it learns shows up in two places:
+
+- a row whose default branch GitHub reports ahead of the clone shows `⇣` behind its state (`clean ⇣`)
+  as soon as the dashboard opens, until the clone is fetched or the verdict is older than one interval;
+- a fetch with `fetch_precheck = "github"` (`gf`, fetch on open) reuses a verdict that is at most one
+  interval old instead of asking again, so it starts at once and fetches only what moved. Such a
+  repository counts into `GitHub precheck: 70 of 80 fetches saved` like any other.
+
+It needs the same token as the precheck. It is quiet on purpose: the first check comes 30 s after
+`setup()`, it pauses while Neovim is out of focus and a check that fell due runs a second after the focus
+is back, a failed check (rate limit, no answer) doubles the wait up to 8 intervals and a good one resets it,
+and with no token or no GitHub clone it asks again only at the longest wait. Keep it off where background
+network traffic is not allowed (on the Tricentis workstation until its Falcon check is through).
 
 `context_menu` controls `<RightMouse>` on the dashboard buffer: on by
 default, it opens a menu of the same row/batch actions the keys already run

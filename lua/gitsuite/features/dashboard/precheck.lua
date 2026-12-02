@@ -41,6 +41,59 @@ M.TIMEOUT_MS = 10000
 M.request = github.request
 M.token = github.token
 
+---How long a verdict of an earlier check (the background poller's, `dashboard.fetch_poll`) stands in for a
+---query of its own, in ms. 0 (the default) switches the reuse off: every precheck asks GitHub. The poller
+---sets it to its interval, so a verdict is at most one interval old when it is used.
+M.verdict_ttl_ms = 0
+
+---Seam for the specs: the clock the verdicts are dated with, in ms.
+M.now = function()
+  return (vim.uv or vim.loop).now()
+end
+
+---What GitHub last said about each clone: `{ oid = the local tip it was compared with, fresh = bool, at = ms }`.
+---A verdict only counts while the clone's own `origin/<branch>` still points at that oid.
+---Keyed by `repos_util.comparison_key(path)`: the poller and a dashboard row may spell a path differently.
+---@type table<string, { oid: string, fresh: boolean, at: integer }>
+local verdicts = {}
+
+---@param path string
+---@param oid string
+---@param fresh boolean
+---@return nil
+function M.remember(path, oid, fresh)
+  verdicts[repos_util.comparison_key(path)] = { oid = oid, fresh = fresh, at = M.now() }
+end
+
+---The verdict of `path` for the local tip `oid`, nil when there is none, it is too old, or the clone moved on.
+---@param path string
+---@param oid string
+---@return boolean|nil fresh
+function M.recall(path, oid)
+  local v = verdicts[repos_util.comparison_key(path)]
+  if not v or M.verdict_ttl_ms <= 0 then return nil end
+  if v.oid ~= oid or M.now() - v.at > M.verdict_ttl_ms then return nil end
+  return v.fresh
+end
+
+---Whether GitHub is known to have new commits on `path`'s default branch that the clone has not fetched:
+---a verdict "moved" within its lifetime whose local tip is still the clone's. Reads two files of the clone.
+---@param path string
+---@return boolean
+function M.is_moved(path)
+  local v = verdicts[repos_util.comparison_key(path)]
+  if not v or v.fresh or M.verdict_ttl_ms <= 0 then return false end
+  if M.now() - v.at > M.verdict_ttl_ms then return false end
+  local ok, s = pcall(M.local_state, path)
+  return ok and s ~= nil and s.oid == v.oid
+end
+
+---Forgets every verdict (the specs, `poller.stop`).
+---@return nil
+function M.forget_all()
+  verdicts = {}
+end
+
 ---@type integer
 local MAX_REF_FILE = 4 * 1024 * 1024
 
@@ -125,6 +178,8 @@ end
 ---@class GitSuitePrecheck
 ---@field state "idle"|"running"|"done"
 ---@field fresh table<string, boolean> Paths whose default branch GitHub reports where `origin/<branch>` already is
+---@field moved table<string, boolean> Paths whose default branch GitHub reports somewhere else (new commits to fetch)
+---@field cached integer Repositories answered from a verdict of an earlier check instead of a query
 ---@field saved integer Fetches not run because of `fresh`
 ---@field asked integer Repositories the query asked about
 ---@field failure string|nil Why (part of) the precheck fell back to fetching
@@ -136,7 +191,10 @@ Precheck.__index = Precheck
 ---nothing counts as fresh.
 ---@return GitSuitePrecheck
 function M.new()
-  return setmetatable({ state = "idle", fresh = {}, saved = 0, asked = 0, waiting = {} }, Precheck)
+  return setmetatable(
+    { state = "idle", fresh = {}, moved = {}, cached = 0, saved = 0, asked = 0, waiting = {} },
+    Precheck
+  )
 end
 
 ---@private
@@ -177,6 +235,22 @@ function Precheck:_run(paths)
       states[#states + 1] = s
     end
   end
+  -- a verdict of an earlier check that is still good answers without a query
+  local open = {}
+  for _, s in ipairs(states) do
+    local known = M.recall(s.path, s.oid)
+    if known == nil then
+      open[#open + 1] = s
+    else
+      self.cached = self.cached + 1
+      if known then
+        self.fresh[s.path] = true
+      else
+        self.moved[s.path] = true
+      end
+    end
+  end
+  states = open
   if #states == 0 then return self:_finish() end
 
   local env_var
@@ -212,8 +286,14 @@ function Precheck:_run(paths)
           local repo = data["r" .. i]
           local ref = type(repo) == "table" and repo.defaultBranchRef
           local oid = type(ref) == "table" and type(ref.target) == "table" and ref.target.oid
-          if ref and ref.name == s.branch and type(oid) == "string" and oid:lower() == s.oid then
-            self.fresh[s.path] = true
+          if ref and ref.name == s.branch and type(oid) == "string" then
+            if oid:lower() == s.oid then
+              self.fresh[s.path] = true
+              M.remember(s.path, s.oid, true)
+            else
+              self.moved[s.path] = true
+              M.remember(s.path, s.oid, false)
+            end
           end
         end
       end
@@ -270,7 +350,7 @@ end
 function Precheck:summary(total)
   if self.state == "idle" then return nil end
   local line
-  if self.asked > 0 then
+  if self.asked > 0 or self.cached > 0 then
     line = ("GitHub precheck: %d of %d fetches saved"):format(self.saved, total)
   end
   if self.failure then

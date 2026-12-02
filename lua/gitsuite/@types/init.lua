@@ -51,6 +51,8 @@
 ---@field pull_scope  "behind"|"all"  Focused default of `gP`'s prompt: only repositories behind their upstream, or all.
 ---@field fetch_precheck false|"github" `gf` and fetch on open fetch only the repositories whose default branch GitHub reports moved (one GraphQL query per page); false fetches every one.
 ---@field fetch_on_open boolean `:Git dashboard` fetches the page it opens with, each repository once its row is read (`fetch_jobs` at once).
+---@field fetch_poll boolean Opt-in, default false: ask GitHub in the background which clones moved (`poller.lua`); it only remembers, the dashboard shows "⇣" behind a clone that moved.
+---@field fetch_poll_interval integer Seconds between two background checks (60 to 86400, default 900); a verdict is reused for one interval.
 ---@field context_menu boolean `<RightMouse>` opens the dashboard's own menu (lib.nvim.contextmenu.bind_buffer) instead of ui.nvim's global one.
 
 --- `:Git plugins` -- reading the history of the clones a plugin manager installed.
