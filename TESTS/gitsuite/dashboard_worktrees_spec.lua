@@ -134,6 +134,20 @@ describe("gitsuite.features.dashboard.worktrees", function()
       assert.equals("no network", results[wt1].err)
     end)
 
+    it("a fetch that raises fails the rows of its group instead of leaving them waiting", function()
+      local wrapped = worktrees.share_fetch(function()
+        error("spawn failed")
+      end)
+      local ok, err = pcall(run, wrapped, main)
+      assert.is_false(ok, "the raise goes on to the batch walk, which reports that row")
+      assert.truthy(tostring(err):find("spawn failed", 1, true), tostring(err))
+
+      run(wrapped, wt1)
+      assert.is_not_nil(results[wt1], "a later row of the group is answered, not left waiting")
+      assert.is_false(results[wt1].ok)
+      assert.truthy(results[wt1].err:find("spawn failed", 1, true), results[wt1].err)
+    end)
+
     it("names the clone the way the dashboard does", function()
       local wrapped = worktrees.share_fetch(fetch, function(path)
         return "<" .. vim.fn.fnamemodify(path, ":t") .. ">"

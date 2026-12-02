@@ -101,14 +101,27 @@ function M.share_fetch(fetch, name_of)
     if group then return follow(on_done, group) end
     group = { owner = repo, done = false, ok = false, waiting = {} }
     groups[key] = group
-    fetch(repo, function(ok, err, detail, skipped)
+    ---@param ok boolean
+    ---@param err string|nil
+    local function settle(ok, err)
+      if group.done then return end
       group.done, group.ok, group.err = true, ok and true or false, err
-      on_done(ok, err, detail, skipped)
-      for _, answer in ipairs(group.waiting) do
+      local waiting = group.waiting
+      group.waiting = {}
+      for _, answer in ipairs(waiting) do
         answer()
       end
-      group.waiting = {}
+    end
+    local started, start_err = pcall(fetch, repo, function(ok, err, detail, skipped)
+      on_done(ok, err, detail, skipped)
+      settle(ok, err)
     end)
+    -- A fetch that raises never answers: the rows waiting for it would wait for ever and the batch
+    -- never end. They fail with it, and the raise goes on to the walk, which reports this row.
+    if not started then
+      settle(false, tostring(start_err))
+      error(start_err, 0)
+    end
   end
 end
 
