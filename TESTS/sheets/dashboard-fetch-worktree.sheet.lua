@@ -2,8 +2,8 @@
 -- a directory made by `git worktree add` shares `refs/remotes` with its clone, so the page fetches that remote once. Two clones
 -- with gated local remotes (`_gated_remotes.lua`, no network) and a linked worktree of the first one: the worktree reads the
 -- gate of its clone, so a second fetch would wait at the same closed gate.
--- Steps: the page opens with fetch_on_open and the three rows all show a fetch in progress; the gate of the clone opens: the
--- clone, the other clone and the worktree settle, the worktree's row says it was fetched with the clone, and the summary
+-- Steps: the page opens with fetch_on_open and the three rows all show a fetch in progress; the gates open: all three settle, the
+-- report says one of the pair (clone or worktree, whichever started first) was fetched with the other, and the summary
 -- counts the three rows.
 -- Sabotage: without `worktrees.share_fetch` in `fetch_pipeline` (features/dashboard/view.lua) the worktree starts a fetch of its
 -- own and the row never says "fetched with".
@@ -69,8 +69,8 @@ return {
       note = "one summary counts the three rows: the worktree is the skipped one",
     },
     {
-      expect = [[_G.said("alpha-wt: fetched with alpha")]],
-      note = "the report names the clone whose fetch the worktree shared",
+      expect = [[_G.said("alpha-wt: fetched with alpha") or _G.said("alpha: fetched with alpha-wt")]],
+      note = "the report names who fetched for whom (the first of the pair to start, which the scan order decides)",
     },
     {
       expect = [[(vim.fn.execute("messages") .. table.concat(_G.sheet_said, " | ")):find("0 unchanged in %d+,%d s") ~= nil]],
