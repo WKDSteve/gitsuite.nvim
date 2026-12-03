@@ -29,31 +29,11 @@
 
 > Part of the [wkd](https://wkdsteve.github.io/wkd/) family — see this plugin's [page](https://wkdsteve.github.io/wkd/p/gitsuite/) on the site.
 
-One `:Git <scope> <action>` command tree for everything git in Neovim — own
-implementation where that pays off (merge-conflict resolution, blame,
-browse, `:Git ui panel`, a status panel to stage, unstage and discard
-files with a diff preview, and `:Git ui log`, the branch's commits with
-their files and diffs), thin adapters where it does not (gitsigns' hunk
-engine, diffview, and, opt-in through `launchers`, neogit and the real
-`lazygit` TUI in a float). Plus `:Git
-dashboard`, a multi-repo git-status panel across a whole folder of clones,
-with push/pull/fetch per row (opt-in: `dashboard.fetch_poll` marks the clones GitHub is ahead of with `⇣` before you fetch), per marked set, or for the whole folder (its
-column headings stay in view while the rows scroll); on a row, `L` opens
-lazygit (opt-in) in that repository and `<CR>` its `README.md` (all keys:
-[docs/BINDINGS.md](docs/BINDINGS.md#dashboard-keys-component-local)) —
-moved here from
-[reposcope.nvim](https://github.com/WKDSteve/reposcope.nvim), which
-stays scoped to GitHub/GitLab/Codeberg discovery. And `:Git plugins`: after a
-`:Lazy sync`, `:Git plugins report` says which plugins the update changed and
-which commits that brought, in a report tab of its own (overview, breaking
-digest, detail per plugin, preview; `:Git plugins` opens it again) (or, with `--mode=pending`, what the next update
-would bring) — with a summary per plugin, the releases of the range and the
-commits that are marked breaking, each with its place in the update ("17/86")
-and whether it concerns your setup (a heuristic, and the report says so) — and
-`:Git plugins log` shows the newest commits of one plugin
-or any clone in a picker with a preview — both read local state only: no
-fetch (unless you ask for one with `report --mode=pending --fetch`), no
-install, no change to any clone.
+One `:Git <scope> <action>` command tree for git in Neovim: its own code for
+merge conflicts, blame, browse, a status panel and a commit log, and thin
+adapters for gitsigns and diffview (neogit and lazygit optional). Also a status
+dashboard over a folder of clones, and `:Git plugins`, which shows what a
+`:Lazy sync` changed.
 
 ---
 
