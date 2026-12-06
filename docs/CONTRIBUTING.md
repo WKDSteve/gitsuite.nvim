@@ -23,7 +23,7 @@ require("gitsuite").setup({})
 - **A feature never names an adapter plugin directly.** Everything under
   `features/` goes through `gitsuite.adapter`'s `resolve`/`resolve_first`;
   the moment a feature branches on `if package.loaded["gitsigns"]` outside
-  the adapter layer, the whole point of the registry is gone.
+  the adapter layer, the registry no longer does its job.
 - **Availability is checked via `package.loaded`, never `require`.**
   Checking whether a foreign plugin is loaded must not be what *loads* it
   — see [architecture.md](architecture.md).

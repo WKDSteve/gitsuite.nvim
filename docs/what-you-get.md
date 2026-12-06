@@ -62,7 +62,7 @@ The handful of things worth knowing before reading anything else.
 - **`:Git plugins report` answers "what did that `:Lazy sync` change?"** It
   names the plugins the last update touched — from each clone's own reflog, so
   it still works after a restart — and lists the commits each one brought in,
-  with the direction stated honestly: a rollback, a diverged branch or a
+  with the direction stated: a rollback, a diverged branch or a
   force-pushed-away old state is called that, never "N new commits".
   `--mode=pending` shows instead what the next update would bring, measured
   against the target lazy.nvim itself would check out (a tag range, a pin and a
