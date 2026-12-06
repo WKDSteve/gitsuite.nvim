@@ -25,7 +25,7 @@
 --- own hunk engine, never reimplemented) gate on gitsigns being
 --- loaded: blame is gitsuite's own native implementation and diff is
 --- diff.nvim, gitsuite's other hard dependency, so both stay offered either
---- way -- the whole point of GS-09 (previously the entire section, blame and
+--- way -- the point of GS-09 (previously the entire section, blame and
 --- diff included, vanished the moment gitsigns wasn't loaded).
 
 local contextmenu = require("lib.nvim.contextmenu")
