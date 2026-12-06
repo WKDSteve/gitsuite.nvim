@@ -1029,7 +1029,7 @@ local function _draw(bufnr, records)
 
   -- A float's title is stamped once at open, but the summary it carries counts
   -- marks and dirty repositories -- both of which change while the window
-  -- stays open. Re-stamping here is what keeps "3 marked" honest.
+  -- stays open. Re-stamping here is what keeps "3 marked" accurate.
   -- Its size is fitted again too: a batch widens the table while it runs (the
   -- STATE column's "⟳ fetch...", a SYNC column once the first fetch lands)
   -- and the summary grows by "fetch 1/6"; a float kept at its open width cut
