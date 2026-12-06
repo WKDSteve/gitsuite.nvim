@@ -621,7 +621,7 @@ describe("gitsuite.features.plugins.markdown", function()
     end
   end)
 
-  it("lists a rollback and a divergence honestly, not as new commits", function()
+  it("lists a rollback and a divergence as such, not as new commits", function()
     local out = joined(markdown.render(
       base("updated", {
         {
@@ -992,7 +992,7 @@ describe("gitsuite.features.plugins.report", function()
       assert.is_nil(by.forced.commits)
     end)
 
-    it("gives a worktree-style clone (.git is a file) its own honest row", function()
+    it("gives a worktree-style clone (.git is a file) its own correct row", function()
       local dir = root .. "/worktree"
       vim.fn.mkdir(dir, "p")
       F.write(dir .. "/.git", "gitdir: /elsewhere/.git/worktrees/x\n")

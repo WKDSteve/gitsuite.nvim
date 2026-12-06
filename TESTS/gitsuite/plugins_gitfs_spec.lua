@@ -153,7 +153,7 @@ describe("gitsuite.features.plugins.gitfs", function()
       assert.same({ "pre/1", "v1.0.0", "v2.0.0" }, gitfs.tag_names(repo))
     end)
 
-    it("resolves a lightweight tag to its commit and an annotated one honestly", function()
+    it("resolves a lightweight tag to its commit and an annotated one correctly", function()
       local repo, a, b = two_commits("-tag-commit")
       F.git(repo, { "tag", "light", a })
       F.git(repo, { "tag", "-a", "-m", "m", "note" })

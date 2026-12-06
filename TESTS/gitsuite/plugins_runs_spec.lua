@@ -349,7 +349,7 @@ describe("gitsuite.features.plugins.target", function()
     assert.is_nil(short.sha, "a short hash is not resolved without git")
   end)
 
-  it("is honest about an annotated tag that only git can peel", function()
+  it("reports an annotated tag that only git can peel", function()
     local dir, c = clone_like()
     local loose = target.resolve(ref(dir, { tag = "v2.0.0" }))
     assert.is_false(loose.certain)
