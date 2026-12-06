@@ -374,6 +374,13 @@ describe("gitsuite.features.dashboard", function()
       }, fetch_time)
 
       assert.same({ 2, 3, 7 }, plan.targets)
+      -- The answers "only pull" / "only push" split the same targets by direction.
+      assert.same({ 2 }, plan.pull_targets)
+      assert.same({ 3, 7 }, plan.push_targets)
+      assert.same({ "Sync (3)", "Only pull (1)", "Only push (2)" }, plan.choices)
+      assert.same({ verb = "pull", indices = { 2 } }, plan.choice_targets["Only pull (1)"])
+      assert.same({ verb = "push", indices = { 3, 7 } }, plan.choice_targets["Only push (2)"])
+      assert.same({ verb = "sync", indices = { 2, 3, 7 } }, plan.choice_targets["Sync (3)"])
       assert.equals(1, plan.behind)
       assert.equals(2, plan.ahead)
       assert.same({ 4 }, plan.diverged)
