@@ -756,7 +756,7 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     local question
     require("ui.kit").confirm = function(o)
       question = o.question
-      o.on_answer(true)
+      o.on_answer(o.choices[1])
     end
     local level, behind, ahead, diverged = record("r1"), record("r2"), record("r3"), record("r4")
     behind.behind = 2
@@ -779,6 +779,50 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     assert.same({ "sync /fake/r2", "sync /fake/r3" }, calls)
   end)
 
+  it("gs offers only pull and only push next to sync, each acting on its own subset", function()
+    actions.pull = fake("pull")
+    actions.push = fake("push")
+    local offered
+    local pick
+    require("ui.kit").confirm = function(o)
+      offered = o.choices
+      o.on_answer(o.choices[pick])
+    end
+    local behind, ahead = record("r1"), record("r2")
+    behind.behind = 2
+    ahead.ahead = 1
+    view.show({ behind, ahead }, { output = "buffer" })
+
+    pick = 2
+    press("gs")
+    assert.same({ "Sync (2)", "Only pull (1)", "Only push (1)" }, offered)
+    assert.same({ "pull /fake/r1" }, calls)
+    release("pull /fake/r1", true)
+    wait_for(function()
+      return state.bulk_verb() == nil
+    end, "pull batch finished")
+
+    pick = 3
+    press("gs")
+    assert.same({ "pull /fake/r1", "push /fake/r2" }, calls)
+    release("push /fake/r2", true)
+    wait_for(function()
+      return state.bulk_verb() == nil
+    end, "push batch finished")
+  end)
+
+  it("gs cancelled runs nothing", function()
+    actions.sync = fake("sync")
+    require("ui.kit").confirm = function(o)
+      o.on_answer(nil)
+    end
+    local r1 = record("r1")
+    r1.behind = 1
+    view.show({ r1 }, { output = "buffer" })
+    press("gs")
+    assert.same({}, calls)
+  end)
+
   it("gs with nothing ahead or behind says so and asks nothing", function()
     actions.sync = fake("sync")
     local asked = false
@@ -798,8 +842,10 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
   it("gs acts on the repositories the question named, not on a later state", function()
     actions.sync = fake("sync")
     local answer
+    local sync_label
     require("ui.kit").confirm = function(o)
       answer = o.on_answer
+      sync_label = o.choices[1]
     end
     local r1, r2 = record("r1"), record("r2")
     r1.behind = 1
@@ -807,7 +853,7 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
 
     press("gs")
     r2.ahead = 3 -- changes while the question is open
-    answer(true)
+    answer(sync_label)
     assert.same({ "sync /fake/r1" }, calls)
   end)
 

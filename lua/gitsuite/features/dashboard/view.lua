@@ -1546,11 +1546,30 @@ local function _sync_pending(ctx)
     notify(plan.message, 3)
     return
   end
-  local targets = _targets_at(ctx.records, plan.targets)
+  -- Resolve every choice to its repositories now: the answer must act on what the
+  -- question named, not on a state that changed while it was open.
+  local resolved = {}
+  for label, c in pairs(plan.choice_targets) do
+    resolved[label] = { verb = c.verb, targets = _targets_at(ctx.records, c.indices) }
+  end
   kit.confirm({
     question = plan.message,
-    on_answer = function(yes)
-      if yes then _run_bulk(ctx.bufnr, ctx.records, "sync", repo_actions.sync, targets) end
+    choices = plan.choices,
+    default = 1,
+    on_answer = function(choice)
+      local c = choice and resolved[choice]
+      if not c then return end
+      if #c.targets == 0 then
+        notify(
+          ("Nothing to %s: no repository is %s"):format(
+            c.verb,
+            c.verb == "pull" and "behind its upstream" or "ahead of its upstream"
+          ),
+          3
+        )
+        return
+      end
+      _run_bulk(ctx.bufnr, ctx.records, c.verb, repo_actions[c.verb], c.targets)
     end,
   })
 end
@@ -1984,7 +2003,7 @@ local ROW_KEYMAPS = {
   },
   {
     keys = { "gs" },
-    desc = "Sync only the repositories the current status shows ahead or behind; no fetch of the rest (marks ignored)",
+    desc = "Sync only the repositories the current status shows ahead or behind, or only pull / only push them; no fetch of the rest (marks ignored)",
     run = function(ctx)
       _sync_pending(ctx)
     end,
