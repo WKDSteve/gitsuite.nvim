@@ -171,6 +171,19 @@ describe("gitsuite.features.dashboard: the empty state", function()
       -- the dashboard proper, with both repositories
       wait_text("alpha")
       wait_text("beta")
+      -- the rows are placeholders until each read is back; closing earlier leaves the reads to
+      -- land in the next test
+      assert.is_true(vim.wait(WAIT_MS, function()
+        for _, w in ipairs(vim.api.nvim_list_wins()) do
+          local title = vim.api.nvim_win_get_config(w).title
+          if type(title) == "table" then
+            for _, chunk in ipairs(title) do
+              if tostring(chunk[1]):find("scanning", 1, true) then return false end
+            end
+          end
+        end
+        return true
+      end, 20))
       assert.is_false(empty.is_open())
       vim.cmd("normal q")
     end)

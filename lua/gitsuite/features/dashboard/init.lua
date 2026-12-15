@@ -150,7 +150,22 @@ function M.show(dir, output, out_path, fetch)
       if live then view.live_abort() end
       local diag = repos_util.diagnose(dir)
       if diag then
-        -- The window says it; the one refusal `status.scan` reported is the same news.
+        -- The window says it: the refusal `status.scan` reported is the same news.
+        -- Anything else (an extra path that failed to read) is listed in the window.
+        local rest = {}
+        for _, e in ipairs(errors) do
+          if
+            not (
+              e:find("^No git repositories found in ")
+              or e:find("^No repository directory provided")
+              or e:find("^Repository directory is not accessible")
+              or e:find("^Cannot read repository status")
+            )
+          then
+            rest[#rest + 1] = e
+          end
+        end
+        diag.errors = rest
         errors = {}
       else
         diag =

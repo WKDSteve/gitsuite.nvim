@@ -47,6 +47,18 @@ return {
         end
         return ""
       end
+      -- the live popup's title counts the reads ("scanning 1/2") until the last is back
+      _G.settled = function()
+        for _, w in ipairs(vim.api.nvim_list_wins()) do
+          local title = vim.api.nvim_win_get_config(w).title
+          if type(title) == "table" then
+            for _, chunk in ipairs(title) do
+              if tostring(chunk[1]):find("scanning", 1, true) then return false end
+            end
+          end
+        end
+        return true
+      end
       _G.has = function(ft, text) return _G.ftext(ft):find(text, 1, true) ~= nil end]=],
       note = "two repositories, one a level deeper; gitsuite without a root, the auto-scan on their folder",
     },
@@ -79,7 +91,7 @@ return {
     { keys = "1", note = "1: use it" },
     {
       wait = [[_G.has("gitsuite-dashboard", "alpha") and _G.has("gitsuite-dashboard", "beta")
-        and not _G.has("gitsuite-dashboard", "scanning")]],
+        and _G.settled()]],
       timeout = 20000,
       note = "the dashboard opens on it with both repositories",
     },
