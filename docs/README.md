@@ -23,7 +23,7 @@ What is here, and which question each page answers.
 | [cli.md](cli.md) | The read-only command line without the editor: status, log, blame and the breaking check as JSON for scripts and hooks |
 | [integrations.md](integrations.md) | The context-menu contributor, the pickers.nvim branch-switch bridge and the plugin-report event |
 | [statusline.md](statusline.md) | The merge-conflict statusline component and how to wire it up |
-| [lazygit-config.yml](lazygit-config.yml) | The `customCommands` behind `:Git ui lazygit`'s `O`/`<C-o>` bridge |
+| [lazygit-config.yml](lazygit-config.yml) | The `customCommands` behind `:Git ui lazygit`'s `O`/`<C-o>` bridge; `scripts/install-lazygit-config.ps1` installs it into lazygit's config directory |
 
 ## Why it is the way it is
 

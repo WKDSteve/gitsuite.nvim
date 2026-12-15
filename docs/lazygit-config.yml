@@ -9,6 +9,11 @@
 #
 # Print the correct path on any system with:
 #   lazygit --print-config-dir     (or  lazygit -cd)
+#
+# Or let scripts/install-lazygit-config.ps1 copy it there (backs up the old
+# file, stops if that one has settings besides customCommands; -Check only
+# compares):
+#   pwsh -NoProfile -File scripts/install-lazygit-config.ps1
 # =============================================================================
 
 # customCommands: open files selected in lazygit in the Neovim instance
