@@ -39,6 +39,8 @@ Shows a git-status row per repository (branch, ahead/behind, dirty state),
 with `p`/`P`/`f` to push/pull/fetch the one under the cursor or a marked
 set, `gu` to update everything at once. `<Tab>` on the directory argument
 offers `$REPOS_DIR` ahead of real completion when that env var is set.
+Without `$REPOS_DIR`, `:Git dashboard` says so in its window, and `a` there
+looks for your clones in the usual places and suggests a root.
 
 `<Tab>` completes every `:Git <scope> <action>` at each level, so typing
 `:Git ` and pressing `<Tab>` is itself a way to explore what's there — the

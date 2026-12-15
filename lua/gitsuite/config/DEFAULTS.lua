@@ -94,6 +94,17 @@ local DEFAULTS = {
     -- instead of ui.nvim's global one. Off disables the binding only --
     -- every key still works.
     context_menu = true,
+    -- The empty dashboard (no usable base_dir) offers `a`: a search for git
+    -- repositories in a few usual places, suggesting a root to use for the
+    -- session. `roots` replaces the built-in places (`~/repos`, `~/src`,
+    -- `~/code`, `~/projects`, `~/dev`, `~/git`, and on Windows the same names at
+    -- every local fixed drive's root); `depth` is how many levels below a place a
+    -- repository may lie; `timeout_ms` bounds the whole search.
+    autoscan = {
+      roots = {},
+      depth = 3,
+      timeout_ms = 3000,
+    },
   },
   -- `:Git ui panel` -- the status panel.
   panel = {

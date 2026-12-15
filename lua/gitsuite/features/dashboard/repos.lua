@@ -8,6 +8,7 @@
 --- directory is resolved, and which subdirectories are considered.
 ---
 --- Resolution precedence for the base directory is: explicit override argument >
+--- the root accepted from the auto-scan for this session (`state/dashboard_root`) >
 --- configured base directory (`dashboard.base_dir`, itself defaulted from
 --- `$REPOS_DIR` in `config/init.lua`). Scanning is non-recursive — only the
 --- immediate children of the base directory are inspected.
@@ -33,11 +34,17 @@ M.collect_repos = util.collect_repos
 M.normalize_path = util.normalize_path
 
 ---Resolves the base directory whose immediate subdirectories are scanned for repos.
----Precedence: explicit override > configured base directory (`dashboard.base_dir`).
+---Precedence: explicit override > the auto-scan root accepted this session >
+---configured base directory (`dashboard.base_dir`).
 ---@param override string|nil Explicit directory passed on the command line
 ---@return string|nil base_dir Expanded path without trailing separator, or nil if unresolved
 function M.resolve_base_dir(override)
   local dir = override
+
+  if not dir or dir == "" then
+    local accepted = require("gitsuite.state.dashboard_root").get()
+    dir = accepted and accepted.base_dir or nil
+  end
 
   if not dir or dir == "" then
     dir = config.get().dashboard and config.get().dashboard.base_dir or nil
@@ -46,6 +53,27 @@ function M.resolve_base_dir(override)
   if not dir or dir == "" then return nil end
 
   return to_absolute(dir)
+end
+
+---Why the default dashboard page has no repository to show, or nil when its
+---base directory is usable and holds at least one (then an empty page means
+---every repository failed to read, which the read errors themselves say).
+---Pure file-system checks, no process -- the same ones `status.scan` refuses on.
+---@alias GitSuiteDashboardEmptyReason "no_git"|"unset"|"missing"|"not_directory"|"unreadable"|"no_repos"
+---@param override string|nil Explicit directory passed on the command line
+---@return { reason: GitSuiteDashboardEmptyReason, base_dir: string|nil }|nil
+function M.diagnose(override)
+  local uv = vim.uv or vim.loop
+  local base_dir = M.resolve_base_dir(override)
+  if vim.fn.executable("git") ~= 1 then return { reason = "no_git", base_dir = base_dir } end
+  if not base_dir then return { reason = "unset" } end
+  local stat = uv.fs_stat(base_dir)
+  if not stat then return { reason = "missing", base_dir = base_dir } end
+  if stat.type ~= "directory" then return { reason = "not_directory", base_dir = base_dir } end
+  if M.is_git_repo(base_dir) then return nil end
+  if not uv.fs_scandir(base_dir) then return { reason = "unreadable", base_dir = base_dir } end
+  if #M.collect_repos(base_dir) == 0 then return { reason = "no_repos", base_dir = base_dir } end
+  return nil
 end
 
 ---Resolves one configured entry to the repository path(s) it names: itself,

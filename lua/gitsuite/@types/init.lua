@@ -54,6 +54,12 @@
 ---@field fetch_poll boolean Opt-in, default false: ask GitHub in the background which clones moved (`poller.lua`); it only remembers, the dashboard shows "⇣" behind a clone that moved.
 ---@field fetch_poll_interval integer Seconds between two background checks (60 to 86400, default 900); a verdict is reused for one interval.
 ---@field context_menu boolean `<RightMouse>` opens the dashboard's own menu (lib.nvim.contextmenu.bind_buffer) instead of ui.nvim's global one.
+---@field autoscan GitSuite.Config.Dashboard.Autoscan The empty dashboard's `a`: search usual places for git repositories and suggest a root.
+
+---@class GitSuite.Config.Dashboard.Autoscan
+---@field roots string[] Places to search instead of the built-in ones (`~/repos`, `~/src`, `~/code`, `~/projects`, `~/dev`, `~/git`, and those names at every local fixed drive's root on Windows). Empty = the built-in ones.
+---@field depth integer Levels below a place a repository may lie (1 to 6, default 3).
+---@field timeout_ms integer Time limit of the whole search (default 3000).
 
 --- `:Git plugins` -- reading the history of the clones a plugin manager installed.
 ---@class GitSuite.Config.Plugins

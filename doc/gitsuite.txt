@@ -126,6 +126,12 @@ and `lazygit` on $PATH; without either it says which and opens nothing.
 The column headings are the window's 'winbar' and stay in view while the
 rows scroll (also sideways); the key legend is the popup's bottom border, or
 the window's 'statusline' with --out=buffer/split/vsplit (`?` lists all keys).
+                                                  *gitsuite-dashboard-empty*
+With nothing to show (no root configured, a missing or unreadable one, or one
+without repositories) the window stays and says why, names the root and how
+to set one; `a` searches a few usual places (`~/repos`, `~/src`, ..., on
+Windows also `<drive>:/repos` on local fixed drives; `dashboard.autoscan`)
+and suggests a root, which `1`-`9`/`<CR>`/`A` take over for the session.
 See docs/BINDINGS.md for the full key table, docs/configuration.md for
 `dashboard.*`, and docs/scope.md for why this one scope is different.
 
@@ -199,7 +205,8 @@ marked "no marker convention recognized".
     keymaps = { blame_full = "<leader>gb", ui_lazygit = "<leader>lg" },
     browse = { hosts = {} },
     dashboard = { base_dir = "", extra_paths = {}, groups = {}, pull_scope = "behind", fetch_jobs = 4,
-      fetch_on_open = false, fetch_precheck = false },
+      fetch_on_open = false, fetch_precheck = false,
+      autoscan = { roots = {}, depth = 3, timeout_ms = 3000 } },
     plugins = { sources = "auto", roots = {}, log_limit = 50, timeout_ms = 30000,
       include_local = false, mode = "updated", max_commits = 1000, parallel = 4,
       fetch_jobs = 2, fetch_timeout_ms = 60000, fetch_confirm = 5,

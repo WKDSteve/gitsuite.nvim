@@ -128,6 +128,11 @@ dashboard = {
   fetch_poll = false,     -- opt-in: ask GitHub in the background which clones moved (it only remembers)
   fetch_poll_interval = 900, -- seconds between two background checks (60 to 86400)
   context_menu = true, -- <RightMouse> opens the dashboard's own menu; false disables the binding only
+  autoscan = {         -- the empty dashboard's `a`: search usual places for git repositories
+    roots = {},        -- places to search instead of the built-in ones (see below); {} = built-in
+    depth = 3,         -- levels below a place a repository may lie (1 to 6)
+    timeout_ms = 3000, -- time limit of the whole search
+  },
 },
 ```
 
@@ -142,6 +147,36 @@ its immediate subdirectories are scanned (non-recursive). `extra_paths`
 adds repositories outside that scan — e.g. a Neovim config, which is a git
 repo of its own but never a checkout cloned into `base_dir` — each entry
 must itself be a repository; one that isn't is reported and skipped.
+
+### The empty dashboard and the auto-scan
+
+When the default page has nothing to show, `:Git dashboard` keeps its window
+open and says why: no root configured (`$REPOS_DIR` unset and `base_dir`
+empty), a root that does not exist, is not a directory or cannot be read, or
+one without a git repository directly below it. It names the root it looked at
+and the three ways to set one (`$REPOS_DIR`, `dashboard.base_dir`,
+`:Git dashboard <dir>`). `R` tries again, `q` closes. With `--out=clipboard`
+or `--out=path` it stays a notification.
+
+`a` there searches for git repositories (a `.git` folder or file) in a short
+list of usual places, never a whole drive: `~/repos`, `~/src`, `~/code`,
+`~/projects`, `~/dev`, `~/git`, and on Windows the same names at the root of
+every local fixed drive (`D:/repos`, ...; network, removable and optical drives
+are left out). `autoscan.roots` replaces that list. A place that is a symlink,
+a junction or a UNC path is skipped; below it no link is followed, hidden
+folders and `node_modules`, `target`, `build`, `dist`, `out`, `vendor`,
+`venv`, `__pycache__`, `AppData`, `Library` are not entered, nor is a found
+repository. The search stops at `autoscan.depth` levels, `autoscan.timeout_ms`
+and 20000 folders, and runs in slices so the editor keeps working.
+
+From the finds it suggests the deepest folder that holds them all; repositories
+deeper than its immediate children become extra paths (the dashboard's own scan
+is not recursive). If that folder would be the home directory, one of its
+parents or a drive root, it suggests one root per cluster instead. Nothing is
+taken over until you pick one: `1`-`9` or `<CR>` on its line, `A` for all of
+them (the first as root, the others' repositories as extra paths). The pick
+holds for the session only; the notification shows the `setx`/`export` line
+and the `dashboard.base_dir` setting that keep it.
 
 ```lua
 dashboard = {

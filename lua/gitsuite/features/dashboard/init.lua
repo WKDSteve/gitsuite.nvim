@@ -144,6 +144,27 @@ function M.show(dir, output, out_path, fetch)
           scan_page(page, dir, on_switched)
         end,
       })
+    elseif interactive then
+      -- Nothing to show: say why in the dashboard's own window instead of
+      -- closing it with a notification (features/dashboard/empty.lua).
+      if live then view.live_abort() end
+      local diag = repos_util.diagnose(dir)
+      if diag then
+        -- The window says it; the one refusal `status.scan` reported is the same news.
+        errors = {}
+      else
+        diag =
+          { reason = "read_failed", base_dir = repos_util.resolve_base_dir(dir), errors = errors }
+      end
+      require("gitsuite.features.dashboard.empty").show(diag, {
+        retry = function()
+          M.show(dir, output, out_path, fetch)
+        end,
+        -- The accepted root is the session's base_dir; an explicit `dir` would win over it.
+        open = function()
+          M.show(nil, output, out_path, fetch)
+        end,
+      })
     elseif live then
       view.live_abort()
     end

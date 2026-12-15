@@ -330,6 +330,11 @@ local function extra_repo_paths(existing)
   -- -- keyed by "" (the empty page name), same as `features.dashboard.init`
   -- keys the named-group pages by `page.name`.
   local configured = require("gitsuite.state.dashboard_pages").apply("", static_paths)
+  -- The found repositories outside the auto-scan root accepted this session.
+  local accepted = require("gitsuite.state.dashboard_root").get()
+  if accepted then
+    configured = vim.list_extend(vim.list_extend({}, configured), accepted.extra_paths)
+  end
   if #configured == 0 then return {} end
 
   ---@param path string

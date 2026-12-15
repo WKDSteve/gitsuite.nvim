@@ -257,6 +257,16 @@ local KNOWN = {
       expect = "a whole number of seconds from 60 to 86400",
     },
     context_menu = { ok = is_boolean, expect = "a boolean" },
+    autoscan = {
+      roots = {
+        ok = function(v)
+          return type(v) == "table" and (next(v) == nil or is_list_of_strings(v))
+        end,
+        expect = "a table (list of non-empty path strings, may be empty)",
+      },
+      depth = { ok = int_in(6), expect = "a whole number from 1 to 6" },
+      timeout_ms = { ok = int_in(60000), expect = "a whole number of milliseconds (1 to 60000)" },
+    },
   },
   panel = {
     commit_gates = {
