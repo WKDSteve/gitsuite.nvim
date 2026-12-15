@@ -12,8 +12,10 @@ return {
   -- stdpath('data')/lazy/<name>.
   deps = { "diff.nvim", "lib.nvim", "ui.nvim" },
   -- A spec file runs in a child editor that inherits only an allowlist of the environment: lazy_sync_spec.lua runs
-  -- lazy.nvim's real event handler from $LAZY_NVIM_DIR when it is set.
-  env_allow = { "LAZY_NVIM_DIR" },
+  -- lazy.nvim's real event handler from $LAZY_NVIM_DIR when it is set. REPOS_DIR is for the sheets on the installed
+  -- config (dashboard-traffic): the config takes the folders of its personal plugins from it; without it lazy.nvim
+  -- looks for them in its own data folder, finds none and the start stops at the errors.
+  env_allow = { "LAZY_NVIM_DIR", "REPOS_DIR" },
   -- "none" = all specs in one nvim, "file" = one nvim per spec file.
   isolated = "file",
   -- "c" = child started from a -c command (v:vim_did_enter is 0), "l" = `nvim -l` like the old runner.

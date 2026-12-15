@@ -7,6 +7,12 @@
 -- tasks-vault: dashboard-reopen-during-gf, plugins-report-tab). `testing ci commit`'s rerun of a new
 -- finding (up to 3 attempts, docs/CI.md of testing.nvim) is what keeps that from becoming a false
 -- `regression`; a sheet that is genuinely broken still fails every attempt.
+--
+-- Limits of their own for this file: a sheet may take 3 minutes, the file 30. hooks-husky9 installs husky from npm
+-- (its steps allow up to 600 s) and took 90 s alone at 100 % CPU (2026-12-15), and 25 sheets of 7-30 s each ran past
+-- the project's 180 s `file_ms` there (killed after the 10th-18th sheet, every one of them green). The project's
+-- limits stay for every other spec file, so a real hang there is still reported early.
+-- @timeout case=180000 file=1800000
 -- @cache-inputs TESTS/sheets/ TESTS/__snapshots__/
 ---@diagnostic disable: undefined-global
 -- luacheck: read globals describe it

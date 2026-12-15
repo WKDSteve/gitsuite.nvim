@@ -1,5 +1,10 @@
 -- TESTS/gitsuite/panel_commit_spec.lua -- the status panel's commit buffer (`c`, `A`): its message
 -- rules without git, and what `:w` does to a real repository.
+--
+-- A case may take 60 s here, not the project's 30 s: the body of the second describe builds the template repository
+-- with seven git processes, and on a Windows machine at 100 % CPU that alone ran past 30 s (2026-12-15); unloaded it
+-- takes well under a second and the slowest case about 5 s.
+-- @timeout case=60000
 ---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
 local editor_scope = dofile(dir_of_spec .. "editor_scope.lua")
