@@ -25,6 +25,7 @@
 --- a plain `:Git conflict refresh` after an external buffer reload is
 --- still covered -- the reload itself is the edit that bumps it.
 
+---@class Gitsuite.Statusline : Lib.Statusline.Provider
 local M = {}
 
 ---@type table<integer, { tick: integer, text: string }>
