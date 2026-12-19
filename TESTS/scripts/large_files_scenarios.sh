@@ -1,0 +1,288 @@
+#!/usr/bin/env bash
+# large_files_scenarios.sh -- scenario test for scripts/hooks/pre-commit-large-files.sh (run by
+# TESTS/gitsuite/large_files_script_spec.lua).
+#
+#   bash TESTS/scripts/large_files_scenarios.sh
+#
+# Builds throwaway repos under a temp dir, installs the hook and checks what lands in
+# the commit. The interactive prompt is fed from a file via LARGE_FILE_TTY.
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+hook="$(cd "$here/../../scripts/hooks" && pwd)/pre-commit-large-files.sh"
+root="$(mktemp -d)"
+trap 'rm -rf "$root"' EXIT
+fails=0
+
+check() { # check <description> <command...>
+  local what="$1"
+  shift
+  if "$@"; then echo "ok   $what"; else echo "FAIL $what"; fails=$((fails + 1)); fi
+}
+not() { ! "$@"; }
+export LARGE_FILE_MB=1
+# Nobody to ask unless a case says so: no real terminal, no real Neovim (a run from a
+# Neovim terminal would otherwise put dialogs into it).
+export LARGE_FILE_TTY=/nonexistent
+unset NVIM NVIM_ASK LARGE_FILE_NVIM_ASK LARGE_FILE_ACTION LARGE_FILE_DELETE LARGE_FILE_OK
+new_repo() {
+  repo="$root/$1"
+  mkdir -p "$repo" && cd "$repo" && git init -q && git config user.email t@t && git config user.name t
+  printf '#!/usr/bin/env bash
+# large-files-hook
+exec bash "%s" "$@"
+' "$hook" >.git/hooks/pre-commit
+  chmod +x .git/hooks/pre-commit
+}
+
+big_text() { yes "repeated log line 0123456789" | head -c "${2:-1500000}" >"$1"; }
+in_head() { git ls-tree -r --name-only HEAD 2>/dev/null | grep -qxF -- "$1"; }
+no_commit() { ! git rev-parse -q --verify HEAD >/dev/null; }
+
+# No terminal: abort, nothing committed.
+new_repo plain
+big_text "a b.evtx"
+git add -A
+git commit -qm t </dev/null 2>/dev/null
+check "no terminal aborts" no_commit
+
+# LARGE_FILE_ACTION=compress: the zip is committed, the original stays untracked.
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
+check "action=compress commits the zip" in_head "a b.evtx.zip"
+check "action=compress leaves the original out" not in_head "a b.evtx"
+check "action=compress keeps the original on disk" test -f "a b.evtx"
+
+# Interactive: c, then y deletes the originals.
+new_repo interactive
+mkdir sub && big_text sub/App.evtx && big_text Sys.evtx 1800000
+git add -A
+printf 'c\ny\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "interactive c commits both zips" in_head sub/App.evtx.zip
+check "interactive c commits the second zip" in_head Sys.evtx.zip
+check "interactive y deletes the originals" test ! -e sub/App.evtx
+
+# Interactive: N aborts.
+new_repo declined
+big_text x.log
+git add -A
+printf 'n\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "interactive N aborts" no_commit
+
+# Partial commit (`git commit <paths>`): compressing is refused.
+new_repo partial
+echo seed >seed.txt && git add seed.txt && git commit -qm seed
+big_text p.log
+git add p.log
+LARGE_FILE_ACTION=compress git commit -qm p -- p.log </dev/null 2>/dev/null
+check "partial commit is refused" not in_head p.log
+check "partial commit writes no zip" test ! -e p.log.zip
+
+# --compress outside a commit, with LARGE_FILE_DELETE=1.
+new_repo standalone
+big_text s.log
+git add -A
+LARGE_FILE_DELETE=1 bash "$hook" --compress 2>/dev/null
+check "--compress stages the zip" test "$(git diff --cached --name-only)" = s.log.zip
+check "--compress deletes the original" test ! -e s.log
+
+# Still too large after compressing: asked again.
+new_repo incompressible
+head -c 1500000 /dev/urandom >r.bin
+git add -A
+printf 'c\nn\nn\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "still-large zip is asked about again" no_commit
+
+# git config largefiles.action decides without anybody to ask.
+new_repo cfg_compress
+big_text g.log
+git add -A
+git config largefiles.action compress
+git config largefiles.deleteOriginals true
+git commit -qm t </dev/null 2>/dev/null
+check "config compress: the zip is committed" in_head g.log.zip
+check "config deleteOriginals: the original is gone" test ! -e g.log
+
+new_repo cfg_commit
+big_text h.log
+git add -A
+git config largefiles.action commit
+git commit -qm t </dev/null 2>/dev/null
+check "config commit: the large file is committed" in_head h.log
+
+new_repo cfg_abort
+big_text i.log
+git add -A
+git config largefiles.action abort
+LARGE_FILE_NVIM_ASK=/nonexistent NVIM=x git commit -qm t </dev/null 2>/dev/null
+check "config abort: nothing committed, nobody asked" no_commit
+
+new_repo cfg_env_wins
+big_text j.log
+git add -A
+git config largefiles.action abort
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
+check "LARGE_FILE_ACTION wins over git config" in_head j.log.zip
+
+# Neovim is asked (no terminal, $NVIM set): a stub nvim-ask answers and logs its arguments.
+stub="$root/nvim-ask-stub"
+cat >"$stub" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >>"$STUB_LOG"
+case "$*" in
+  *"Delete the originals"*) [ -n "$STUB_DELETE" ] && echo "$STUB_DELETE" ;;
+  *) [ -n "$STUB_MAIN" ] && echo "$STUB_MAIN" ;;
+esac
+exit "${STUB_EXIT:-0}"
+STUB
+export STUB_LOG="$root/stub.log"
+
+new_repo nvim_compress
+big_text k.log
+git add -A
+NVIM=fake LARGE_FILE_NVIM_ASK="$stub" STUB_MAIN="Compress to .zip" STUB_DELETE="Delete originals" \
+  git commit -qm t </dev/null 2>/dev/null
+check "nvim: Compress commits the zip" in_head k.log.zip
+check "nvim: Delete originals deletes them" test ! -e k.log
+check "nvim: the question names the file" grep -q "k.log" "$STUB_LOG"
+check "nvim: the dialog gets a title" grep -qx -- "--title" "$STUB_LOG"
+
+new_repo nvim_commit
+big_text l.log
+git add -A
+NVIM=fake LARGE_FILE_NVIM_ASK="$stub" STUB_MAIN="Commit anyway" git commit -qm t </dev/null 2>/dev/null
+check "nvim: Commit anyway commits the large file" in_head l.log
+
+new_repo nvim_abort
+big_text m.log
+git add -A
+NVIM=fake LARGE_FILE_NVIM_ASK="$stub" STUB_MAIN="Abort" git commit -qm t </dev/null 2>/dev/null
+check "nvim: Abort commits nothing" no_commit
+NVIM=fake LARGE_FILE_NVIM_ASK="$stub" STUB_EXIT=3 git commit -qm t </dev/null 2>/dev/null
+check "nvim: no answer (nvim-ask fails) commits nothing" no_commit
+
+# $NVIM_ASK (what terminal.nvim's native terminals actually set) must be used directly,
+# not just the LARGE_FILE_NVIM_ASK test override above.
+new_repo nvim_ask_env
+big_text n.log
+git add -A
+NVIM=fake NVIM_ASK="$stub" STUB_MAIN="Compress to .zip" STUB_DELETE="Delete originals" \
+  git commit -qm t </dev/null 2>/dev/null
+check "\$NVIM_ASK alone (terminal.nvim's own bridge) is used" in_head n.log.zip
+
+# ---- ignore: the file leaves the commit and goes into .gitignore -----------------------------------------------
+in_ignore() { git show HEAD:.gitignore 2>/dev/null | grep -qxF -- "$1"; }
+
+new_repo ign_env
+big_text ig.log
+git add -A
+LARGE_FILE_ACTION=ignore git commit -qm t </dev/null 2>/dev/null
+check "action=ignore: the file is not committed" not in_head ig.log
+check "action=ignore: .gitignore is committed with the entry" in_ignore /ig.log
+check "action=ignore: the file stays on disk" test -f ig.log
+
+new_repo ign_cfg
+printf 'build' >.gitignore
+big_text ic.log
+git add -A
+git config largefiles.action ignore
+git commit -qm t </dev/null 2>/dev/null
+check "config ignore: an existing .gitignore keeps its last line" in_ignore build
+check "config ignore: the entry is on a line of its own" in_ignore /ic.log
+
+new_repo ign_tty
+big_text it.log
+git add -A
+printf 'i\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "interactive i ignores the file" in_ignore /it.log
+check "interactive i leaves the file out of the commit" not in_head it.log
+
+# An archive cannot be compressed: c goes back to the question instead of aborting.
+new_repo ign_zip
+head -c 1500000 /dev/urandom >z.zip
+git add -A
+printf 'c\ni\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "already packed: c asks again, then i ignores it" in_ignore /z.zip
+
+# Several files: e decides per file.
+new_repo each_files
+big_text a.log
+big_text b.log
+git add -A
+printf 'e\ni\ny\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "each: the first file is ignored" in_ignore /a.log
+check "each: the first file is not committed" not in_head a.log
+check "each: the second file is committed anyway" in_head b.log
+
+new_repo each_mixed
+big_text a.log
+big_text b.log
+git add -A
+printf 'e\nc\ni\nn\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "each: compress and ignore in one commit (zip)" in_head a.log.zip
+check "each: compress and ignore in one commit (ignored)" in_ignore /b.log
+
+new_repo each_abort
+big_text a.log
+big_text b.log
+git add -A
+printf 'e\ni\nn\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "each: No for one file aborts the commit" no_commit
+
+# `git commit <paths>`: ignoring would stage a .gitignore the commit does not carry.
+new_repo ign_partial
+echo seed >seed.txt && git add seed.txt && git commit -qm seed
+big_text pp.log
+git add pp.log
+LARGE_FILE_ACTION=ignore git commit -qm p -- pp.log </dev/null 2>/dev/null
+check "partial commit: ignoring is refused" not in_head pp.log
+check "partial commit: no .gitignore written" test ! -e .gitignore
+
+# A large file the repository tracks already: ignoring must not delete it from the repository, only keep
+# the staged change out of the commit.
+new_repo ign_tracked
+big_text t.log
+git add t.log && LARGE_FILE_OK=1 git commit -qm base t.log
+echo more >>t.log
+echo x >other.txt
+git add t.log other.txt
+LARGE_FILE_ACTION=ignore git commit -qm second </dev/null 2>/dev/null
+check "ignore of a tracked file: it stays in HEAD" in_head t.log
+check "ignore of a tracked file: no .gitignore entry" test ! -e .gitignore
+check "ignore of a tracked file: the rest is committed" in_head other.txt
+check "ignore of a tracked file: its change is not in the commit" test -z "$(git diff HEAD~1 HEAD --name-only | grep -x t.log)"
+
+new_repo ign_standalone
+big_text st.log
+git add -A
+bash "$hook" --ignore 2>/dev/null
+check "--ignore unstages the file" test -z "$(git diff --cached --name-only | grep -x st.log)"
+check "--ignore stages the .gitignore" test "$(git diff --cached --name-only)" = .gitignore
+
+# Neovim dialog: no Compress entry for a packed file, the ignore entry works.
+new_repo nvim_zip
+head -c 1500000 /dev/urandom >n.zip
+git add -A
+: >"$STUB_LOG"
+NVIM=fake LARGE_FILE_NVIM_ASK="$stub" STUB_MAIN="Add to .gitignore" git commit -qm t </dev/null 2>/dev/null
+check "nvim: a packed file is not offered for compression" not grep -q "Compress to .zip" "$STUB_LOG"
+check "nvim: Add to .gitignore ignores the file" in_ignore /n.zip
+
+new_repo nvim_each
+big_text c1.log
+big_text c2.log
+git add -A
+: >"$STUB_LOG"
+NVIM=fake LARGE_FILE_NVIM_ASK="$stub" STUB_MAIN="Choose per file" git commit -qm t </dev/null 2>/dev/null
+check "nvim: Choose per file asks for the first file" grep -q "c1.log" "$STUB_LOG"
+check "nvim: a stub that never decides ends in an abort" no_commit
+
+echo
+[ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
+exit $((fails > 0))

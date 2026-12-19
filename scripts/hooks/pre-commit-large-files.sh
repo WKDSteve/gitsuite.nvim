@@ -6,13 +6,18 @@
 #   Skip prompt:  LARGE_FILE_OK=1 git commit ...   (or git commit --no-verify)
 #   Compress:     LARGE_FILE_ACTION=compress git commit ...
 #                 bash pre-commit-large-files.sh --compress   (outside a commit)
+#   Ignore:       LARGE_FILE_ACTION=ignore git commit ...   (unstage the file and add it
+#                 to the .gitignore of the repository root, the commit goes on without it)
 #   Originals:    LARGE_FILE_DELETE=1 removes a compressed original from disk too
-#   Per repo:     git config largefiles.action compress|commit|abort|ask
+#   Per repo:     git config largefiles.action compress|ignore|commit|abort|ask
 #                 git config largefiles.deleteOriginals true|false
 #
 # Without a decision from the environment or git config the hook asks
-# yes / compress / No. "compress" zips every large file next to itself
-# (<file>.zip), unstages the original, stages the zip and checks again.
+# yes / compress / ignore / each / No. "compress" zips every large file next to itself
+# (<file>.zip), unstages the original, stages the zip and checks again. "ignore" unstages
+# the file and appends it to .gitignore (staged with the commit). "each" asks per file
+# (commit / compress / ignore) when several are too large. A file that is already an
+# archive (.zip, .gz, ...) is not offered for compression.
 # Who is asked:
 #   * the terminal, when /dev/tty opens (Linux, macOS);
 #   * else the Neovim the commit runs under ($NVIM: lazygit in Neovim, a Neovim
@@ -21,7 +26,7 @@
 #   * nobody (GUI, plain Windows terminal): the files are listed and the commit is
 #     aborted with the hints above.
 #
-# Installed per repo by scripts/git-hooks/install.sh, which writes a one-line
+# Installed per repo by gitsuite (`:GitSuite hooks`) or the nvim config's install.sh, which write a one-line
 # .git/hooks/pre-commit that calls this file.
 
 limit_mb="${LARGE_FILE_MB:-5}"
@@ -36,10 +41,37 @@ limit=$((limit_mb * 1024 * 1024))
 
 standalone=0
 [ "${1:-}" = "--compress" ] && standalone=1
+[ "${1:-}" = "--ignore" ] && standalone=2
+
+# Files the committer answered "commit anyway" for (per file): not listed again.
+accepted=()
 
 # Bytes as "   6.7 MB" (or KB below one MB, where a zip usually ends up).
 human() {
   awk -v s="$1" 'BEGIN { if (s < 1048576) printf "%7.1f KB", s / 1024; else printf "%7.1f MB", s / 1048576 }'
+}
+
+# in_list <item> <list...>: whether the item is one of the list.
+in_list() {
+  local item="$1" other
+  shift
+  for other in "$@"; do [ "$other" = "$item" ] && return 0; done
+  return 1
+}
+
+# is_archive <path>: the file is compressed already (zipping it again gains nothing).
+is_archive() {
+  case "$(basename -- "$1")" in
+    *.zip | *.gz | *.7z | *.xz | *.zst | *.bz2 | *.rar) return 0 ;;
+  esac
+  return 1
+}
+
+# Whether at least one large file could be compressed.
+any_compressible() {
+  local f
+  for f in "${big_paths[@]}"; do is_archive "$f" || return 0; done
+  return 1
 }
 
 # Every staged blob that is new in content: added, copied, modified, renamed or
@@ -54,6 +86,7 @@ collect_big() {
     case "$meta" in *' R'* | *' C'*) IFS= read -r -d '' path ;; esac # R/C: old path, then new
     set -- $meta
     [ "$1" = ":160000" ] || [ "$2" = "160000" ] && continue # a submodule commit, no blob
+    in_list "$path" "${accepted[@]}" && continue
     paths+=("$path")
     ids+=("$4")
   done < <(git diff --cached --raw -z --diff-filter=ACMRT)
@@ -90,12 +123,10 @@ compress_one() {
   dir="$(dirname -- "$file")"
   base="$(basename -- "$file")"
   out="$file.zip"
-  case "$base" in
-    *.zip | *.gz | *.7z | *.xz | *.zst | *.bz2 | *.rar)
-      echo "  skip: $file is already compressed" >&2
-      return 1
-      ;;
-  esac
+  if is_archive "$file"; then
+    echo "  skip: $file is already compressed (ignore it or commit it as it is)" >&2
+    return 1
+  fi
   if [ -e "$out" ]; then
     echo "  skip: $out already exists" >&2
     return 1
@@ -123,25 +154,64 @@ compress_one() {
   return 0
 }
 
-# Compress every large staged file. $1 = delete originals (1), keep them (0) or ask.
-compress_all() {
-  local delete="$1" archiver f done_files=()
-  # `git commit <paths>` commits from a temporary index: a zip staged there would
-  # land in the commit while the real index keeps the original staged.
+# Take one large file out of the commit and into the .gitignore of the repository root
+# (once). The file stays on disk; the .gitignore is staged so the commit carries it.
+ignore_one() {
+  local file="$1" top ignore
+  top="$(git rev-parse --show-toplevel)" || return 1
+  ignore="$top/.gitignore"
+  # A file the repository tracks already would be deleted from it by `git rm --cached` (and an entry in
+  # .gitignore does not untrack it anyway): leave only the staged change out of the commit.
+  if git cat-file -e "HEAD:$file" 2>/dev/null; then
+    git reset -q HEAD -- "$file" || return 1
+    echo "  left out: $file (tracked already: its change stays unstaged, nothing ignored)" >&2
+    return 0
+  fi
+  git rm --cached -q -- "$file" || return 1
+  if ! { [ -f "$ignore" ] && grep -qxF -- "/$file" "$ignore"; }; then
+    # a file that does not end in a newline must not swallow the entry
+    if [ -s "$ignore" ] && [ "$(tail -c1 "$ignore" | wc -l)" -eq 0 ]; then printf '\n' >>"$ignore"; fi
+    printf '/%s\n' "$file" >>"$ignore"
+  fi
+  git add -- "$ignore" || return 1
+  echo "  ignored: $file" >&2
+}
+
+# `git commit <paths>` commits from a temporary index: a change staged there (a zip, a .gitignore)
+# would land in the commit while the real index keeps the original staged. Returns 1 for that case.
+refuse_partial() {
   case "${GIT_INDEX_FILE:-}" in
     *next-index*)
-      echo "pre-commit: cannot compress during 'git commit <paths>'." >&2
-      echo "  Run: bash \"$0\" --compress   then commit again." >&2
-      return 1
+      echo "pre-commit: cannot $1 during 'git commit <paths>'." >&2
+      echo "  Run: bash \"$0\" $2   then commit again." >&2
+      return 0
       ;;
   esac
+  return 1
+}
+
+# Ignore the given large files.
+ignore_all() {
+  local f
+  refuse_partial ignore "--ignore" && return 1
+  echo "pre-commit: ignoring:" >&2
+  for f in "$@"; do ignore_one "$f" || return 1; done
+  return 0
+}
+
+# Compress the given large staged files (default all). $1 = delete originals (1), keep them (0) or ask.
+compress_all() {
+  local delete="$1" archiver f done_files=()
+  shift
+  [ $# -eq 0 ] && set -- "${big_paths[@]}"
+  refuse_partial compress "--compress" && return 1
   archiver="$(find_archiver)"
   if [ -z "$archiver" ]; then
     echo "pre-commit: no zip or bsdtar found, cannot compress." >&2
     return 1
   fi
   echo "pre-commit: compressing:" >&2
-  for f in "${big_paths[@]}"; do
+  for f in "$@"; do
     compress_one "$f" "$archiver" && done_files+=("$f")
   done
   [ ${#done_files[@]} -eq 0 ] && return 1
@@ -169,9 +239,13 @@ recheck() {
 
 collect_big
 
-if [ "$standalone" = 1 ]; then
+if [ "$standalone" != 0 ]; then
   [ ${#big[@]} -eq 0 ] && echo "nothing staged above ${limit_mb} MB" >&2 && exit 0
-  compress_all "${LARGE_FILE_DELETE:-0}"
+  if [ "$standalone" = 2 ]; then
+    ignore_all "${big_paths[@]}"
+  else
+    compress_all "${LARGE_FILE_DELETE:-0}"
+  fi
   exit $?
 fi
 
@@ -183,7 +257,7 @@ printf '  %s\n' "${big[@]}" >&2
 [ "${LARGE_FILE_OK:-}" = "1" ] && exit 0
 
 # The decision without asking: LARGE_FILE_ACTION, else `git config largefiles.action`
-# (per repo: compress | commit | abort | ask). Originals: LARGE_FILE_DELETE, else
+# (per repo: compress | ignore | commit | abort | ask). Originals: LARGE_FILE_DELETE, else
 # `git config --type=bool largefiles.deleteOriginals`, else asked (kept when nobody can be asked).
 action="${LARGE_FILE_ACTION:-$(git config --get largefiles.action 2>/dev/null)}"
 delete="${LARGE_FILE_DELETE:-}"
@@ -218,27 +292,86 @@ ask_nvim() {
   bash "$nvim_ask" --title " pre-commit " --timeout "${LARGE_FILE_ASK_TIMEOUT:-300}" "$@"
 }
 
-# Prints y (commit anyway), c (compress) or n (abort).
+# Prints y (commit anyway), c (compress), i (ignore), e (decide per file) or n (abort). Compress is
+# offered only when a large file is not an archive already, "each" only for several files.
 ask_main() {
-  local answer
+  local answer prompt="Commit anyway? [y]es" choices=()
+  any_compressible && prompt="$prompt / [c]ompress to .zip"
+  prompt="$prompt / [i]gnore (.gitignore)"
+  [ ${#big_paths[@]} -gt 1 ] && prompt="$prompt / [e]ach file"
   if [ "$channel" = tty ]; then
-    printf 'Commit anyway? [y]es / [c]ompress to .zip / [N]o ' >&2
+    printf '%s / [N]o ' "$prompt" >&2
     read -r answer <&3
     case "$answer" in
       y | Y | yes | j | J | ja) echo y ;;
-      c | C | compress | k | K) echo c ;;
+      c | C | compress | k | K) any_compressible && echo c || echo "?" ;;
+      i | I | ignore) echo i ;;
+      e | E | each) [ ${#big_paths[@]} -gt 1 ] && echo e || echo "?" ;;
       *) echo n ;;
     esac
     return
   fi
+  any_compressible && choices+=("Compress to .zip")
+  choices+=("Add to .gitignore")
+  [ ${#big_paths[@]} -gt 1 ] && choices+=("Choose per file")
+  choices+=("Commit anyway" "Abort")
   answer="$(ask_nvim "$(printf '%s staged file(s) larger than %s MB:\n%s' \
     "${#big[@]}" "$limit_mb" "$(printf '%s\n' "${big[@]}" | head -n 8)")" \
-    "Compress to .zip" "Commit anyway" "Abort")"
+    "${choices[@]}")"
   case "$answer" in
     "Commit anyway") echo y ;;
     "Compress to .zip") echo c ;;
+    "Add to .gitignore") echo i ;;
+    "Choose per file") echo e ;;
     *) echo n ;;
   esac
+}
+
+# Prints y (commit this file anyway), c (compress), i (ignore) or n (abort all) for one file.
+ask_file() {
+  local file="$1" answer choices=()
+  if [ "$channel" = tty ]; then
+    if is_archive "$file"; then
+      printf '%s: [y]es commit / [i]gnore / [N]o (abort) ' "$file" >&2
+    else
+      printf '%s: [y]es commit / [c]ompress / [i]gnore / [N]o (abort) ' "$file" >&2
+    fi
+    read -r answer <&3
+    case "$answer" in
+      y | Y | yes | j | J | ja) echo y ;;
+      c | C | compress | k | K) is_archive "$file" && echo "?" || echo c ;;
+      i | I | ignore) echo i ;;
+      *) echo n ;;
+    esac
+    return
+  fi
+  is_archive "$file" || choices+=("Compress to .zip")
+  choices+=("Add to .gitignore" "Commit anyway" "Abort")
+  answer="$(ask_nvim "$(printf 'Large file:\n%s' "$file")" "${choices[@]}")"
+  case "$answer" in
+    "Commit anyway") echo y ;;
+    "Compress to .zip") echo c ;;
+    "Add to .gitignore") echo i ;;
+    *) echo n ;;
+  esac
+}
+
+# Decide per large file. Returns 1 when the committer aborts or an action fails; the files answered
+# "commit anyway" go into $accepted so the check afterwards does not list them again.
+decide_each() {
+  local f answer to_zip=() to_ignore=()
+  for f in "${big_paths[@]}"; do
+    answer="$(ask_file "$f")"
+    case "$answer" in
+      y) accepted+=("$f") ;;
+      c) to_zip+=("$f") ;;
+      i) to_ignore+=("$f") ;;
+      *) return 1 ;;
+    esac
+  done
+  if [ ${#to_ignore[@]} -gt 0 ]; then ignore_all "${to_ignore[@]}" || return 1; fi
+  if [ ${#to_zip[@]} -gt 0 ]; then compress_all "$delete" "${to_zip[@]}" || return 1; fi
+  return 0
 }
 
 # Prints 1 (delete the compressed originals) or 0 (keep them).
@@ -273,18 +406,35 @@ case "$action" in
     echo "pre-commit: aborted. Commit anyway with LARGE_FILE_OK=1 git commit ..." >&2
     finish 1
     ;;
+  ignore)
+    ignore_all "${big_paths[@]}" || finish 1
+    finish 0
+    ;;
 esac
 
 if [ -n "$channel" ]; then
-  while :; do
+  # A dialog that answers the same thing over and over (a stub, a stuck key) must not loop for ever.
+  rounds=0
+  while [ $((rounds += 1)) -le 20 ]; do
     case "$(ask_main)" in
       y) finish 0 ;;
       c)
         if compress_all "$delete"; then
           recheck && finish 0
-          continue
         fi
+        # nothing could be compressed (all archives, a failed zip): back to the question
+        continue
         ;;
+      i)
+        ignore_all "${big_paths[@]}" || break
+        finish 0
+        ;;
+      e)
+        decide_each || break
+        recheck && finish 0
+        continue
+        ;;
+      \?) continue ;;
     esac
     break
   done
@@ -294,6 +444,7 @@ fi
 
 echo "pre-commit: nobody to ask (no terminal, no Neovim). Either" >&2
 echo "  compress them: LARGE_FILE_ACTION=compress git commit ...   (or: bash \"$0\" --compress)" >&2
+echo "  leave them out and ignore them: LARGE_FILE_ACTION=ignore git commit ...   (or: bash \"$0\" --ignore)" >&2
 echo "  for this repo for good: git config largefiles.action compress" >&2
 echo "  or commit anyway: LARGE_FILE_OK=1 git commit ..." >&2
 finish 1
