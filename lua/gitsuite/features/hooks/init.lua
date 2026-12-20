@@ -6,9 +6,10 @@
 ---   no-claude-trailer  commit-msg  strips `Co-Authored-By:` trailers that name Claude or Anthropic
 ---   large-files        pre-commit  warns about staged files above a limit and lets the committer decide
 ---
---- Each is installed as a ONE-LINE wrapper that calls the script from this checkout (`exec bash "<script>" "$@"`),
---- so a later change to the script needs no reinstall. The wrapper carries a marker comment; that marker is how
---- gitsuite recognises its own hook.
+--- Each is installed as a ONE-LINE wrapper that calls the script from this checkout (`exec bash '<script>' "$@"`),
+--- so a later change to the script needs no reinstall. The wrapper carries a marker comment; gitsuite recognises its own hook
+--- by the exact three-line wrapper (shebang, marker, `exec` line); a hook that only mentions the marker is foreign.
+--- The script path is single-quoted in the wrapper.
 ---
 --- Two rules the installer never breaks:
 ---
@@ -133,6 +134,14 @@ local function inside(path, top)
   return p == t or p:sub(1, #t + 1) == (t:sub(-1) == "/" and t or t .. "/")
 end
 
+---`s` as one word of a POSIX shell line: single-quoted, every `'` in it written as `'\''`. The path of the script
+---goes into a hook file, which bash reads: a path with `"`, `$(`, a backtick or a backslash must stay a path.
+---@param s string
+---@return string
+local function shquote(s)
+  return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
 ---@param path string
 ---@return string
 local function read(path)
@@ -141,6 +150,22 @@ local function read(path)
   local text = f:read("*a")
   f:close()
   return text
+end
+
+---Whether `text` is a wrapper this module wrote for `entry` (this checkout's path or an older one): the shebang,
+---the marker and one `exec bash <script> "$@"` line, nothing else. A hook that only MENTIONS the marker (a hand
+---edit, a copy of the manual line) holds the user's own commands; `install` would overwrite it and `uninstall`
+---delete it, so it is foreign.
+---@param entry Gitsuite.Hooks.Entry
+---@param text string
+---@return boolean
+local function is_ours(entry, text)
+  local lines = vim.split((text:gsub("\r", "")), "\n", { plain = true })
+  if lines[#lines] == "" then table.remove(lines) end
+  return #lines == 3
+    and lines[1] == "#!/usr/bin/env bash"
+    and lines[2] == entry.marker
+    and lines[3]:match('^exec bash .+ "%$@"$') ~= nil
 end
 
 ---@class Gitsuite.Hooks.Inspection
@@ -217,9 +242,7 @@ local function build(repo, rp, cfg)
   for _, e in ipairs(CATALOG) do
     local file = result.hooks_dir .. "/" .. e.hook
     local state = "absent"
-    if vim.uv.fs_stat(file) then
-      state = read(file):find(e.marker, 1, true) and "ours" or "foreign"
-    end
+    if vim.uv.fs_stat(file) then state = is_ours(e, read(file)) and "ours" or "foreign" end
     result.entries[#result.entries + 1] = { id = e.id, hook = e.hook, state = state }
   end
   if result.versioned_dir then
@@ -291,9 +314,9 @@ end
 ---@param entry Gitsuite.Hooks.Entry
 ---@return string
 local function wrapper(entry)
-  return ('#!/usr/bin/env bash\n%s\nexec bash "%s" "$@"\n'):format(
+  return ('#!/usr/bin/env bash\n%s\nexec bash %s "$@"\n'):format(
     entry.marker,
-    M.script_path(entry)
+    shquote(M.script_path(entry))
   )
 end
 
@@ -522,17 +545,17 @@ local function apply_install(info, ids, opts, writes)
         r.status = "manual"
         r.message = (
           "core.hooksPath = %s in this repository points outside its work tree: nothing was written "
-          .. "(not even with --into-versioned). Run git config --local %s '%s' once and add this line "
+          .. "(not even with --into-versioned). Run git config --local %s %s once and add this line "
           .. "to the %s hook there:"
-        ):format(info.hooks_path, M.config_key(e), M.script_path(e), e.hook)
+        ):format(info.hooks_path, M.config_key(e), shquote(M.script_path(e)), e.hook)
         r.snippet = snippet(e)
       elseif info.hooks_path_local then
         r.status = "manual"
         r.message = (
           "core.hooksPath = %s in this repository: its hooks folder is versioned, nothing was written. "
-          .. "Run git config --local %s '%s' once and add this line to the %s hook there "
+          .. "Run git config --local %s %s once and add this line to the %s hook there "
           .. "(or run again with --into-versioned, which does both):"
-        ):format(info.hooks_path, M.config_key(e), M.script_path(e), e.hook)
+        ):format(info.hooks_path, M.config_key(e), shquote(M.script_path(e)), e.hook)
         r.snippet = snippet(e)
       elseif entry_state == "foreign" then
         r.status = "foreign"

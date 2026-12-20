@@ -85,6 +85,64 @@ describe("gitsuite.features.hooks", function()
     assert.is_nil(vim.uv.fs_stat(dir .. "/pre-commit"))
   end)
 
+  it(
+    "a hook that only mentions the marker is foreign: install keeps it, uninstall does not delete it",
+    function()
+      local repo = new_repo("mark")
+      local dir = hooks.inspect(repo).hooks_dir
+      vim.fn.mkdir(dir, "p")
+      -- the manual line of a versioned repository pasted into a hook of the user's own, which holds other commands
+      local mine = "#!/bin/sh\necho my own check\nexit 3\n# gitsuite-hook: no-claude-trailer\n"
+      local f = assert(io.open(dir .. "/commit-msg", "wb"))
+      f:write(mine)
+      f:close()
+
+      local info = hooks.inspect(repo)
+      local state
+      for _, e in ipairs(info.entries) do
+        if e.id == "no-claude-trailer" then state = e.state end
+      end
+      assert.equals("foreign", state)
+      assert.equals("foreign", by_id(hooks.install(repo))["no-claude-trailer"].status)
+      assert.equals(mine, read(dir .. "/commit-msg"), "install left the user's hook alone")
+      assert.equals("foreign", by_id(hooks.uninstall(repo))["no-claude-trailer"].status)
+      assert.equals(mine, read(dir .. "/commit-msg"), "uninstall did not delete it")
+    end
+  )
+
+  it(
+    "writes the script path as one shell word: quotes, $( ) and backticks stay part of the path",
+    function()
+      local repo = new_repo("quote")
+      local entry = hooks.find("large-files")
+      local orig = hooks.script_path
+      local dir = base .. "/we ird'dir"
+      local script = dir .. '/s"$(touch PWNED)`id`.sh'
+      hooks.script_path = function()
+        return script
+      end
+      local res = hooks.install(repo, { "large-files" })
+      hooks.script_path = orig
+      assert.equals("installed", res[1].status)
+      local text = read(hooks.inspect(repo).hooks_dir .. "/" .. entry.hook)
+      assert.truthy(
+        text:find("exec bash '" .. script:gsub("'", "'\\''") .. '\' "$@"', 1, true),
+        "single-quoted, an embedded ' written as '\\'': " .. text
+      )
+      if vim.fn.has("win32") == 0 then
+        -- run it: the path names a real script, and nothing in its name may run
+        vim.fn.mkdir(dir, "p")
+        local f = assert(io.open(script, "wb"))
+        f:write("echo RAN-THE-SCRIPT\n")
+        f:close()
+        local hook = hooks.inspect(repo).hooks_dir .. "/" .. entry.hook
+        local out = vim.system({ "bash", hook }, { text = true, cwd = base }):wait()
+        assert.truthy((out.stdout or ""):find("RAN-THE-SCRIPT", 1, true), out.stderr)
+        assert.is_nil(vim.uv.fs_stat(base .. "/PWNED"), "the name was not executed")
+      end
+    end
+  )
+
   it("installs only the hook asked for", function()
     local repo = new_repo("c")
     local res = hooks.install(repo, { "large-files" })
