@@ -1,33 +1,60 @@
 ---@module 'gitsuite.integrations.pickers_nvim'
---- Optional pickers.nvim bridge (LUA-05: the one module that knows
---- pickers.nvim exists -- `gitsuite.features.branch.switch()` degrades to
---- `vim.ui.select` when it is missing or no engine resolves).
+--- Branch-switch picker bridge over `lib.nvim.pick` (LUA-05: the one module
+--- that knows how a picker engine is reached --
+--- `gitsuite.features.branch.switch()` degrades to `vim.ui.select` when no
+--- engine answers).
 ---
---- `pickers.builtins.run("git_branches", opts, engine_name)` dispatches
---- straight into the resolved engine's own native picker
---- (`Snacks.picker.git_branches`, `telescope.builtin.git_branches`,
---- `fzf-lua.git_branches`), including that engine's own "confirm ->
---- `git checkout`" default action. This module overrides that default so
---- the checkout runs through gitsuite's own `on_confirm` instead (gitsuite's
---- own error handling, and once GS-06 lands, `GitsuiteBranchSwitched`) --
---- each engine exposes the override through a differently-shaped opts field,
---- verified against the three installed engines' sources, not guessed from
---- docs:
+--- `pick.builtin("git_branches", { on_confirm })` asks whichever provider is
+--- registered at `lib.nvim.pick` (pickers.nvim, with snacks, telescope or
+--- fzf-lua behind it) for its native branch picker and routes the confirmed
+--- branch through gitsuite's own `on_confirm` (gitsuite's error handling and
+--- `GitsuiteBranchSwitched`) instead of the engine's raw `git checkout`; the
+--- per-engine override is the provider's job, not gitsuite's. Without a
+--- provider that serves `git_branches` the call answers false and the caller
+--- falls back.
+---
+--- Transitional: until pickers.nvim registers itself as a provider
+--- (`pickers.nvim/anbieter-fuer-lib-nvim-pick-in-pickers-nvim-a0-2`), an
+--- installed pickers.nvim is still reached directly through
+--- `pickers.builtins.run` with the per-engine overrides below, verified
+--- against the three installed engines' sources, not guessed from docs:
 ---   snacks:    opts.confirm          a function replaces the "git_checkout" default.
 ---   telescope: opts.attach_mappings  runs AFTER the picker's own default
 ---              (`pickers.new` composes both), so replacing
 ---              `actions.select_default` inside it wins.
 ---   fzf-lua:   opts.actions["enter"] deep-merged over the default actions table.
+--- Drop `legacy_*` and `confirm_opts` once that task has landed.
 
 local M = {}
 
----Whether pickers.nvim is installed (an engine may still fail to resolve at
----call time -- `branch_picker()` reports that separately via its return).
+---The `lib.nvim.pick` module, or nil when it cannot load.
+---@return table|nil
+local function lib_pick()
+  local ok, pick = pcall(require, "lib.nvim.pick")
+  if ok and type(pick) == "table" and type(pick.builtin) == "function" then return pick end
+  return nil
+end
+
+---Whether pickers.nvim is installed, directly (transitional).
 ---@return boolean
-function M.available()
+local function legacy_installed()
   local ok_engines = pcall(require, "pickers.engines")
   local ok_builtins = pcall(require, "pickers.builtins")
   return ok_engines and ok_builtins
+end
+
+---Whether a picker may answer: a `lib.nvim.pick` provider that serves
+---`git_branches`, or pickers.nvim installed (an engine may still fail to
+---resolve at call time -- `branch_picker()` reports that separately via its
+---return).
+---@return boolean
+function M.available()
+  local pick = lib_pick()
+  if pick then
+    local ok, served = pcall(pick.available, "builtin:git_branches")
+    if ok and served == true then return true end
+  end
+  return legacy_installed()
 end
 
 ---@internal
@@ -82,13 +109,10 @@ local function confirm_opts(engine_name, on_confirm)
   return nil
 end
 
----Open the `git_branches` picker via pickers.nvim, with preview, routing the
----confirmed selection through `on_confirm` instead of the engine's own
----checkout.
+---The pre-lib.nvim.pick route: pickers.nvim's own builtins (transitional).
 ---@param on_confirm fun(branch: string)
----@return boolean ok  false when pickers.nvim is missing, no engine resolved,
----or the resolved engine has no known override -- caller should fall back.
-function M.branch_picker(on_confirm)
+---@return boolean
+local function legacy_branch_picker(on_confirm)
   local ok_engines, engines = pcall(require, "pickers.engines")
   if not ok_engines then return false end
   local mod, engine_name = engines.load()
@@ -102,6 +126,25 @@ function M.branch_picker(on_confirm)
 
   builtins.run("git_branches", opts, engine_name)
   return true
+end
+
+---Open the `git_branches` picker through `lib.nvim.pick`, with preview,
+---routing the confirmed selection through `on_confirm` instead of the
+---engine's own checkout.
+---@param on_confirm fun(branch: string)
+---@return boolean ok  false when no picker serves `git_branches`, no engine
+---resolved, or the engine has no known override -- caller should fall back.
+function M.branch_picker(on_confirm)
+  local pick = lib_pick()
+  if pick then
+    local ok, opened = pcall(pick.builtin, "git_branches", {
+      on_confirm = function(value)
+        if type(value) == "string" and value ~= "" then on_confirm(value) end
+      end,
+    })
+    if ok and opened == true then return true end
+  end
+  return legacy_branch_picker(on_confirm)
 end
 
 return M

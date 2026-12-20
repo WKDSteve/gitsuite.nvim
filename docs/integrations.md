@@ -34,18 +34,21 @@ default.
 
 ## `pickers_nvim.lua` — branch-switch picker bridge
 
-The one module that knows [pickers.nvim](https://github.com/WKDSteve/pickers.nvim)
-exists. `gitsuite.features.branch.switch()` asks it for a real picker
-(whichever engine — snacks, telescope, fzf-lua — pickers.nvim resolves)
-over `git_branches`, and degrades to a bare `vim.ui.select` when
-pickers.nvim is missing or no engine resolves.
+The one module that knows how a picker engine is reached.
+`gitsuite.features.branch.switch()` asks it for a real picker over
+`git_branches` through `lib.nvim.pick` (`pick.builtin("git_branches",
+{ on_confirm })`; the provider, [pickers.nvim](https://github.com/WKDSteve/pickers.nvim)
+with snacks, telescope or fzf-lua, answers), and degrades to a bare
+`vim.ui.select` when no provider serves it.
 
-Each engine's own picker defaults its confirm action to a raw `git
-checkout`; this bridge overrides that per engine (snacks: `opts.confirm`,
-telescope: `opts.attach_mappings`, fzf-lua: `opts.actions["enter"]`) so
-the checkout goes through gitsuite's own error handling and fires
-`GitsuiteBranchSwitched` — verified against each engine's actual source,
-not assumed from documentation.
+The engine's own picker defaults its confirm action to a raw `git
+checkout`; `on_confirm` replaces that, so the checkout goes through
+gitsuite's own error handling and fires `GitsuiteBranchSwitched`.
+
+Until pickers.nvim registers itself as a `lib.nvim.pick` provider, an
+installed pickers.nvim is still reached directly, with the per-engine
+override (snacks: `opts.confirm`, telescope: `opts.attach_mappings`,
+fzf-lua: `opts.actions["enter"]`, verified against each engine's source).
 
 ## `User GitsuitePluginsReported` — the report event
 

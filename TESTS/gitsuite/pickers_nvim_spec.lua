@@ -201,4 +201,61 @@ describe("gitsuite.integrations.pickers_nvim", function()
     captured.actions["enter"]({ "  feature/z            aaaa111 other message" })
     assert.equals("feature/z", chosen)
   end)
+
+  describe("through a lib.nvim.pick provider", function()
+    local fake
+
+    before_each(function()
+      fake = require("lib.nvim.pick").testing.fake()
+    end)
+
+    after_each(function()
+      fake:restore()
+    end)
+
+    it("available() is true while a provider serves builtins", function()
+      assert.is_true(pickers_nvim.available())
+    end)
+
+    it("branch_picker() opens git_branches and hands the confirmed branch to on_confirm", function()
+      -- the legacy modules must stay untouched: the provider answers first
+      package.loaded["pickers.builtins"] = {
+        run = function()
+          error("must not run")
+        end,
+      }
+      package.loaded["pickers.engines"] = {
+        load = function()
+          error("must not load")
+        end,
+      }
+      local chosen
+      assert.is_true(pickers_nvim.branch_picker(function(branch)
+        chosen = branch
+      end))
+      local call = fake.calls[#fake.calls]
+      assert.equals("builtin", call.op)
+      assert.equals("git_branches", call.args[1])
+      fake:pick("feature/z")
+      assert.equals("feature/z", chosen)
+    end)
+
+    it("a dismissal never reaches on_confirm", function()
+      local called = false
+      assert.is_true(pickers_nvim.branch_picker(function()
+        called = true
+      end))
+      fake:cancel()
+      assert.is_false(called)
+    end)
+
+    it("a confirmation without a branch name is ignored, not turned into a checkout", function()
+      local called = false
+      assert.is_true(pickers_nvim.branch_picker(function()
+        called = true
+      end))
+      fake:pick("")
+      assert.is_false(called)
+    end)
+  end)
 end)
