@@ -1,5 +1,5 @@
 -- Live check: the dashboard's export (`E`) in a real Neovim (task
--- gitsuite.nvim/dashboard-export-e-im-echten-neovim-ausprobieren; feature gitsuite.nvim@c37e29b,
+-- gitsuite.nvim/abnahme-runde-gitsuite-nvim-im-echten-editor; feature gitsuite.nvim@c37e29b,
 -- fix @837aa80). The specs simulate the choice and fake the clipboard; here both choosers are the
 -- real lib.nvim kit choosers, driven with keys, on two local repositories (no network): alpha is
 -- clean, bravo has an untracked file.
@@ -13,7 +13,7 @@ return {
   id = "gitsuite.dashboard-export",
   feature = "gitsuite.dashboard-export",
   title = "gitsuite.nvim: E exports a dashboard report to the clipboard, a new buffer or a file",
-  task = "gitsuite.nvim/dashboard-export-e-im-echten-neovim-ausprobieren",
+  task = "gitsuite.nvim/abnahme-runde-gitsuite-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   steps = {
