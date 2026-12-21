@@ -134,6 +134,21 @@ describe("gitsuite.health", function()
     )
   end)
 
+  it("reports the branch picker only with a lib.nvim.pick provider", function()
+    local saved = package.loaded["pickers.engines"]
+    package.loaded["pickers.engines"] = {}
+    pcall(require("gitsuite.health").check)
+    package.loaded["pickers.engines"] = saved
+    assert.is_truthy(messages("info"):find("no lib.nvim.pick provider", 1, true))
+    assert.is_nil(messages("ok"):find("lib.nvim.pick provider found", 1, true))
+
+    local fake = require("lib.nvim.pick").testing.fake()
+    records = {}
+    pcall(require("gitsuite.health").check)
+    fake:restore()
+    assert.is_truthy(messages("ok"):find("lib.nvim.pick provider found", 1, true))
+  end)
+
   it("reports terminal.nvim as an optional dependency of :Git ui lazygit", function()
     local saved_loaded, saved_preload = package.loaded["terminal"], package.preload["terminal"]
     package.loaded["terminal"] = nil

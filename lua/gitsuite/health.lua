@@ -27,13 +27,6 @@ local function check_soft_dependencies()
       ":Git conflict list (repo-wide quickfix scan)",
       ":Git conflict list is unavailable",
     },
-    {
-      "pickers",
-      "pickers.engines",
-      "pickers.nvim",
-      "branch picker through the configured picker engine",
-      "the branch picker falls back to vim.ui.select",
-    },
   }
   for _, dep in ipairs(soft) do
     if pcall(require, dep[2]) then
@@ -41,6 +34,18 @@ local function check_soft_dependencies()
     else
       vim.health.info(("%s not installed: %s"):format(dep[1], dep[5]))
     end
+  end
+
+  -- The branch picker: a loadable pickers.nvim is not enough, a lib.nvim.pick provider has to serve it.
+  local ok_picker, picker = pcall(require, "gitsuite.integrations.pickers_nvim")
+  if ok_picker and picker.available() then
+    vim.health.ok(
+      "lib.nvim.pick provider found: branch picker through the configured picker engine"
+    )
+  else
+    vim.health.info(
+      "no lib.nvim.pick provider (pickers.nvim registers one): the branch picker falls back to vim.ui.select"
+    )
   end
 
   -- terminal.nvim: "loadable" is not enough -- the runtime only uses it when it
