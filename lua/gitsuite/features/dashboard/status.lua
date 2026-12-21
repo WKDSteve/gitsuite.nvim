@@ -254,7 +254,7 @@ end
 ---rather than re-reading every repository in the directory.
 ---@param repo string Absolute path to the repository
 ---@param on_done fun(record: RepoDashboardRecord|nil, err: string|nil): nil
----@return { stop: fun(self: any, signal?: string) } handle Stops both git calls
+---@return { stop: fun(self: any, signal?: string) } handle Stops the git call in flight
 function M.dashboard_one(repo, on_done)
   return status_repo(repo, function(record, err)
     commit_times.flush()
