@@ -182,6 +182,15 @@ check "action=ignore: the file is not committed" not in_head ig.log
 check "action=ignore: .gitignore is committed with the entry" in_ignore /ig.log
 check "action=ignore: the file stays on disk" test -f ig.log
 
+# The entry is a pattern: glob characters of the name are escaped, so only that file is ignored.
+new_repo ign_glob
+big_text 'a[1].bin'
+echo small >a1.bin
+git add -- 'a[1].bin'
+LARGE_FILE_ACTION=ignore git commit -qm t </dev/null 2>/dev/null
+check "ignore: a name with glob characters is ignored itself" git check-ignore -q -- 'a[1].bin'
+check "ignore: a name with glob characters ignores no other file" not git check-ignore -q -- a1.bin
+
 new_repo ign_cfg
 printf 'build' >.gitignore
 big_text ic.log

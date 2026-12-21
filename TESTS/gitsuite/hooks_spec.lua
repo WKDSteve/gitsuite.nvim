@@ -654,4 +654,78 @@ describe("gitsuite.features.hooks", function()
     assert.truthy(out:find("Pat", 1, true), "a real person's trailer stays")
     os.remove(msg)
   end)
+
+  it(
+    "the commit-msg script takes the model's trailers only, not those of a person called Claude",
+    function()
+      if vim.fn.executable("bash") == 0 then
+        pending("bash not on PATH")
+        return
+      end
+      local model = {
+        "Co-Authored-By: Claude <noreply@anthropic.com>",
+        "co-authored-by: Claude Opus 4.5 <noreply@anthropic.com>",
+        "Co-Authored-By: Claude Opus 4.5 <bot@example.com>",
+        "Co-Authored-By: Claude 3.5 Sonnet <bot@example.com>",
+        "Co-Authored-By: Claude Code <bot@example.com>",
+      }
+      local people = {
+        "Co-Authored-By: Claude Example <claude@example.com>",
+        "Co-Authored-By: Claude <claude@example.com>",
+        "Co-Authored-By: Pat Example <pat@anthropic.com>",
+      }
+      local msg = base .. "-people.txt"
+      local f = assert(io.open(msg, "wb"))
+      f:write(
+        "feat: x\n\n" .. table.concat(model, "\n") .. "\n" .. table.concat(people, "\n") .. "\n"
+      )
+      f:close()
+      local script = hooks.script_path(hooks.find("no-claude-trailer"))
+      assert.equals(0, vim.system({ "bash", script, msg }, { text = true }):wait().code)
+      assert.equals("feat: x\n\n" .. table.concat(people, "\n") .. "\n", read(msg))
+      os.remove(msg)
+    end
+  )
+
+  it(
+    "without its script the commit-msg hook fails the commit, the pre-commit hook only warns",
+    function()
+      if vim.fn.executable("bash") == 0 then
+        pending("bash not on PATH")
+        return
+      end
+      local repo = new_repo("gone")
+      local orig = hooks.script_path
+      hooks.script_path = function(entry)
+        return base .. "/no such dir/" .. entry.script
+      end
+      hooks.install(repo)
+      hooks.script_path = orig
+      local dir = hooks.inspect(repo).hooks_dir
+      local pre = vim.system({ "bash", dir .. "/pre-commit" }, { text = true, cwd = repo }):wait()
+      assert.equals(0, pre.code, pre.stderr)
+      assert.truthy(pre.stderr:find("large-files hook is gone", 1, true), pre.stderr)
+      assert.are_not.equal(
+        0,
+        vim.system({ "bash", dir .. "/commit-msg", "x" }, { text = true, cwd = repo }):wait().code
+      )
+    end
+  )
+
+  it("knows its pre-commit hook from before the guard and replaces it", function()
+    local repo = new_repo("older")
+    local entry = hooks.find("large-files")
+    local file = hooks.inspect(repo).hooks_dir .. "/" .. entry.hook
+    local function put(text)
+      local f = assert(io.open(file, "wb"))
+      f:write(text)
+      f:close()
+    end
+    put("#!/usr/bin/env bash\n" .. entry.marker .. "\nexec bash '/old/checkout/x.sh' \"$@\"\n")
+    assert.equals("installed", hooks.install(repo, { "large-files" })[1].status)
+    assert.equals("unchanged", hooks.install(repo, { "large-files" })[1].status)
+    -- a guard line that somebody changed holds their own commands
+    put((read(file):gsub("exit 0", "make lint; exit 0")))
+    assert.equals("foreign", hooks.install(repo, { "large-files" })[1].status)
+  end)
 end)

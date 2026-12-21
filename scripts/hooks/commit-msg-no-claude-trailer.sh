@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# commit-msg-no-claude-trailer.sh -- strip Claude/Anthropic Co-Authored-By trailers.
+# commit-msg-no-claude-trailer.sh -- strip the Co-Authored-By trailers of Claude, the model.
 #
 # Git runs this as a commit-msg hook with the message file as $1. Lines starting with
-# "Co-Authored-By:" (any case) that mention Claude or Anthropic are removed, then
-# blank lines left over (consecutive, trailing) are squeezed. Everything else, including
-# Co-Authored-By lines of real people, stays untouched. Always exits 0, except when
+# "Co-Authored-By:" (any case) are removed when they carry noreply@anthropic.com or name
+# "Claude" with a model or a version ("Claude Opus 4.5", "Claude 3.5 Sonnet", "Claude Code"),
+# then blank lines left over (consecutive, trailing) are squeezed. Everything else stays
+# untouched, a person called Claude or one who works at Anthropic included. Always exits 0, except when
 # nothing would be left of the message (exit 1, commit aborted).
 
 msg="$1"
@@ -12,7 +13,7 @@ msg="$1"
 
 # Match against a CR-stripped copy so autocrlf checkouts behave; the file itself is
 # only rewritten when something was actually removed.
-pattern='^[[:space:]]*co-authored-by:.*(claude|anthropic)'
+pattern='^[[:space:]]*co-authored-by:(.*noreply@anthropic\.com|[[:space:]]*claude[[:space:]]+(code|fable|opus|sonnet|haiku|instant|v?[0-9]))'
 if ! tr -d '\r' <"$msg" | grep -qiE "$pattern"; then
   exit 0
 fi

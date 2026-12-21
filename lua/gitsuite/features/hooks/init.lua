@@ -3,7 +3,7 @@
 ---@description
 --- Two hooks ship in `scripts/hooks/`:
 ---
----   no-claude-trailer  commit-msg  strips `Co-Authored-By:` trailers that name Claude or Anthropic
+---   no-claude-trailer  commit-msg  strips the `Co-Authored-By:` trailers of Claude, the model
 ---   large-files        pre-commit  warns about staged files above a limit and lets the committer decide
 ---
 --- Each is installed as a ONE-LINE wrapper that calls the script from this checkout (`exec bash '<script>' "$@"`),
@@ -34,6 +34,7 @@ local M = {}
 ---@field script string file name under `scripts/hooks/`
 ---@field marker string comment line that marks a wrapper as gitsuite's
 ---@field desc string
+---@field optional boolean|nil a missing script (the plugin was moved or removed) is a warning, not a failed commit
 
 ---@type Gitsuite.Hooks.Entry[]
 local CATALOG = {
@@ -42,7 +43,7 @@ local CATALOG = {
     hook = "commit-msg",
     script = "commit-msg-no-claude-trailer.sh",
     marker = "# gitsuite-hook: no-claude-trailer",
-    desc = "commit-msg: removes Co-Authored-By trailers that name Claude or Anthropic",
+    desc = "commit-msg: removes the Co-Authored-By trailers of Claude (the model, not a person of that name)",
   },
   {
     id = "large-files",
@@ -50,6 +51,7 @@ local CATALOG = {
     script = "pre-commit-large-files.sh",
     marker = "# gitsuite-hook: large-files",
     desc = "pre-commit: warns about staged files above 5 MB and asks (LARGE_FILE_MB, git config largefiles.action)",
+    optional = true,
   },
 }
 
@@ -152,8 +154,23 @@ local function read(path)
   return text
 end
 
----Whether `text` is a wrapper this module wrote for `entry` (this checkout's path or an older one): the shebang,
----the marker and one `exec bash <script> "$@"` line, nothing else. A hook that only MENTIONS the marker (a hand
+---The third line of a wrapper: runs the script (`quoted`: its path as one shell word). Without the script a hook
+---fails the commit, so nothing slips through unchecked; an `optional` one says so and lets the commit pass.
+---@param entry Gitsuite.Hooks.Entry
+---@param quoted string
+---@return string
+local function run_line(entry, quoted)
+  local run = ('exec bash %s "$@"'):format(quoted)
+  if not entry.optional then return run end
+  return ('[ -f %s ] || { echo "gitsuite: the script of the %s hook is gone, nothing checked (:Git hooks install)" >&2; exit 0; }; %s'):format(
+    quoted,
+    entry.id,
+    run
+  )
+end
+
+---Whether `text` is a wrapper this module wrote for `entry` (this checkout's path or an older one, with or
+---without the guard of an optional hook): the shebang, the marker and the line that runs the script, nothing else. A hook that only MENTIONS the marker (a hand
 ---edit, a copy of the manual line) holds the user's own commands; `install` would overwrite it and `uninstall`
 ---delete it, so it is foreign.
 ---@param entry Gitsuite.Hooks.Entry
@@ -162,10 +179,12 @@ end
 local function is_ours(entry, text)
   local lines = vim.split((text:gsub("\r", "")), "\n", { plain = true })
   if lines[#lines] == "" then table.remove(lines) end
-  return #lines == 3
-    and lines[1] == "#!/usr/bin/env bash"
-    and lines[2] == entry.marker
-    and lines[3]:match('^exec bash .+ "%$@"$') ~= nil
+  if #lines ~= 3 or lines[1] ~= "#!/usr/bin/env bash" or lines[2] ~= entry.marker then
+    return false
+  end
+  if lines[3]:match('^exec bash .+ "%$@"$') then return true end
+  local quoted = lines[3]:match('; exec bash (.+) "%$@"$')
+  return quoted ~= nil and lines[3] == run_line(entry, quoted)
 end
 
 ---@class Gitsuite.Hooks.Inspection
@@ -314,9 +333,9 @@ end
 ---@param entry Gitsuite.Hooks.Entry
 ---@return string
 local function wrapper(entry)
-  return ('#!/usr/bin/env bash\n%s\nexec bash %s "$@"\n'):format(
+  return ("#!/usr/bin/env bash\n%s\n%s\n"):format(
     entry.marker,
-    shquote(M.script_path(entry))
+    run_line(entry, shquote(M.script_path(entry)))
   )
 end
 

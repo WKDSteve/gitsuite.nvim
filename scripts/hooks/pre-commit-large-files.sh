@@ -157,7 +157,7 @@ compress_one() {
 # Take one large file out of the commit and into the .gitignore of the repository root
 # (once). The file stays on disk; the .gitignore is staged so the commit carries it.
 ignore_one() {
-  local file="$1" top ignore
+  local file="$1" top ignore entry
   top="$(git rev-parse --show-toplevel)" || return 1
   ignore="$top/.gitignore"
   # A file the repository tracks already would be deleted from it by `git rm --cached` (and an entry in
@@ -168,10 +168,13 @@ ignore_one() {
     return 0
   fi
   git rm --cached -q -- "$file" || return 1
-  if ! { [ -f "$ignore" ] && grep -qxF -- "/$file" "$ignore"; }; then
+  # The entry is a pattern: escape what git would read as one (glob characters, a backslash, a trailing
+  # space), or `a[1].bin` ignores a1.bin instead of itself. A leading # or ! is harmless after the slash.
+  entry="/$(printf '%s' "$file" | sed -e 's/[][\*?]/\\&/g' -e 's/ $/\\ /')"
+  if ! { [ -f "$ignore" ] && grep -qxF -- "$entry" "$ignore"; }; then
     # a file that does not end in a newline must not swallow the entry
     if [ -s "$ignore" ] && [ "$(tail -c1 "$ignore" | wc -l)" -eq 0 ]; then printf '\n' >>"$ignore"; fi
-    printf '/%s\n' "$file" >>"$ignore"
+    printf '%s\n' "$entry" >>"$ignore"
   fi
   git add -- "$ignore" || return 1
   echo "  ignored: $file" >&2

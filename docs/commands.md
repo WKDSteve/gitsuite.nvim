@@ -278,10 +278,13 @@ rotated out. After each report `User GitsuitePluginsReported` fires (see
 ## `hooks` — prepared git hooks
 
 `:Git hooks install` puts two prepared hooks into a repository: `commit-msg`
-removes `Co-Authored-By:` trailers that name Claude or Anthropic, `pre-commit`
-warns about staged files above 5 MB. Each is a one-line wrapper in
+removes the `Co-Authored-By:` trailers of Claude, the model (the address
+`noreply@anthropic.com`, or "Claude" with a model or version; a person called
+Claude stays), `pre-commit` warns about staged files above 5 MB. Each is a one-line wrapper in
 `.git/hooks/` that calls the script in gitsuite's own checkout, so a later
-change to the script needs no reinstall. A hook that is not gitsuite's is never
+change to the script needs no reinstall. When that checkout is gone, `commit-msg`
+fails the commit, while `pre-commit` only warns and lets it pass (run
+`:Git hooks install` again to give an older hook this guard). A hook that is not gitsuite's is never
 overwritten or removed. `:Git hooks list` shows what is installed,
 `:Git hooks uninstall` takes gitsuite's own hooks out again.
 
