@@ -3,7 +3,8 @@
 ---@description
 --- For each git repository found in (or equal to) a base directory, or named
 --- by a configured `dashboard.groups` entry, this module runs
---- `git status --porcelain=v2 --branch` and distills the machine-readable
+--- `git status --porcelain=v2 --branch` (plus `git log` when HEAD moved since the
+--- commit date was last read, see `state/commit_times.lua`) and distills the machine-readable
 --- output into a small record — current branch, ahead/behind counts
 --- relative to the upstream, and the number of uncommitted changes.
 ---
@@ -23,7 +24,7 @@
 ---
 --- Reading is side-effect free, so each repository is queried through
 --- `lib.nvim.git.run_async` (read-only, 60 s timeout) and the repositories are
---- fanned out through `lib.nvim.async.map_limit` (at most 8 at a time, and at
+--- fanned out through `lib.nvim.async.map_limit` (at most 16 at a time, and at
 --- most one repository's git starts per event-loop tick); the
 --- aggregated records are handed back once all queries finish, preserving
 --- discovery order.
@@ -67,6 +68,7 @@ local is_windows = require("lib.nvim.cross.platform.is_windows")
 local git = require("lib.nvim.git")
 local map_limit = require("lib.nvim.async").map_limit
 -- Utils
+local commit_times = require("gitsuite.state.commit_times")
 local notify = require("gitsuite.util.notify").notify
 local config = require("gitsuite.config")
 -- Shared repository discovery helpers
@@ -83,10 +85,10 @@ local progress = require("gitsuite.util.progress")
 ---and reports the result as `timed_out`.
 local GIT_TIMEOUT_MS = 60000
 
----Upper bound on repositories read at the same time. Each read starts two `git`
----processes, so an unbounded fan-out over a few dozen clones means a hundred
----simultaneous processes, which starves the machine (Windows in particular).
-local MAX_PARALLEL = 8
+---Upper bound on repositories read at the same time, and so on the scan's `git`
+---processes: one read runs one of them at a time. An unbounded fan-out over a few
+---dozen clones would starve the machine (Windows in particular).
+local MAX_PARALLEL = 16
 
 ---Runs one read-only `git <args>` in `repo`. `read_only` adds
 ---`--no-optional-locks`, which keeps a read-only overview from taking
@@ -182,66 +184,67 @@ end
 
 ---@private
 ---@internal
----Reads the commit timestamp of HEAD. Separate from `git status`, which does
----not carry it; an empty repository has no HEAD and yields nil rather than an
----error, since "no commits yet" is a legitimate state for a fresh clone target.
+---Reads the hash and commit timestamp of HEAD. Separate from `git status`, which
+---does not carry the date; a repository without commits has no HEAD and yields
+---nil rather than an error, since "no commits yet" is a legitimate state for a
+---fresh clone target.
 ---@param repo string Absolute path to the repository
----@param on_done fun(ts: integer|nil): nil
+---@param on_done fun(oid: string|nil, ts: integer|nil): nil
 ---@return { stop: fun(self: any, signal?: string) } handle
-local function last_commit_ts(repo, on_done)
-  return git_read(repo, { "log", "-1", "--format=%ct" }, function(res)
-    if res.code ~= 0 then
-      on_done(nil)
-      return
+local function head_commit(repo, on_done)
+  return git_read(repo, { "log", "-1", "--format=%H %ct" }, function(res)
+    local oid, ts
+    if res.code == 0 then
+      oid, ts = (res.stdout or ""):match("^(%x+) (%d+)")
     end
-    on_done(tonumber(vim.trim(res.stdout or "")))
+    on_done(oid, tonumber(ts))
   end)
 end
 
 ---@private
 ---@internal
 ---Queries the git status of a single repository, plus HEAD's commit date.
----The two git calls are independent, so they run concurrently and the record is
----handed back once both have returned.
+---The date comes from `state/commit_times.lua` when HEAD is where it was when it
+---was last read, so an unchanged repository costs one `git` process; otherwise
+---`git log` follows the status. Never two processes of one repository at once.
 ---@param repo string Absolute path to the repository
 ---@param on_done fun(record: RepoDashboardRecord|nil, err: string|nil): nil
----@return { stop: fun(self: any, signal?: string) } handle Stops both git calls (the command line's `--timeout`)
+---@return { stop: fun(self: any, signal?: string) } handle Stops the git call in flight (the command line's `--timeout`)
 local function status_repo(repo, on_done)
-  ---@type RepoDashboardRecord|nil
-  local record
-  ---@type string|nil
-  local err
-  local ts
-  local got_status, got_ts = false, false
+  local job
+  local stopped = false
 
-  local function settle()
-    if not (got_status and got_ts) then return end
-    if record then record.last_commit = ts end
-    on_done(record, err)
-  end
-
-  local status_job = git_read(repo, { "status", "--porcelain=v2", "--branch" }, function(res)
+  job = git_read(repo, { "status", "--porcelain=v2", "--branch" }, function(res)
     if res.code ~= 0 then
-      err = failure_text(res, "git status")
-    else
-      record = parse_status(repo, res.stdout or "")
+      on_done(nil, failure_text(res, "git status"))
+      return
     end
-    got_status = true
-    settle()
+    local out = res.stdout or ""
+    local record = parse_status(repo, out)
+    -- "(initial)" (no commit yet) has no hex digits to match
+    local oid = ("\n" .. out):match("\n# branch%.oid (%x+)\r?\n")
+    if not oid then
+      on_done(record, nil)
+      return
+    end
+    local known = commit_times.get(repo, oid)
+    if known or stopped then
+      record.last_commit = known
+      on_done(record, nil)
+      return
+    end
+    job = head_commit(repo, function(head, ts)
+      -- under the hash `git log` itself read: HEAD may have moved since the status
+      if head and ts then commit_times.set(repo, head, ts) end
+      record.last_commit = ts
+      on_done(record, nil)
+    end)
   end)
 
-  local ts_job = last_commit_ts(repo, function(value)
-    ts = value
-    got_ts = true
-    settle()
-  end)
   return {
     stop = function(_, signal)
-      for _, job in ipairs({ status_job, ts_job }) do
-        if type(job) == "table" and type(job.stop) == "function" then
-          pcall(job.stop, job, signal)
-        end
-      end
+      stopped = true
+      if type(job) == "table" and type(job.stop) == "function" then pcall(job.stop, job, signal) end
     end,
   }
 end
@@ -253,7 +256,10 @@ end
 ---@param on_done fun(record: RepoDashboardRecord|nil, err: string|nil): nil
 ---@return { stop: fun(self: any, signal?: string) } handle Stops both git calls
 function M.dashboard_one(repo, on_done)
-  return status_repo(repo, on_done)
+  return status_repo(repo, function(record, err)
+    commit_times.flush()
+    on_done(record, err)
+  end)
 end
 
 ---Collects a human-readable detail view of one repository: the porcelain
@@ -402,7 +408,7 @@ local function read_statuses(repos, progress_text, on_complete, stream)
   local handle = progress.create(progress_text, total)
   local stopwatch = require("gitsuite.features.dashboard.elapsed").start()
 
-  -- At most one repository's reads (its two git starts) per event-loop tick. libuv starts a process
+  -- At most one repository's read (its first git start) per event-loop tick. libuv starts a process
   -- synchronously on the editor thread (CreateProcess on Windows, ~7 ms idle and far more under load), so
   -- starting MAX_PARALLEL repositories at once froze the editor for all of their starts before the dashboard
   -- could redraw or take a key. The first one starts at once; the rest follow one per tick.
@@ -455,6 +461,7 @@ local function read_statuses(repos, progress_text, on_complete, stream)
           .. (failures[i] or "unknown error")
       end
     end
+    commit_times.flush()
     local took = require("gitsuite.features.dashboard.elapsed").format(stopwatch())
     if handle then
       handle:finish(("read %d of %d repositories in %s"):format(total - #errors, total, took))

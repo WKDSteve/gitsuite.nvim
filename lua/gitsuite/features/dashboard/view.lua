@@ -2829,8 +2829,8 @@ end
 ---stops: one is a broken remote, three with nothing through is no network.
 local FETCH_ON_OPEN_STOP_AFTER = 3
 
----Fetches at once while the scan still feeds the queue: the scan itself runs up to eight
----status reads (two git processes each) at the same time, and a fetch is a git plus its
+---Fetches at once while the scan still feeds the queue: the scan itself runs up to
+---sixteen status reads (one git process each) at the same time, and a fetch is a git plus its
 ---transport. Once the scan is through, `dashboard.fetch_jobs` as for `gf`.
 local FETCH_ON_OPEN_WHILE_SCANNING = 1
 

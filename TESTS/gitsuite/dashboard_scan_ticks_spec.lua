@@ -1,7 +1,7 @@
 -- TESTS/gitsuite/dashboard_scan_ticks_spec.lua -- the dashboard scan spreads its git starts over event-loop ticks:
 -- libuv starts a process synchronously on the editor thread, so all repositories of a page started in one tick
--- froze the editor for the sum of their starts. At most one repository (status + log) starts per tick; the scan
--- still reads every repository and answers once. Nothing runs: a vim.system whose wait() throws, answers by hand.
+-- froze the editor for the sum of their starts. At most one repository starts per tick (`git log` follows its
+-- `git status`, never beside it); the scan still reads every repository and answers once. Nothing runs: a vim.system whose wait() throws, answers by hand.
 ---@diagnostic disable: undefined-field
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
 local editor_scope = dofile(dir_of_spec .. "editor_scope.lua")
@@ -13,6 +13,22 @@ describe("gitsuite.features.dashboard.status scan", function()
   local git = require("lib.nvim.git")
   local real_run_async = git.run_async
   local starts, tick, counting, root
+
+  ---Answers every git start as it comes (the `git log` of a repository only starts once its status is
+  ---answered) until `done` says so.
+  local function answer_all(done)
+    local answered = 0
+    return vim.wait(5000, function()
+      while answered < #starts do
+        answered = answered + 1
+        local s = starts[answered]
+        local out = vim.tbl_contains(s.cmd, "status") and "# branch.oid abc\n# branch.head main\n"
+          or "abc 1700000000\n"
+        s.on_exit({ code = 0, signal = 0, stdout = out, stderr = "" })
+      end
+      return done()
+    end)
+  end
 
   ---Counts event-loop ticks: one step per round of scheduled callbacks. Bounded: a callback that schedules
   ---itself forever would keep vim.wait from ever checking its condition.
@@ -58,33 +74,29 @@ describe("gitsuite.features.dashboard.status scan", function()
     status.scan_group({ root }, function(r)
       records = r
     end)
-    assert.equals(2, #starts, "only the first repository starts at once: " .. vim.inspect(starts))
+    assert.equals(1, #starts, "only the first repository starts at once: " .. vim.inspect(starts))
     assert(
       vim.wait(5000, function()
-        return #starts == 12
+        return #starts == 6
       end),
-      ("six repositories, two git starts each; got %d"):format(#starts)
+      ("six repositories, one git start each until one answers; got %d"):format(#starts)
     )
     local per_tick = {}
     for _, s in ipairs(starts) do
       per_tick[s.tick] = (per_tick[s.tick] or 0) + 1
     end
     for t, n in pairs(per_tick) do
-      assert.is_true(n <= 2, ("%d git starts in tick %d"):format(n, t))
+      assert.is_true(n <= 1, ("%d git starts in tick %d"):format(n, t))
     end
 
-    for _, s in ipairs(starts) do
-      local out = vim.tbl_contains(s.cmd, "status") and "# branch.oid abc\n# branch.head main\n"
-        or "1700000000\n"
-      s.on_exit({ code = 0, signal = 0, stdout = out, stderr = "" })
-    end
     assert(
-      vim.wait(5000, function()
+      answer_all(function()
         return records ~= nil
       end),
       "the scan never answered"
     )
     assert.equals(6, #records)
+    assert.equals(12, #starts, "a repository never read before needs its status and its log")
   end)
 
   it("a start that throws, at once or a tick later, counts as that repository's failure", function()
@@ -99,18 +111,7 @@ describe("gitsuite.features.dashboard.status scan", function()
     end)
     assert.is_true(ok, tostring(err))
     assert(
-      vim.wait(5000, function()
-        return #starts == 8
-      end),
-      ("four repositories start; got %d"):format(#starts)
-    )
-    for _, s in ipairs(starts) do
-      local out = vim.tbl_contains(s.cmd, "status") and "# branch.oid abc\n# branch.head main\n"
-        or "1700000000\n"
-      s.on_exit({ code = 0, signal = 0, stdout = out, stderr = "" })
-    end
-    assert(
-      vim.wait(5000, function()
+      answer_all(function()
         return records ~= nil
       end),
       "the scan never answered"
