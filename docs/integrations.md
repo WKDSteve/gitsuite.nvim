@@ -45,11 +45,6 @@ The engine's own picker defaults its confirm action to a raw `git
 checkout`; `on_confirm` replaces that, so the checkout goes through
 gitsuite's own error handling and fires `GitsuiteBranchSwitched`.
 
-Until pickers.nvim registers itself as a `lib.nvim.pick` provider, an
-installed pickers.nvim is still reached directly, with the per-engine
-override (snacks: `opts.confirm`, telescope: `opts.attach_mappings`,
-fzf-lua: `opts.actions["enter"]`, verified against each engine's source).
-
 ## `User GitsuitePluginsReported` — the report event
 
 `:Git plugins report` fires it after a report is built (and written); gitsuite itself has no consumer. A statusline chip, a notifier or the plugin manager's own UI subscribes with an autocmd, the same way as to the other `Gitsuite*` events:
