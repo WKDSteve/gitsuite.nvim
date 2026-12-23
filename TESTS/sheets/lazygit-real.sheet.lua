@@ -1,10 +1,10 @@
 -- Live check of `:Git ui lazygit` with the real lazygit and the real nvr (task gitsuite.nvim/live-test-checklist,
 -- GS-30): the float opens, `O` and `<C-o>` inside lazygit open the selected file in this Neovim, `q` ends lazygit and
 -- closes the float; a key typed right after the command breaks nothing. lazygit reads docs/lazygit-config.yml (the
--- shipped example) and a state folder of the sheet, never the user's config. A reported skip without either program.
+-- shipped example) and a state folder of the sheet, never the user's config. A reported skip without either
+-- program; no `feature`, because no runner has them and a skipped feature sheet is red under CI.
 return {
   id = "gitsuite.lazygit-real",
-  feature = "gitsuite.lazygit",
   title = ":Git ui lazygit with the real lazygit: O and <C-o> open the file here through nvr, q closes",
   task = "gitsuite.nvim/live-test-checklist",
   sizes = { { rows = 40, cols = 120 } },

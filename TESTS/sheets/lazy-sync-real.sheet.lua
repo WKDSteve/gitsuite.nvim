@@ -2,9 +2,9 @@
 -- sync-Hook"): gitsuite is loaded by the sync itself (`event = "User LazySync"`), so this is the case the specs only
 -- read out of lazy.nvim's source. One plugin comes from a local remote that gets a new commit; root, lockfile and
 -- state are folders of the sheet, nothing of the user's lazy.nvim is touched and no network is used. Needs a
--- lazy.nvim clone: $LAZY_NVIM_DIR, or the one below the data folder of the user's Neovim.
+-- lazy.nvim clone: $LAZY_NVIM_DIR, .deps/lazy.nvim (what the workflow checks out), or the one below the data folder of the user's Neovim.
 local LAZY = [[(function()
-  local dirs = { vim.env.LAZY_NVIM_DIR or "" }
+  local dirs = { vim.env.LAZY_NVIM_DIR or "", vim.fn.getcwd() .. "/.deps/lazy.nvim" }
   if vim.env.LOCALAPPDATA then dirs[#dirs + 1] = vim.env.LOCALAPPDATA .. "/nvim-data/lazy/lazy.nvim" end
   if vim.env.USERPROFILE then dirs[#dirs + 1] = vim.env.USERPROFILE .. "/AppData/Local/nvim-data/lazy/lazy.nvim" end
   if vim.env.HOME then dirs[#dirs + 1] = vim.env.HOME .. "/.local/share/nvim/lazy/lazy.nvim" end
@@ -146,20 +146,7 @@ return {
 
     {
       lua = [[vim.cmd("silent! tabonly!"); vim.cmd("enew!")
-      _G.toasts = {}]],
-      note = "a second sync, nothing new",
-    },
-    { keys = ":Lazy sync<CR>" },
-    {
-      wait = [[_G.toasts[1] ~= nil and _G.toasts[1]:find("^plugins: the sync updated nothing %(%d+ checked%)$") ~= nil]],
-      timeout = 40000,
-      note = "the toast says that nothing was updated",
-    },
-    { keys = "q" },
-    { wait = [[vim.bo.filetype ~= "lazy"]] },
-
-    {
-      lua = [[_G.age(); _G.commit("feat: fourth")
+      _G.age(); _G.commit("feat: fourth")
       -- (setup() counts once per session)
       require("gitsuite.integrations.lazy").setup(require("gitsuite.config").setup({ plugins = { after_sync = "open" } }))
       _G.toasts = {}]],

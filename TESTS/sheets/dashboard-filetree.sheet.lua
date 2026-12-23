@@ -1,6 +1,12 @@
 -- Live check: `T` and "Show in Filetree" of `:Git dashboard` with the real filetree.nvim and its own tree (task
 -- gitsuite.nvim/abnahme-runde-gitsuite-nvim-im-echten-editor, "Dashboard T / Show in Filetree"). Without
--- filetree.nvim the menu has no such entry and `T` says so. Needs a filetree.nvim checkout under $REPOS_DIR.
+-- filetree.nvim the menu has no such entry and `T` says so. Needs a filetree.nvim checkout: .deps/ (what the
+-- workflow brings) or $REPOS_DIR.
+local FILETREE = [[(function()
+  for _, d in ipairs({ vim.fn.getcwd() .. "/.deps/filetree.nvim", (vim.env.REPOS_DIR or "") .. "/filetree.nvim" }) do
+    if vim.uv.fs_stat(d .. "/lua/filetree/init.lua") then return d end
+  end
+end)()]]
 local MENU = [[(function()
   for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     if w ~= _G.dwin() and vim.api.nvim_win_get_config(w).relative ~= "" then
@@ -20,8 +26,8 @@ return {
   sizes = { { rows = 40, cols = 120 } },
   requires = {
     {
-      lua = [[vim.uv.fs_stat((vim.env.REPOS_DIR or "") .. "/filetree.nvim/lua/filetree/init.lua") ~= nil]],
-      reason = "no filetree.nvim checkout under $REPOS_DIR",
+      lua = FILETREE .. " ~= nil",
+      reason = "no filetree.nvim checkout in .deps/ or under $REPOS_DIR",
     },
   },
   steps = {
@@ -89,7 +95,7 @@ return {
     { wait = MENU .. [[ == ""]] },
 
     {
-      lua = [[vim.opt.runtimepath:append(vim.env.REPOS_DIR .. "/filetree.nvim")
+      lua = "vim.opt.runtimepath:append(" .. FILETREE .. [[)
       require("filetree").setup({ adapter = "native" })]],
       note = "now the real filetree.nvim with its own tree",
     },

@@ -143,6 +143,16 @@ return {
           ref = "ef707fb93301a9b856f36eae4c8f56f5b988a794",
           why = "only the test sheet git-optional loads it (:Git hunk)",
         },
+        {
+          repo = "folke/lazy.nvim",
+          ref = "306a05526ada86a7b30af95c5cc81ffba93fef97",
+          why = "only the test sheet lazy-sync-real runs it (:Lazy sync with plugins.after_sync)",
+        },
+        {
+          repo = "WKDSteve/filetree.nvim",
+          ref = "ci-verified",
+          why = "only the test sheet dashboard-filetree loads it (T, Show in Filetree)",
+        },
       },
       packages = {
         { name = "ripgrep", why = "insights.nvim scans with it (the sheet git-optional)" },
