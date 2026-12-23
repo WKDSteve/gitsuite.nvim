@@ -173,6 +173,46 @@ describe("gitsuite.health", function()
     assert.is_truthy(present:find("terminal found: :Git ui lazygit runs as", 1, true))
   end)
 
+  it("reports github_stats and fidget, missing or found, as information or ok", function()
+    local saved = {}
+    for _, mod in ipairs({ "github_stats", "fidget" }) do
+      saved[mod] = { package.loaded[mod], package.preload[mod] }
+      package.loaded[mod], package.preload[mod] = nil, nil
+    end
+    local req = require("lib.nvim.require")
+    local real, there = req.installed, false
+    req.installed = function()
+      return there
+    end
+    pcall(require("gitsuite.health").check)
+    local absent, absent_warn = messages("info"), messages("warn") .. messages("error")
+
+    there = true
+    records = {}
+    pcall(require("gitsuite.health").check)
+    local unloaded = messages("info")
+    local loaded_by_check = package.loaded["github_stats"]
+
+    package.loaded["github_stats"] = {}
+    records = {}
+    pcall(require("gitsuite.health").check)
+    local present = messages("ok")
+
+    req.installed = real
+    for mod, s in pairs(saved) do
+      package.loaded[mod], package.preload[mod] = s[1], s[2]
+    end
+
+    assert.is_truthy(absent:find("github_stats not installed", 1, true))
+    assert.is_truthy(absent:find("fidget not installed", 1, true))
+    assert.is_nil(absent_warn:find("github_stats", 1, true))
+    assert.is_nil(absent_warn:find("fidget", 1, true))
+    assert.is_truthy(unloaded:find("github_stats installed, not loaded yet", 1, true))
+    assert.is_nil(loaded_by_check)
+    assert.is_truthy(present:find("github_stats found", 1, true))
+    assert.is_truthy(present:find("fidget found", 1, true))
+  end)
+
   it("does not report a 'terminal' module without run() as terminal.nvim", function()
     local saved_loaded, saved_preload = package.loaded["terminal"], package.preload["terminal"]
     package.loaded["terminal"] = nil

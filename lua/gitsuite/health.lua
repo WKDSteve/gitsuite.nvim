@@ -36,6 +36,26 @@ local function check_soft_dependencies()
     end
   end
 
+  -- Asked without loading them: the traffic cell reads a github_stats that is loaded already, and
+  -- loading it here would switch that cell on.
+  local installed = require("lib.nvim.require").installed
+  if not installed("github_stats", { repo = "github_stats.nvim" }) then
+    vim.health.info("github_stats not installed: the dashboard shows no VIEWS/CLONES")
+  elseif package.loaded["github_stats"] then
+    vim.health.ok("github_stats found: VIEWS/CLONES in the dashboard")
+  else
+    vim.health.info(
+      "github_stats installed, not loaded yet: the dashboard shows VIEWS/CLONES once it is"
+    )
+  end
+  if installed("fidget", { repo = "fidget.nvim" }) then
+    vim.health.ok('fidget found: progress_style = "auto" shows progress through it')
+  else
+    vim.health.info(
+      'fidget not installed: progress_style = "auto" uses vim.notify or the echo line'
+    )
+  end
+
   -- The branch picker: a loadable pickers.nvim is not enough, a lib.nvim.pick provider has to serve it.
   local ok_picker, picker = pcall(require, "gitsuite.integrations.pickers_nvim")
   if ok_picker and picker.available() then
