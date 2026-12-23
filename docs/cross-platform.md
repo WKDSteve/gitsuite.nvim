@@ -27,11 +27,12 @@ regardless of host.
 
 The `O`/`<C-o>` bridge from inside the lazygit float back into the parent
 Neovim depends on `nvr` (`pip install neovim-remote`), which is itself
-cross-platform (pure Python + a socket connection) — but a real `lazygit`
-binary and a real `nvr` round-trip on Windows specifically has not yet
-been verified end-to-end against this plugin (CI stubs the `jobstart` call
-for that test, on all three platforms). The float itself, and every other
-feature family, has run green on all three CI platforms.
+cross-platform (pure Python + a socket connection). The whole way, with the
+real `lazygit` (0.62.2) and the real `nvr`, is checked on Windows by a feature
+sheet (`TESTS/sheets/lazygit-real.sheet.lua`: the float opens, `O` and `<C-o>`
+open the file in the parent Neovim, `q` closes); it runs wherever both programs
+are installed and is a reported skip elsewhere. CI has neither, so there the
+`jobstart` call is stubbed on all three platforms.
 
 ## See also
 

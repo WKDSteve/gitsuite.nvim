@@ -1,5 +1,5 @@
--- Live check of `:Git ui lazygit` (opt-in: launchers.lazygit = true) with a recording stand-in for lazygit (`fakes`): the real lazygit is an
--- interactive program that needs a person, the stand-in proves what gitsuite starts and where. Without a
+-- Live check of `:Git ui lazygit` (opt-in: launchers.lazygit = true) with a recording stand-in for lazygit (`fakes`): the real lazygit runs in
+-- gitsuite.lazygit-real where it is installed, the stand-in proves everywhere what gitsuite starts and where. Without a
 -- directory it is rooted at the repository of the current directory, with one (a subdirectory works) at the
 -- repository that holds it; both start `lazygit -p <root>` in gitsuite's own float (no terminal.nvim here), which
 -- closes when the program ends. Then what lazygit's O and <C-o> call back: :GitsuiteLazygitBadd adds the file as
@@ -78,8 +78,5 @@ return {
       wait = [[vim.fs.basename(vim.api.nvim_buf_get_name(0)) == "other.txt"]],
       note = "<C-o>: the window shows it",
     },
-  },
-  manual = {
-    ":Git ui lazygit with the real lazygit: it opens in a float, O and <C-o> on a file open it in this Neovim, q closes",
   },
 }

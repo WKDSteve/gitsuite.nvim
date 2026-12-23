@@ -8,7 +8,7 @@ return {
   id = "gitsuite.dashboard-empty-autoscan",
   feature = "gitsuite.dashboard",
   title = "gitsuite.nvim: the empty dashboard says why and its auto-scan suggests a root",
-  task = "gitsuite.nvim/dashboard-leerer-zustand-und-auto-scan-der-repo-wurzel",
+  task = "gitsuite.nvim/abnahme-runde-gitsuite-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   steps = {
@@ -74,6 +74,22 @@ return {
       note = "and which root it looked at",
     },
     { expect = [[_G.has("gitsuite-dashboard-empty", "REPOS_DIR")]], note = "and how to set one" },
+    { keys = "q", note = "q closes it" },
+    { wait = [[_G.ftext("gitsuite-dashboard-empty") == ""]] },
+    { lua = [[vim.cmd("Git dashboard")]] },
+    { wait = [[_G.has("gitsuite-dashboard-empty", "R  try again    q  close")]], timeout = 10000 },
+    { keys = "<Esc>", note = "so does <Esc>" },
+    { wait = [[_G.ftext("gitsuite-dashboard-empty") == ""]] },
+    { lua = [[vim.cmd("Git dashboard")]] },
+    { wait = [[_G.has("gitsuite-dashboard-empty", "R  try again    q  close")]], timeout = 10000 },
+    { lua = [[_G.first = vim.api.nvim_get_current_buf()]] },
+    { keys = "R", note = "R: look again" },
+    {
+      wait = [[_G.has("gitsuite-dashboard-empty", "No repository root is configured")
+        and vim.api.nvim_get_current_buf() ~= _G.first]],
+      timeout = 10000,
+      note = "nothing changed, so the window is there again",
+    },
     { keys = "a", note = "a: search" },
     {
       wait = [[_G.has("gitsuite-dashboard-empty", "Suggested root")]],
@@ -98,6 +114,15 @@ return {
     {
       expect = [[vim.fs.normalize(require("gitsuite.state.dashboard_root").get().base_dir) == _G.sheet_root .. "/place"]],
       note = "the root holds for the session",
+    },
+    {
+      expect = [[(function()
+        local said = vim.fs.normalize(vim.fn.execute("messages"))
+        local env = vim.fn.has("win32") == 1 and "setx REPOS_DIR " or "export REPOS_DIR="
+        return said:find("Dashboard root for this session", 1, true) ~= nil and said:find(env, 1, true) ~= nil
+          and said:find("dashboard = { base_dir = ", 1, true) ~= nil
+      end)()]],
+      note = "the notification names both ways to keep it",
     },
     { keys = "q", note = "close the dashboard" },
   },

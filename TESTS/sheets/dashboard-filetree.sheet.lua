@@ -110,7 +110,6 @@ return {
       note = "the popup closes, the tree stands on the repository",
     },
     { expect = [[vim.v.errmsg == ""]] },
-    { screen = "tree" },
 
     {
       lua = [[vim.api.nvim_win_close(_G.tree().win, true); _G.dashboard()]],

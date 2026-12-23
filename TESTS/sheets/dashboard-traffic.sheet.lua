@@ -32,7 +32,7 @@ local DONE = "("
 return {
   id = "gitsuite.dashboard-traffic",
   title = ":Git dashboard reads views/clones from github_stats' store: no GitHub request, no error, gone without it",
-  task = "gitsuite.nvim/abnahme-views-clones-spalte-im-dashboard-mit-echtem-github-s",
+  task = "gitsuite.nvim/abnahme-runde-gitsuite-nvim-im-echten-editor",
   config = "user",
   sizes = { { rows = 40, cols = 160 } },
   steps = {

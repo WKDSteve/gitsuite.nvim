@@ -8,7 +8,7 @@ return {
   id = "gitsuite.dashboard-sticky-header",
   feature = "gitsuite.dashboard",
   title = "gitsuite.nvim: the dashboard's column header stays at the top while the rows scroll",
-  task = "gitsuite.nvim/git-dashboard-spaltenueberschriften-beim-scrollen-fixieren",
+  task = "gitsuite.nvim/abnahme-runde-gitsuite-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 16, cols = 80 } },
   steps = {
@@ -104,6 +104,36 @@ return {
       note = "the header lost the same six columns",
     },
     { screen = "sideways" },
+    { keys = "6zh", note = "6zh: back" },
+    {
+      expect = [[_G.view().leftcol == 0 and _G.bar():find("REPOSITORY", 1, true) ~= nil]],
+      note = "the header is back too",
+    },
+    { lua = [[_G.whole = _G.bar()]] },
+    { keys = "<C-d>", note = "<C-d>: half a page" },
+    { expect = [[vim.fn.line(".") > 1 and _G.bar() == _G.whole]], note = "the header stays" },
     { keys = "q", note = "close the dashboard" },
+    { wait = [[_G.dwin() == nil]] },
+
+    -- The same as a split: the legend is the window's statusline, and leaves with the focus (laststatus=3).
+    {
+      lua = [[vim.o.laststatus, vim.o.statusline = 3, "MINE"
+      _G.line = function()
+        local w = vim.api.nvim_get_current_win()
+        local own = vim.wo[w].statusline
+        return vim.api.nvim_eval_statusline(own ~= "" and own or vim.o.statusline, { winid = w }).str
+      end
+      _G.before = vim.api.nvim_get_current_win()
+      vim.cmd("Git dashboard --out=split " .. vim.fn.fnameescape(_G.sheet_root .. "/repos"))]],
+      note = ":Git dashboard --out=split next to a statusline of one's own",
+    },
+    { wait = "_G.scanned()", timeout = 20000 },
+    { lua = [[vim.api.nvim_set_current_win(_G.dwin())]] },
+    { screen = "split" },
+    { lua = [[vim.api.nvim_set_current_win(_G.before)]] },
+    { expect = [[_G.line() == "MINE"]], note = "in the other window the own statusline is back" },
+    { screen = "split-left" },
+    { lua = [[vim.api.nvim_set_current_win(_G.dwin())]] },
+    { keys = "q" },
   },
 }

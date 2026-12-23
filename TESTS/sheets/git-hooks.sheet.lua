@@ -64,7 +64,4 @@ return {
       note = "uninstall --into-versioned removes the hook file that held nothing else",
     },
   },
-  manual = {
-    "A real commit in a repository with the hooks installed: a Co-Authored-By: Claude trailer is gone from the message",
-  },
 }

@@ -1,0 +1,38 @@
+testing.nvim screen v1
+size: 80x16
+cursor: 1,1
+mode: n
+--- text
+01|
+02|~
+03|~
+04|~
+05|~
+06|~
+07|────────────────────────────────────────────────────────────────────────────────
+08|  REPOSITORY  BRANCH     SYNC         STATE      LAST COMMIT
+09|  repo-01      main   no upstream     clean           -
+10|  repo-02      main   no upstream     clean           -
+11|  repo-03      main   no upstream     clean           -
+12|  repo-04      main   no upstream     clean           -
+13|  repo-05      main   no upstream     clean           -
+14|  repo-06      main   no upstream     clean           -
+15|MINE
+16|
+--- attrs
+01|
+02|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+03|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+04|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+05|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+06|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+07|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+08|cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+09|  ddddddd      eeee                   fffff           g
+10|  ddddddd      eeee                   fffff           g
+11|  ddddddd      eeee                   fffff           g
+12|  ddddddd      eeee                   fffff           g
+13|  ddddddd      eeee                   fffff           g
+14|  ddddddd      eeee                   fffff           g
+15|hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+16|iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii

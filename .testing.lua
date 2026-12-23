@@ -113,6 +113,8 @@ return {
   -- `testing init --workflow=public --force` writes it (testing.nvim docs/WORKFLOW-CI.md), the step
   -- workflow-in-sync checks it.
   ci = {
+    -- the sheet dashboard-filetree looks for a filetree.nvim checkout below $REPOS_DIR (a reported skip without one)
+    reads = { "filetree.nvim" },
     workflow = {
       name = "gitsuite.nvim",
       layout = "hosted",
