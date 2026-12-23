@@ -281,6 +281,11 @@ Listened to (not fired): `User ReposcopeCloned` `{ path, url }` from reposcope.n
 an open dashboard re-reads its page so the fresh clone shows up (skipped while
 a bulk or row action or a page load runs). Without reposcope nothing happens.
 
+Listened to (not fired): `User ReplacerDone` `{ reason, applied, files, spots, old, new }` from
+replacer.nvim -- an open status panel (`:Git ui panel`) reloads when `applied` is true, because a
+:Replace run writes files without writing a buffer. A burst of runs is folded into one reload plus one
+more; the reload is asynchronous. Without replacer nothing happens.
+
                                                      *GitsuitePluginsReported*
 `GitsuitePluginsReported`  `{ id, mode, at, plugins, commits, errors, saved }`
 -- after `:Git plugins report` has built a report: `id` names it in the report

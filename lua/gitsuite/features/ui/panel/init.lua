@@ -835,6 +835,18 @@ local function mount(root, origin_win)
     end,
     desc = "gitsuite.nvim: reload the status panel",
   })
+  -- replacer.nvim writes files without a buffer write; its run-end event (one per run, `applied` says
+  -- whether a spot was written) is the only sign the work tree moved. Listening needs no replacer.nvim:
+  -- the pattern is just a name. `M.refresh` folds a burst of runs into one reload plus one more.
+  api.nvim_create_autocmd("User", {
+    group = group,
+    pattern = "ReplacerDone",
+    callback = function(args)
+      local data = type(args.data) == "table" and args.data or {}
+      if data.applied then M.refresh() end
+    end,
+    desc = "gitsuite.nvim: reload the status panel after a :Replace run wrote files",
+  })
   ops.session_note()
   M.refresh()
 end

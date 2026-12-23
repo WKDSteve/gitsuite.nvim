@@ -123,6 +123,91 @@ describe("gitsuite.features.ui.panel", function()
     assert.truthy(text:find("main", 1, true), text)
   end)
 
+  describe("User ReplacerDone", function()
+    ---@param data table
+    local function replacer_done(data)
+      vim.api.nvim_exec_autocmds("User", { pattern = "ReplacerDone", data = data })
+    end
+
+    it("reloads after a run wrote files, though no buffer was written", function()
+      open()
+      assert.same({ "Nothing to commit, working tree clean" }, lines())
+      write("a.txt", "rewritten by :Replace")
+      replacer_done({
+        reason = "applied",
+        applied = true,
+        files = 1,
+        spots = 1,
+        old = "one",
+        new = "two",
+      })
+      assert.is_true(
+        vim.wait(20000, function()
+          return panel.idle() and lines()[1] == "▾ Unstaged (1)"
+        end, 10),
+        "the panel did not reload: " .. table.concat(lines(), "|")
+      )
+      assert.same({ "▾ Unstaged (1)", "  M  a.txt" }, lines())
+    end)
+
+    it("leaves the panel alone when the run wrote nothing", function()
+      open()
+      write("a.txt", "changed behind its back")
+      replacer_done({
+        reason = "cancelled",
+        applied = false,
+        files = 0,
+        spots = 0,
+        old = "x",
+        new = "y",
+      })
+      vim.wait(300, function()
+        return false
+      end, 10)
+      wait_idle()
+      assert.same({ "Nothing to commit, working tree clean" }, lines())
+    end)
+
+    it("folds a burst of runs into one reload running and one waiting", function()
+      open()
+      local reloads = 0
+      local gitq = require("gitsuite.util.gitq")
+      local all = gitq.all
+      gitq.all = function(...)
+        reloads = reloads + 1
+        return all(...)
+      end
+      for _ = 1, 20 do
+        replacer_done({
+          reason = "applied",
+          applied = true,
+          files = 1,
+          spots = 1,
+          old = "a",
+          new = "b",
+        })
+      end
+      wait_idle()
+      gitq.all = all
+      assert.is_true(reloads >= 1 and reloads <= 2, "reloads: " .. reloads)
+    end)
+
+    it("is not heard once the panel is closed", function()
+      open()
+      panel.close()
+      assert.has_no.errors(function()
+        replacer_done({
+          reason = "applied",
+          applied = true,
+          files = 1,
+          spots = 1,
+          old = "a",
+          new = "b",
+        })
+      end)
+    end)
+  end)
+
   it("says so for a clean tree", function()
     open()
     assert.same({ "Nothing to commit, working tree clean" }, lines())
