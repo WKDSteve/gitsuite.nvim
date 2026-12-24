@@ -265,21 +265,32 @@ describe("gitsuite.features.ui.panel.model", function()
   describe("preview_args", function()
     it("diffs the index for staged, the work tree otherwise, nothing for untracked", function()
       local e = { path = "a.lua", code = "MM", mark = "M" }
-      assert.same(
-        { "--no-optional-locks", "diff", "--no-color", "--no-ext-diff", "--cached", "--", "a.lua" },
-        model.preview_args("staged", e)
-      )
-      assert.same(
-        { "--no-optional-locks", "diff", "--no-color", "--no-ext-diff", "--", "a.lua" },
-        model.preview_args("unstaged", e)
-      )
+      assert.same({
+        "--no-optional-locks",
+        "--literal-pathspecs",
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--cached",
+        "--",
+        "a.lua",
+      }, model.preview_args("staged", e))
+      assert.same({
+        "--no-optional-locks",
+        "--literal-pathspecs",
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--",
+        "a.lua",
+      }, model.preview_args("unstaged", e))
       assert.is_nil(model.preview_args("untracked", e))
     end)
 
     it("shows a staged rename as one diff of both paths", function()
       local args =
         model.preview_args("staged", { path = "new", orig_path = "old", code = "R ", mark = "R" })
-      assert.same({ "-M", "--", "new", "old" }, vim.list_slice(args, 6, 9))
+      assert.same({ "-M", "--", "new", "old" }, vim.list_slice(args, 7, 10))
     end)
   end)
 
