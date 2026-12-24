@@ -390,6 +390,21 @@ local function still_shows(root)
   return false
 end
 
+--- Whether a file lies at `path` of `root`. The file `new_path` under its old name (a rename that
+--- only changes the case, on a disk that ignores it) is not one in the way.
+---@param root string
+---@param path string
+---@param new_path string|nil
+---@return boolean
+local function in_the_way(root, path, new_path)
+  local there = vim.uv.fs_lstat(root .. "/" .. path)
+  if not there or there.type == "directory" then return false end
+  local new = new_path
+    and path:lower() == new_path:lower()
+    and vim.uv.fs_lstat(root .. "/" .. new_path)
+  return not (new and new.ino == there.ino and new.dev == there.dev)
+end
+
 --- Apply `verb` to the lines `first`..`last`.
 ---@param verb "stage"|"unstage"|"discard"
 ---@param first integer
@@ -402,22 +417,29 @@ function M.act(verb, first, last)
   end
   local targets = model.targets(S.items, S.by, first, last)
   if #targets == 0 then return end
-  local plans, skipped = model.plan(verb, targets)
-  if #plans == 0 then
-    notify.warn(table.concat(skipped, "\n"))
-    return
+  local root = S.root
+  local function plan()
+    local plans, skipped = model.plan(verb, targets, function(path, new_path)
+      return in_the_way(root, path, new_path)
+    end)
+    if #plans == 0 then notify.warn(table.concat(skipped, "\n")) end
+    return plans, skipped
   end
+  local plans, skipped = plan()
+  if #plans == 0 then return end
   if verb ~= "discard" then
     run_plans(plans, skipped)
     return
   end
-  local root = S.root
   require("ui.kit").confirm({
     question = discard_question(plans),
     choices = { "Discard", "Cancel" },
     default = 2,
     on_answer = function(choice)
-      if choice == "Discard" and still_shows(root) then run_plans(plans, skipped) end
+      if choice ~= "Discard" or not still_shows(root) then return end
+      -- Looked at again: a file may have come into the way while the question stood.
+      plans, skipped = plan()
+      if #plans > 0 then run_plans(plans, skipped) end
     end,
   })
 end

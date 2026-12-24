@@ -377,6 +377,77 @@ describe("gitsuite.features.ui.panel", function()
       assert.truthy(asked:find("changes of 1 path?", 1, true), asked)
     end)
 
+    describe("a file that is not tracked at the name a staged change took away", function()
+      local notify = require("gitsuite.util.notify")
+      local warned, real_warn, real_info
+      before_each(function()
+        warned, real_warn, real_info = {}, notify.warn, notify.info
+        notify.warn = function(msg)
+          warned[#warned + 1] = msg
+        end
+        notify.info = notify.warn
+      end)
+      after_each(function()
+        notify.warn, notify.info = real_warn, real_info
+      end)
+
+      it("a new file at the old name of a rename is not written over", function()
+        F.git(repo, "mv", "a.txt", "moved.txt")
+        write("a.txt", "a new file")
+        write("b.txt", "staged")
+        F.git(repo, "add", "b.txt")
+        open()
+        answer_with("Discard")
+        act("discard", "▾ Staged (2)")
+        assert.same({ "a new file" }, vim.fn.readfile(repo .. "/a.txt"))
+        assert.equals(1, vim.fn.filereadable(repo .. "/moved.txt"))
+        assert.same({ "one b.txt" }, vim.fn.readfile(repo .. "/b.txt"), "the others are discarded")
+        local all = table.concat(warned, "\n")
+        assert.truthy(all:find("write over it: a.txt", 1, true), all)
+      end)
+
+      it("nor one written at the name of a deleted file since the panel was read", function()
+        F.git(repo, "rm", "-q", "a.txt")
+        open()
+        write("a.txt", "work")
+        answer_with("Discard")
+        act("discard", "▾ Staged (1)")
+        assert.same({ "work" }, vim.fn.readfile(repo .. "/a.txt"))
+        assert.is_nil(asked, "nothing to ask about")
+        assert.truthy(table.concat(warned, "\n"):find("write over it: a.txt", 1, true))
+      end)
+
+      it("nor one that came while the question stood", function()
+        F.git(repo, "rm", "-q", "a.txt")
+        open()
+        kit.confirm = function(opts)
+          write("a.txt", "came meanwhile")
+          opts.on_answer("Discard")
+        end
+        act("discard", "▾ Staged (1)")
+        assert.same({ "came meanwhile" }, vim.fn.readfile(repo .. "/a.txt"))
+      end)
+
+      it("a rename and a deletion with nothing in the way are discarded", function()
+        F.git(repo, "mv", "a.txt", "moved.txt")
+        F.git(repo, "rm", "-q", "b.txt")
+        open()
+        answer_with("Discard")
+        act("discard", "▾ Staged (2)")
+        assert.equals("", status())
+        assert.same({}, warned)
+      end)
+
+      it("a rename that only changes the case is discarded", function()
+        F.git(repo, "mv", "a.txt", "A.txt")
+        open()
+        answer_with("Discard")
+        act("discard", "▾ Staged (1)")
+        assert.equals("", status())
+        assert.same({}, warned)
+      end)
+    end)
+
     it("a late Discard does not hit the repository the panel shows by then", function()
       write("a.txt", "changed a")
       local first = repo
