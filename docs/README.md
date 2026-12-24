@@ -12,6 +12,7 @@ What is here, and which question each page answers.
 | [quickstart.md](quickstart.md) | The first thing to run after installing |
 | [configuration.md](configuration.md) | Every `setup()` option and its default |
 | [health.md](health.md) | What `:checkhealth gitsuite` reports, line by line |
+| [GLOSSARY.md](GLOSSARY.md) | What the words used here mean, with references |
 
 ## Using it
 
