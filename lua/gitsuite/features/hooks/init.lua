@@ -426,21 +426,9 @@ end
 ---The shebang of a hook file `into_versioned` creates.
 local NEW_HOOK = "#!/usr/bin/env sh\n"
 
----@param path string
----@param text string
----@return string|nil err
-local function write_in_place(path, text)
-  local f, err = io.open(path, "wb")
-  if not f then return tostring(err) end
-  local wrote, write_err = f:write(text)
-  local closed, close_err = f:close()
-  if wrote and closed then return nil end
-  return tostring(write_err or close_err)
-end
-
 ---Write a hook file so that a write that fails (a full disk) leaves the old one as it was: a new file renamed over
 ---it. A read-only file is not replaced that way (the rename would not ask), nor one with several hard links (the
----others would keep the old text): that one is written in place and put back when it fails.
+---others would keep the old text): both are an error.
 ---@param path string
 ---@param text string
 ---@return string|nil err
@@ -450,11 +438,7 @@ local function write(path, text)
   if st and not vim.uv.fs_access(path, "W") then
     err = "it is read-only"
   elseif st and st.nlink > 1 then
-    local old = read(path)
-    err = write_in_place(path, text)
-    if err and write_in_place(path, old) then
-      err = err .. " (and the old text could not be put back)"
-    end
+    err = "it has several hard links"
   else
     local ok, why = require("lib.nvim.fs.write.atomic")(path, text)
     if not ok then err = tostring(why) end
