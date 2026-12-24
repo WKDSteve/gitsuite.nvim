@@ -18,7 +18,12 @@ return {
   steps = {
     {
       lua = [[vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
-      vim.o.tabline = " tab %{tabpagenr()} of %{tabpagenr('$')}"]],
+      vim.o.tabline = " tab %{tabpagenr()} of %{tabpagenr('$')}"
+      -- The status line Neovim 0.11 draws by itself has no [-] for a buffer that cannot be changed; 0.12's default
+      -- 'statusline' has.
+      if vim.fn.has("nvim-0.12") == 0 then
+        vim.o.statusline = "%<%f %h%w%m%r"
+      end]],
       note = "no intro, no ruler; a tabline of its own (the default shortens the gitsuite:// name per platform)",
     },
     {
