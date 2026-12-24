@@ -318,7 +318,8 @@ function M.plan(verb, targets)
         per[t.section] = p
       end
       p.paths[#p.paths + 1] = t.entry.path
-      if t.entry.orig_path and t.section == "staged" then
+      -- Not a copy's source: that file is a change of its own (or none), on a line of its own.
+      if t.entry.orig_path and t.section == "staged" and t.entry.mark ~= "C" then
         p.paths[#p.paths + 1] = t.entry.orig_path
       end
     end
