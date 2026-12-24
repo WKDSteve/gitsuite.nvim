@@ -15,6 +15,7 @@
 
 local gitq = require("gitsuite.util.gitq")
 local keytable = require("gitsuite.features.ui.keytable")
+local literal = require("gitsuite.util.literal")
 local model = require("gitsuite.features.ui.panel.model")
 local ops = require("gitsuite.features.ui.panel.ops")
 local notify = require("gitsuite.util.notify")
@@ -935,7 +936,7 @@ local function start_dir(dir)
     if root then return root, nil end
   end
   if dir ~= nil and dir ~= "" then
-    local d = vim.fs.normalize(dir)
+    local d = literal.path(dir)
     local stat = vim.uv.fs_stat(d)
     if not stat then return nil, "not a directory: " .. dir end
     return stat.type == "directory" and d or vim.fs.dirname(d), nil
@@ -951,7 +952,7 @@ end
 --- Open the status panel for the repository containing `dir`, else the current
 --- buffer's file, else the cwd. With a panel already open, focus and reload it
 --- (for a different repository: close it and open the new one).
----@param dir? string
+---@param dir? string a real path: `$NAME` in it is a name (a typed one is expanded by the command)
 function M.open(dir)
   local from, err = start_dir(dir)
   if not from then
@@ -969,7 +970,7 @@ function M.open(dir)
       notify.error("ui panel: " .. gitq.failure(res, "not inside a git repository: " .. from))
       return
     end
-    root = vim.fs.normalize(root)
+    root = literal.path(root)
     if valid() then
       if S.root == root then
         S.files:focus()

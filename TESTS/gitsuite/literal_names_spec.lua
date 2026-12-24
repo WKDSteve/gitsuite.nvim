@@ -113,7 +113,7 @@ describe("a folder called $NAME", function()
       return exists(repo .. "/.git/hooks/commit-msg") and exists(repo .. "/.git/hooks/pre-commit")
     end
 
-    it("install and uninstall change that repository, not the variable's", function()
+    it("@spawn install and uninstall change that repository, not the variable's", function()
       hooks.install(dollar)
       assert.is_true(has_hooks(dollar))
       assert.is_false(has_hooks(val))
@@ -124,7 +124,7 @@ describe("a folder called $NAME", function()
       assert.is_true(has_hooks(val), "the other repository keeps its hooks")
     end)
 
-    it("the commands take the repository of the cwd and of the buffer", function()
+    it("@spawn the commands take the repository of the cwd and of the buffer", function()
       vim.uv.chdir(dollar)
       report_of(function()
         cmd.run("install", {})
@@ -145,7 +145,7 @@ describe("a folder called $NAME", function()
       assert.is_true(has_hooks(val))
     end)
 
-    it("outside a repository the cwd itself is named", function()
+    it("@spawn outside a repository the cwd itself is named", function()
       vim.fn.delete(dollar .. "/.git", "rf")
       vim.uv.chdir(dollar)
       assert.truthy(report_of(function()
@@ -154,14 +154,14 @@ describe("a folder called $NAME", function()
       assert.is_false(has_hooks(val))
     end)
 
-    it("a relative core.hooksPath is the folder of that name, as git reads it", function()
+    it("@spawn a relative core.hooksPath is the folder of that name, as git reads it", function()
       F.append_config(dollar, '[core]\n\thooksPath = "' .. NAME .. '"\n')
       hooks.install(dollar, nil, { into_versioned = true })
       assert.is_true(exists(dollar .. "/" .. NAME .. "/commit-msg"))
       assert.is_false(exists(dollar .. "/val"))
     end)
 
-    it("a core.hooksPath in the other repository is outside the work tree", function()
+    it("@spawn a core.hooksPath in the other repository is outside the work tree", function()
       F.append_config(val, '[core]\n\thooksPath = "../' .. NAME .. '/shared"\n')
       vim.fn.mkdir(dollar .. "/shared", "p")
       local results = hooks.install(val, nil, { into_versioned = true })
@@ -170,7 +170,7 @@ describe("a folder called $NAME", function()
       assert.is_false(exists(val .. "/shared"))
     end)
 
-    it("a hooks folder linked out of the work tree is not written to", function()
+    it("@spawn a hooks folder linked out of the work tree is not written to", function()
       F.append_config(dollar, '[core]\n\thooksPath = ".githooks"\n')
       vim.fn.mkdir(base .. "/shared", "p")
       vim.fn.mkdir(val .. "/.githooks", "p")
@@ -192,7 +192,7 @@ describe("a folder called $NAME", function()
       assert.equals(dollar .. "/scripts/hooks/" .. entry.script, there.script_path(entry))
     end)
 
-    it("a typed --repo resolves $NAME, once", function()
+    it("@spawn a typed --repo resolves $NAME, once", function()
       vim.uv.chdir(base)
       register()
       report_of(function()
@@ -221,6 +221,144 @@ describe("a folder called $NAME", function()
       end
       vim.cmd("Git hooks list --repo=~")
       assert.equals(F.path(vim.uv.os_homedir()), seen)
+    end)
+  end)
+
+  describe(":Git ui", function()
+    local G = dofile(dir_of_spec .. "spec_guard.lua")()
+    G.install({
+      { "lib.nvim.terminal", "spawn" },
+      { vim.fn, "executable" },
+      { package.loaded, "terminal" },
+      { package.preload, "terminal" },
+    })
+    local gitq = require("gitsuite.util.gitq")
+    local modules = {
+      panel = "gitsuite.features.ui.panel",
+      log = "gitsuite.features.ui.log",
+    }
+
+    after_each(function()
+      for _, name in pairs(modules) do
+        local ui = require(name)
+        if ui.state() then ui.close() end
+      end
+    end)
+
+    ---@param which "panel"|"log"
+    ---@return string root of the open panel
+    local function root_of(which)
+      local ui = require(modules[which])
+      assert(
+        vim.wait(20000, function()
+          return ui.state() ~= nil and ui.idle()
+        end, 10),
+        "the panel did not settle"
+      )
+      return ui.state().root
+    end
+
+    ---@param repo string
+    ---@return string
+    local function status(repo)
+      local res = vim.system({ "git", "-C", repo, "status", "--porcelain" }, { text = true }):wait()
+      return (res.stdout or ""):gsub("\n$", "")
+    end
+
+    ---@param text string
+    ---@return integer
+    local function panel_line(text)
+      local ui = require(modules.panel)
+      local lines = vim.api.nvim_buf_get_lines(ui.state().files.bufnr, 0, -1, false)
+      for i, l in ipairs(lines) do
+        if l == text then return i end
+      end
+      error(("no line %q in:\n%s"):format(text, table.concat(lines, "\n")))
+    end
+
+    ---What lazygit was started in.
+    ---@param run fun()
+    ---@return string cwd
+    local function lazygit_cwd(run)
+      local real = vim.fn.executable
+      vim.fn.executable = function(name)
+        return name == "lazygit" and 1 or real(name)
+      end
+      package.loaded["terminal"] = nil
+      package.preload["terminal"] = function()
+        error("terminal.nvim is not installed in this spec")
+      end
+      local started
+      require("lib.nvim.terminal").spawn = function(opts)
+        started = opts.cwd
+        return { bufnr = 0, winid = 0, job = 1 }
+      end
+      run()
+      assert(
+        vim.wait(20000, function()
+          return started ~= nil and gitq.idle()
+        end, 10),
+        "lazygit was not started"
+      )
+      return started
+    end
+
+    for _, how in ipairs({ "named", "from the cwd" }) do
+      it("@spawn the panel stages in that repository, " .. how, function()
+        vim.fn.writefile({ "changed" }, dollar .. "/a.txt")
+        vim.fn.writefile({ "changed" }, val .. "/a.txt")
+        local panel = require(modules.panel)
+        vim.uv.chdir(how == "named" and base or dollar)
+        panel.open(how == "named" and dollar or nil)
+        assert.equals(dollar, root_of("panel"))
+        local line = panel_line("  M  a.txt")
+        panel.act("stage", line, line)
+        root_of("panel")
+        assert.equals("M  a.txt", status(dollar))
+        assert.equals(" M a.txt", status(val), "the other repository is as it was")
+      end)
+
+      it("@spawn the log shows that repository, " .. how, function()
+        vim.uv.chdir(how == "named" and base or dollar)
+        require(modules.log).open(how == "named" and dollar or nil)
+        assert.equals(dollar, root_of("log"))
+      end)
+    end
+
+    it("@spawn lazygit is started in that repository", function()
+      assert.equals(
+        dollar,
+        lazygit_cwd(function()
+          require("gitsuite.features.ui.lazygit").open(dollar)
+        end)
+      )
+    end)
+
+    it("@spawn a typed directory resolves $NAME, once", function()
+      vim.uv.chdir(base)
+      register()
+      require("gitsuite.config").setup({ launchers = { lazygit = true } })
+      for _, which in ipairs({ "panel", "log" }) do
+        vim.cmd(("Git ui %s %s"):format(which, NAME))
+        assert.equals(val, root_of(which))
+        require(modules[which]).close()
+        vim.cmd(("Git ui %s $%s"):format(which, TWICE))
+        assert.equals(dollar, root_of(which))
+        require(modules[which]).close()
+      end
+      assert.equals(
+        val,
+        lazygit_cwd(function()
+          vim.cmd("Git ui lazygit " .. NAME)
+        end)
+      )
+      assert.equals(
+        dollar,
+        lazygit_cwd(function()
+          vim.cmd("Git ui lazygit $" .. TWICE)
+        end)
+      )
+      require("gitsuite.config").setup({})
     end)
   end)
 end)
