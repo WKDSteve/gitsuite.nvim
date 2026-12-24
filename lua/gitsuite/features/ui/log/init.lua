@@ -656,7 +656,10 @@ function M.open(dir)
   end
   local other = other_panel()
   local origin_win = other and other.state().origin_win or api.nvim_get_current_win()
+  -- One of the two panels at a time, and the one asked for last: a slow answer opens nothing.
+  local latest = gitq.ticket("ui-panel.open")
   gitq.run({ "rev-parse", "--show-toplevel" }, { dir = from, read_only = true }, function(res)
+    if not latest() then return end
     local root = gitq.line(res)
     if not root then
       notify.error("ui log: " .. gitq.failure(res, "not inside a git repository: " .. from))

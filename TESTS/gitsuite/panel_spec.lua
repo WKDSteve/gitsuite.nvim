@@ -403,6 +403,53 @@ describe("gitsuite.features.ui.panel", function()
     assert.same({ "▾ Unstaged (1)", "  M  a.txt" }, lines())
   end)
 
+  it("the panel asked for last stays: a slow older answer opens nothing", function()
+    local gitq = require("gitsuite.util.gitq")
+    local log = require("gitsuite.features.ui.log")
+    local second = F.template_root() .. "/second"
+    F.copy(template, second)
+    local real = gitq.run
+    ---Open `older` on the first repository with its answer held back, `newer` on the second, let go.
+    local function race(older, newer)
+      local held
+      gitq.run = function(args, opts, done)
+        return real(args, opts, function(...)
+          local answer = { ... }
+          held = function()
+            done(unpack(answer))
+          end
+        end)
+      end
+      older.open(repo)
+      gitq.run = real
+      assert(vim.wait(10000, function()
+        return held ~= nil
+      end, 5))
+      newer.open(second)
+      assert(vim.wait(10000, function()
+        return newer.state() ~= nil and gitq.idle()
+      end, 5))
+      held()
+      assert(vim.wait(10000, gitq.idle, 5))
+      local shown = {}
+      for name, module in pairs({ panel = panel, log = log }) do
+        if module.state() then
+          shown[#shown + 1] = name .. " " .. vim.fs.basename(module.state().root)
+          module.close()
+        end
+      end
+      return shown
+    end
+    local ok, err = pcall(function()
+      assert.same({ "panel second" }, race(panel, panel))
+      assert.same({ "log second" }, race(log, log))
+      assert.same({ "log second" }, race(panel, log))
+      assert.same({ "panel second" }, race(log, panel))
+    end)
+    gitq.run = real
+    assert(ok, err)
+  end)
+
   it("stages everything with stage_all", function()
     write("a.txt", "changed a")
     os.remove(repo .. "/b.txt")
