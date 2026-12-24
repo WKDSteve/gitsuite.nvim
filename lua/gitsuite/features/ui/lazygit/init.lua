@@ -12,6 +12,7 @@
 --- file most of them never touch, for no benefit (nothing about these two
 --- commands is ever typed by a person).
 
+local literal = require("gitsuite.util.literal")
 local notify = require("gitsuite.util.notify")
 local usercmd = require("lib.nvim.bindings.usercmd")
 
@@ -59,7 +60,7 @@ local function resolve_repo_dir(repo_dir, done)
   local gitq = require("gitsuite.util.gitq")
   local dir, suffix = nil, ""
   if repo_dir ~= nil and repo_dir ~= "" then
-    dir = vim.fs.normalize(repo_dir)
+    dir = literal.path(repo_dir)
     local stat = vim.uv.fs_stat(dir)
     if not stat or stat.type ~= "directory" then
       return done(nil, "not a directory: " .. repo_dir)
@@ -264,7 +265,7 @@ end
 ---(`require("terminal").run(argv, { direct = true })`, or the same repo's
 ---lazygit hidden with `q` shown again); without it, or when it does not
 ---start lazygit, gitsuite.nvim's own.
----@param repo_dir? string
+---@param repo_dir? string a real path: `$NAME` in it is a name (a typed one is expanded by the command)
 ---@return nil
 function M.open(repo_dir)
   if vim.fn.executable("lazygit") ~= 1 then
