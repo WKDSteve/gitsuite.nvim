@@ -33,6 +33,8 @@
 
 local json = require("lib.nvim.fs.json")
 local normalize_path = require("gitsuite.features.dashboard.repos").normalize_path
+-- For what `removed` holds: a row's real path, in which `$NAME` is a name.
+local comparison_key = require("gitsuite.util.repos").comparison_key
 
 ---@class GitSuiteDashboardPagesState
 local M = {}
@@ -77,7 +79,7 @@ function M.apply(key, static_paths)
   ---@type table<string, boolean>
   local removed = {}
   for _, p in ipairs(e.removed) do
-    removed[normalize_path(p)] = true
+    removed[comparison_key(p)] = true
   end
 
   local out = {}
@@ -121,8 +123,8 @@ end
 
 ---Hides `remove_path` from page `key`: drops it from `added` if it was
 ---added at runtime, otherwise records it in `removed` so a statically
----configured entry stays hidden without editing `setup()`. Matched via
----`normalize_path` in both directions, since `remove_path` (the resolved
+---configured entry stays hidden without editing `setup()`. Matched by
+---the comparison key of both, since `remove_path` (the resolved
 ---`record.path` a dashboard row carries) rarely shares the exact spelling
 ---of whatever `add`/config used.
 ---@param key string
@@ -131,7 +133,7 @@ end
 function M.remove(key, remove_path)
   local data = load()
   local e = entry(data, key)
-  local norm = normalize_path(remove_path)
+  local norm = comparison_key(remove_path)
 
   for i, p in ipairs(e.added) do
     if normalize_path(p) == norm then
@@ -140,7 +142,7 @@ function M.remove(key, remove_path)
     end
   end
   for _, p in ipairs(e.removed) do
-    if normalize_path(p) == norm then return true end
+    if comparison_key(p) == norm then return true end
   end
   e.removed[#e.removed + 1] = remove_path
   return save(data)
