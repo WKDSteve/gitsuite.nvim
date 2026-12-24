@@ -172,7 +172,8 @@ and 20000 folders, and runs in slices so the editor keeps working.
 From the finds it suggests the deepest folder that holds them all; repositories
 deeper than its immediate children become extra paths (the dashboard's own scan
 is not recursive). If that folder would be the home directory, one of its
-parents or a drive root, it suggests one root per cluster instead. Nothing is
+parents or a drive root, it suggests one root per cluster instead; those are
+never suggested, not even when they are repositories themselves. Nothing is
 taken over until you pick one: `1`-`9` or `<CR>` on its line, `A` for all of
 them (the first as root, the others' repositories as extra paths). The pick
 holds for the session only; the notification shows the `setx`/`export` line
