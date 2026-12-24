@@ -26,6 +26,10 @@ local notify = require("gitsuite.util.notify")
 
 local M = {}
 
+-- A checkout writes the work tree: killed at the deadline of a quick query it leaves half of it
+-- changed and a stale index.lock.
+local CHECKOUT_TIMEOUT_MS = 30 * 60 * 1000
+
 ---@internal
 ---The local branches, newest first, and which one HEAD is on (nil when detached), from
 ---one `for-each-ref` in the background: `%(HEAD)` marks the current branch with `*`.
@@ -128,31 +132,36 @@ local function checkout(choice, current, dir)
   -- reason on failure comes from stderr.
   -- The `--`: without it a branch deleted since the list was made is taken for the file of that
   -- name, and git throws its uncommitted changes away.
-  gitq.run({ "checkout", choice, "--" }, { dir = dir }, function(res)
-    if res.code ~= 0 then
-      local why = vim.trim(res.stderr or "")
-      notify.error(
-        ("branch: git checkout %s failed: %s"):format(
-          choice,
-          gitq.failure(res, why ~= "" and why or "git checkout failed")
+  gitq.run(
+    { "checkout", choice, "--" },
+    { dir = dir, timeout_ms = CHECKOUT_TIMEOUT_MS },
+    function(res)
+      if res.code ~= 0 then
+        local why = vim.trim(res.stderr or "")
+        notify.error(
+          ("branch: git checkout %s failed: %s"):format(
+            choice,
+            res.timed_out and "git timed out"
+              or gitq.failure(res, why ~= "" and why or "git checkout failed")
+          )
         )
-      )
-      return
+        return
+      end
+      notify.info("branch: switched to " .. choice)
+
+      gitq.run({ "rev-parse", "--show-toplevel" }, { dir = dir }, function(top)
+        local root = gitq.line(top)
+        if root then require("gitsuite.events").branch_switched(root, choice) end
+
+        -- ...then load the TARGET branch's layout, now that HEAD has actually
+        -- moved and sessions.nvim's own resolve_name() sees the new branch.
+        -- Loading can discard unsaved buffers -- sessions.nvim's own call, this
+        -- module has no say in it -- which is exactly why this whole feature
+        -- stays opt-in.
+        if sessions_enabled then sessions_core("load") end
+      end)
     end
-    notify.info("branch: switched to " .. choice)
-
-    gitq.run({ "rev-parse", "--show-toplevel" }, { dir = dir }, function(top)
-      local root = gitq.line(top)
-      if root then require("gitsuite.events").branch_switched(root, choice) end
-
-      -- ...then load the TARGET branch's layout, now that HEAD has actually
-      -- moved and sessions.nvim's own resolve_name() sees the new branch.
-      -- Loading can discard unsaved buffers -- sessions.nvim's own call, this
-      -- module has no say in it -- which is exactly why this whole feature
-      -- stays opt-in.
-      if sessions_enabled then sessions_core("load") end
-    end)
-  end)
+  )
 end
 
 ---Switch to another local branch, picked via pickers.nvim's `git_branches`

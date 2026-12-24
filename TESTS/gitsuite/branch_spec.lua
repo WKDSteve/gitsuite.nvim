@@ -304,6 +304,29 @@ describe("gitsuite.features.branch", function()
     assert.same({ "other", "main" }, { in_first, in_second })
   end)
 
+  it("switch() lets a checkout take longer than a query may", function()
+    vim.fn.writefile({ "#!/bin/sh", "sleep 1" }, repo .. "/.git/hooks/post-checkout")
+    vim.uv.fs_chmod(repo .. "/.git/hooks/post-checkout", 493)
+    local gitq = require("gitsuite.util.gitq")
+    local real, switched = gitq.TIMEOUT_MS, nil
+    local id = vim.api.nvim_create_autocmd("User", {
+      pattern = "GitsuiteBranchSwitched",
+      callback = function(event)
+        switched = event.data.branch
+      end,
+    })
+    local ok, err = pcall(switch_to, "other", function()
+      gitq.TIMEOUT_MS = 300
+      vim.defer_fn(function()
+        gitq.TIMEOUT_MS = real -- only the checkout started under the short deadline
+      end, 100)
+    end)
+    gitq.TIMEOUT_MS = real
+    vim.api.nvim_del_autocmd(id)
+    assert(ok, err)
+    assert.equals("other", switched)
+  end)
+
   describe("checkout() + sessions.nvim (GS-24, opt-in)", function()
     local config = require("gitsuite.config")
 
