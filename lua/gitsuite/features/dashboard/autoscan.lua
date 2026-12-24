@@ -64,6 +64,22 @@ local function key_of(path)
   return key
 end
 
+---Whether `dir` is too broad for a dashboard root: a drive or file-system
+---root, the home directory or one of its ancestors.
+---@param dir string
+---@param home string
+---@param ignore_case boolean
+---@return boolean
+local function too_broad(dir, home, ignore_case)
+  local function cmp(p)
+    p = unify_slashes(p):gsub("/+$", "")
+    return ignore_case and p:lower() or p
+  end
+  local d, h = cmp(dir), cmp(home)
+  if d == "" or d:match("^%a:$") then return true end -- "/" or "D:/"
+  return d == h or vim.startswith(h, d .. "/")
+end
+
 ---The drive letters of the local fixed drives (Windows only), via kernel32's
 ---GetLogicalDrives/GetDriveTypeA -- no process. Empty elsewhere or when FFI is
 ---not available.
@@ -170,8 +186,11 @@ function M.scan(opts, on_done)
     tail = tail + 1
     queue[tail] = item
   end
+  local home = to_absolute("~")
   for _, loc in ipairs(locations) do
-    if util.is_git_repo(loc) then
+    -- A home directory may be a repository itself (dotfiles). It is no dashboard
+    -- root, so what lies below it is searched like below any other place.
+    if util.is_git_repo(loc) and not too_broad(loc, home, is_windows()) then
       if not seen[key_of(loc)] then
         seen[key_of(loc)] = true
         result.repos[#result.repos + 1] = loc
@@ -301,26 +320,21 @@ function M.common_roots(repos, opts)
   local function cmp(p)
     return ignore_case and p:lower() or p
   end
-  local home = cmp(norm(opts.home or to_absolute("~")))
-
-  ---@param dir string
-  ---@return boolean
-  local function too_broad(dir)
-    local d = cmp(dir):gsub("/+$", "")
-    if d == "" or d:match("^%a:$") then return true end -- "/" or "D:/"
-    return d == home or vim.startswith(home, d .. "/")
-  end
+  local home = opts.home or to_absolute("~")
 
   ---@type { path: string, parent: string[] }[]
   local items = {}
   for _, r in ipairs(repos) do
-    local p = norm(r)
-    local parts = split(p)
-    local parent = {}
-    for i = 1, #parts - 1 do
-      parent[i] = parts[i]
+    -- Not even on its own: a repository that is the home directory or above it.
+    if not too_broad(r, home, ignore_case) then
+      local p = norm(r)
+      local parts = split(p)
+      local parent = {}
+      for i = 1, #parts - 1 do
+        parent[i] = parts[i]
+      end
+      items[#items + 1] = { path = p, parent = parent }
     end
-    items[#items + 1] = { path = p, parent = parent }
   end
 
   ---@type GitSuiteAutoscanSuggestion[]
@@ -340,7 +354,7 @@ function M.common_roots(repos, opts)
       end
     end
     local root = join(group[1].parent, n)
-    if not too_broad(root) then
+    if not too_broad(root, home, ignore_case) then
       local s = { root = root, repos = {}, direct = {}, extra = {} }
       for _, it in ipairs(group) do
         s.repos[#s.repos + 1] = it.path

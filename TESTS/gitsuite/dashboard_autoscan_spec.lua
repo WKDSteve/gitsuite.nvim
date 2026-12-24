@@ -101,6 +101,23 @@ describe("gitsuite.features.dashboard.autoscan", function()
       assert.same({ "/home/u/notes", "/home/u/repos" }, roots)
     end)
 
+    it("a repository that is home, above it or a root is never suggested", function()
+      local s = autoscan.common_roots({ "/home/u", "/home", "/", "/home/u/repos/a" }, {
+        home = HOME,
+        ignore_case = false,
+      })
+      assert.equals(1, #s)
+      assert.equals("/home/u/repos", s[1].root)
+      assert.same({}, autoscan.common_roots({ "/home/u/" }, { home = HOME, ignore_case = false }))
+      assert.same(
+        {},
+        autoscan.common_roots(
+          { "C:\\Users\\U", "D:/" },
+          { home = "c:/users/u", ignore_case = true }
+        )
+      )
+    end)
+
     it("Windows spellings: backslashes and case are one folder", function()
       local s = autoscan.common_roots({ "D:\\Repos\\a", "d:/repos/b" }, {
         home = "C:/Users/u",
@@ -230,6 +247,18 @@ describe("gitsuite.features.dashboard.autoscan", function()
       local r = run({ roots = { root .. "/nope", root .. "/solo" } })
       assert.equals(1, #r.locations)
       assert.same({ "solo" }, found(r))
+    end)
+
+    it("a home directory that is a repository is searched, not reported", function()
+      mk("home/.git")
+      mk("home/repos/a/.git")
+      -- Windows asks USERPROFILE, everything else HOME.
+      local before = { HOME = vim.env.HOME, USERPROFILE = vim.env.USERPROFILE }
+      vim.env.HOME, vim.env.USERPROFILE = root .. "/home", root .. "/home"
+      local ok, r = pcall(run, { roots = { "~" } })
+      vim.env.HOME, vim.env.USERPROFILE = before.HOME, before.USERPROFILE
+      assert(ok, r)
+      assert.same({ "home/repos/a" }, found(r))
     end)
 
     it("the directory limit stops the walk and says so", function()
