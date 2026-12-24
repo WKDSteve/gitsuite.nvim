@@ -30,16 +30,12 @@ function M.path(path)
   return vim.fs.normalize(path, { expand_env = false })
 end
 
----`:edit`, `:split` or `:badd` on a real path. Not through `fnameescape`: on Windows that leaves `$` alone, and the
----command then opens the file of the folder the variable names. The path is made absolute, so a name that starts with
----`+` is not read as a command. Raises what the command raises.
+---`:edit`, `:split` or `:badd` on a real path, by lib.nvim's `open_literal`: nothing in the name is expanded or read
+---as a command. Raises what the command raises.
 ---@param cmd "edit"|"split"|"badd"
 ---@param path string
 function M.ex(cmd, path)
-  vim.api.nvim_cmd(
-    { cmd = cmd, args = { M.path(path) }, magic = { file = false, bar = false } },
-    {}
-  )
+  require("lib.nvim.buffer.open_literal")(M.path(path), { cmd = cmd })
 end
 
 ---The nearest folder at or above `dir` that holds `marker`: `vim.fs.root` for a real path.
