@@ -336,6 +336,32 @@ describe("gitsuite.features.ui.panel", function()
       assert.truthy(asked:find("changes of 2 paths", 1, true), asked)
     end)
 
+    it(
+      "says that the unstaged change of a staged file is lost too, only when there is one",
+      function()
+        for _, name in ipairs({ "a.txt", "b.txt", "c.txt" }) do
+          write(name, "staged")
+        end
+        F.git(repo, "add", "-A")
+        write("a.txt", "and unstaged")
+        open()
+        answer_with("Cancel")
+        act("discard", "  M  b.txt", "  M  c.txt")
+        assert.is_nil(asked:find("unstaged", 1, true), asked)
+        act("discard", "▾ Staged (3)")
+        assert.truthy(asked:find("The unstaged change of a.txt is lost too.", 1, true), asked)
+        act("discard", "▾ Unstaged (1)")
+        assert.is_nil(asked:find("lost too", 1, true), asked)
+        write("b.txt", "and unstaged")
+        panel.refresh()
+        wait_idle()
+        act("discard", "▾ Staged (3)")
+        local want = "The unstaged changes of 2 files are lost too:\n  a.txt\n  b.txt"
+        assert.truthy(vim.endswith(asked, want), asked)
+        assert.equals("MM a.txt|MM b.txt|M  c.txt", status())
+      end
+    )
+
     it("does not empty a file added with git add -N, nor one renamed that way", function()
       write("new.txt", "only here")
       assert.equals(0, vim.fn.rename(repo .. "/b.txt", repo .. "/moved.txt"))

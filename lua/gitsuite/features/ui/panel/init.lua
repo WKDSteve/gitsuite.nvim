@@ -348,25 +348,34 @@ end
 ---@param plans Gitsuite.Panel.Plan[]
 ---@return string
 local function discard_question(plans)
-  local paths, staged, untracked = {}, false, false
+  local paths, both, staged, untracked = {}, {}, false, false
   for _, p in ipairs(plans) do
     vim.list_extend(paths, p.paths)
+    vim.list_extend(both, p.also_unstaged)
     staged = staged or p.opts.staged == true
     untracked = untracked or p.opts.untracked == true
   end
-  local shown = vim.list_slice(paths, 1, 5)
-  local more = #paths > 5 and ("\n  … and %d more"):format(#paths - 5) or ""
+  local function listed(list)
+    local more = #list > 5 and ("\n  … and %d more"):format(#list - 5) or ""
+    return "\n  " .. table.concat(vim.list_slice(list, 1, 5), "\n  ") .. more
+  end
   local notes = {}
   if staged then
     notes[#notes + 1] = "Staged changes go back to HEAD; a newly added file is deleted."
   end
   if untracked then notes[#notes + 1] = "Untracked files are deleted." end
-  return ("Discard the changes of %d path%s? This cannot be undone.\n  %s%s%s"):format(
+  local lost = ""
+  if #both == 1 then
+    lost = ("\nThe unstaged change of %s is lost too."):format(both[1])
+  elseif #both > 1 then
+    lost = ("\nThe unstaged changes of %d files are lost too:%s"):format(#both, listed(both))
+  end
+  return ("Discard the changes of %d path%s? This cannot be undone.%s%s%s"):format(
     #paths,
     #paths == 1 and "" or "s",
-    table.concat(shown, "\n  "),
-    more,
-    #notes > 0 and ("\n" .. table.concat(notes, " ")) or ""
+    listed(paths),
+    #notes > 0 and ("\n" .. table.concat(notes, " ")) or "",
+    lost
   )
 end
 
