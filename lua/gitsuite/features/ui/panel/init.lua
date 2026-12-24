@@ -53,6 +53,7 @@ local STATUS_TIMEOUT_MS = 60000
 ---@field collapsed table<Gitsuite.Panel.SectionId, boolean>
 ---@field head string branch line of the title
 ---@field op Gitsuite.Panel.Operation|nil a merge, rebase, ... that stopped
+---@field failure string|nil why the last status read failed: nothing is known of the changes then
 ---@field loading boolean
 ---@field reload_again boolean
 ---@field busy boolean an action is running
@@ -223,6 +224,12 @@ local function draw()
   if not valid() then return end
   local spot = model.spot(S.items, api.nvim_win_get_cursor(S.files.winid)[1])
   local lines, items, hls = model.render(S.by, S.collapsed)
+  if S.failure then
+    -- Not "working tree clean": there may be any number of changes.
+    lines = { "Could not read the status (R tries again):" }
+    vim.list_extend(lines, vim.split(S.failure, "\n", { plain = true }))
+    hls = { { line = 0, col_start = 0, col_end = -1, group = "GitsuitePanelConflict" } }
+  end
   S.items = items
   put_lines(S.files, lines)
   api.nvim_buf_clear_namespace(S.files.bufnr, NS, 0, -1)
@@ -275,8 +282,11 @@ function M.refresh()
     local status, branch, counts, gitdir = res[1], res[2], res[3], gitq.line(res[4])
     if status.code ~= 0 then
       S.by = { conflicts = {}, staged = {}, unstaged = {}, untracked = {} }
-      notify.error(gitq.failure(status, vim.trim(status.stderr or "git status failed")))
+      local why = vim.trim(status.stderr or "")
+      S.failure = gitq.failure(status, why ~= "" and why or "git status failed")
+      notify.error(S.failure)
     else
+      S.failure = nil
       S.by = model.entries(require("lib.nvim.git").parse_status(status.stdout or ""))
     end
     S.op = gitdir and model.operation(ops.probe(gitdir)) or nil
