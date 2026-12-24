@@ -93,6 +93,7 @@ local worktrees = require("gitsuite.features.dashboard.worktrees")
 local progress = require("gitsuite.util.progress")
 local notify = require("gitsuite.util.notify").notify
 local notify_success = require("gitsuite.util.notify").success
+local overwrite = require("gitsuite.util.overwrite")
 
 ---In-flight row actions, keyed by absolute path -> verb ("push", "pull", ...).
 ---Rendered in place of the row's state so a slow push isn't several seconds of
@@ -1613,7 +1614,32 @@ end
 
 ---@private
 ---@internal
----Writes `lines` to a path asked for, defaulting to a file under the cache directory.
+---Writes `lines` to `target` and says so; asks first when a file is there (`gitsuite.util.overwrite`).
+---@param target string
+---@param lines string[]
+---@param opts { force?: boolean, how?: string, unprompted?: boolean }
+---@return nil
+local function _write_file(target, lines, opts)
+  local body = table.concat(lines, "\n")
+  overwrite.guard(target, {
+    what = "dashboard",
+    force = opts.force,
+    how = opts.how,
+    unprompted = opts.unprompted,
+  }, function(path)
+    local ok, err = write_to_file(path, body)
+    if ok then
+      notify("Dashboard written to " .. path, 2)
+    else
+      notify("Failed to write dashboard: " .. tostring(err), 4)
+    end
+  end)
+end
+
+---@private
+---@internal
+---Writes `lines` to a path asked for, defaulting to a file under the cache directory. A file that is
+---already there is replaced only after a question (the default one is the plugin's own: without).
 ---@param lines string[]
 ---@param id string Report id, for the default file name
 ---@return nil
@@ -1623,13 +1649,7 @@ local function _export_to_file(lines, id)
     { prompt = "Export to file: ", default = default, completion = "file" },
     function(input)
       if not input or input == "" then return end
-      local target = expand_path(input)
-      local ok, err = write_to_file(target, table.concat(lines, "\n"))
-      if ok then
-        notify("Dashboard written to " .. target, 2)
-      else
-        notify("Failed to write dashboard: " .. tostring(err), 4)
-      end
+      _write_file(expand_path(input), lines, { force = input == default })
     end
   )
 end
@@ -2816,18 +2836,20 @@ end
 
 ---@private
 ---@internal
----Writes the raw dashboard table to a file (custom path, or a default under stdpath("cache")).
+---Writes the raw dashboard table to a file (custom path, or a default under stdpath("cache")). A custom
+---path that is already there is replaced only after a question, or with `force`.
 ---@param lines string[]
 ---@param path string|nil
+---@param force boolean|nil
 ---@return nil
-local function show_path(lines, path)
-  local target = (path and path ~= "") and expand_path(path) or DEFAULT_PATH_OUT
-  local ok, err = write_to_file(target, table.concat(lines, "\n"))
-  if ok then
-    notify("Dashboard written to " .. target, 2)
-  else
-    notify("Failed to write dashboard: " .. tostring(err), 4)
-  end
+local function show_path(lines, path, force)
+  local custom = path ~= nil and path ~= ""
+  -- The question comes when the scan is through, not at the user's key press.
+  _write_file(custom and expand_path(path) or DEFAULT_PATH_OUT, lines, {
+    force = force or not custom,
+    how = "use :Git! dashboard ...",
+    unprompted = true,
+  })
 end
 
 ---How many fetches in a row may fail, with none through, before fetch on open
@@ -2933,11 +2955,14 @@ end
 
 ---Renders `records` and displays them via the requested output backend.
 ---@param records RepoDashboardRecord[]
----@param opts? { output?: GitSuiteDashboardOutputMode, path?: string, dir?: string, pages?: table[], page_index?: integer, on_switch_page?: fun(page: table, on_done: fun(records: RepoDashboardRecord[], errors: string[])), reread_since?: integer }
+---@param opts? { output?: GitSuiteDashboardOutputMode, path?: string, dir?: string, pages?: table[], page_index?: integer, on_switch_page?: fun(page: table, on_done: fun(records: RepoDashboardRecord[], errors: string[])), reread_since?: integer, force?: boolean } `force`: replace an existing `path` without asking
 ---@return nil
 function M.show(records, opts)
   opts = opts or {}
   local mode = opts.output or "popup"
+  local force = opts.force
+  -- Said for this one call: `reopen()` replays the remembered opts.
+  if force then opts = vim.tbl_extend("force", opts, { force = false }) end
 
   -- Only reset the sort cycle for a genuinely new scan, so `reopen()` (which
   -- replays the cached records) doesn't silently undo the user's chosen order.
@@ -2974,7 +2999,7 @@ function M.show(records, opts)
   elseif mode == "clipboard" then
     show_clipboard(lines)
   elseif mode == "path" then
-    show_path(lines, opts.path)
+    show_path(lines, opts.path, force)
   else
     notify("Unknown dashboard output mode: " .. tostring(mode), 4)
   end

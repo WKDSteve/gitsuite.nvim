@@ -132,6 +132,11 @@ without repositories) the window stays and says why, names the root and how
 to set one; `a` searches a few usual places (`~/repos`, `~/src`, ..., on
 Windows also `<drive>:/repos` on local fixed drives; `dashboard.autoscan`)
 and suggests a root, which `1`-`9`/`<CR>`/`A` take over for the session.
+                                                        *gitsuite-overwrite*
+`:Git dashboard --out=path --to={file}` and the file typed
+after `E` in the dashboard: a file that already exists is replaced only after
+a question. `:Git! dashboard ...` does not ask.
+Without a UI the existing file is kept, and the message names it.
 See docs/BINDINGS.md for the full key table, docs/configuration.md for
 `dashboard.*`, and docs/scope.md for why this one scope is different.
 
