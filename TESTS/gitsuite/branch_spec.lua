@@ -252,6 +252,29 @@ describe("gitsuite.features.branch", function()
     end
   )
 
+  --- Choose `choice` in the select of a real switch(), then wait for git.
+  ---@param choice string
+  ---@param before_answer fun()|nil runs while the select is open
+  local function switch_to(choice, before_answer)
+    local offered
+    vim.ui.select = function(items, _, on_choice)
+      offered = items
+      if before_answer then before_answer() end
+      on_choice(choice)
+    end
+    branch.switch()
+    assert(vim.wait(10000, require("gitsuite.util.gitq").idle, 10), "git still busy")
+    return offered
+  end
+
+  it("switch() to a branch a tag shares its name with stays on the branch", function()
+    git_in_repo({ "tag", "other" })
+    local offered = switch_to("other")
+    assert.is_true(vim.tbl_contains(offered, "other"), vim.inspect(offered))
+    local head = vim.system({ "git", "-C", repo, "symbolic-ref", "HEAD" }, { text = true }):wait()
+    assert.equals("refs/heads/other", vim.trim(head.stdout), head.stderr)
+  end)
+
   describe("checkout() + sessions.nvim (GS-24, opt-in)", function()
     local config = require("gitsuite.config")
 
