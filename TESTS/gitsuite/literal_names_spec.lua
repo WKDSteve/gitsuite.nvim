@@ -604,4 +604,57 @@ describe("a folder called $NAME", function()
       assert.same({ dollar .. "/clone" }, dirs_of(base .. "/$" .. TWICE))
     end)
   end)
+
+  describe("--to", function()
+    local G = dofile(dir_of_spec .. "spec_guard.lua")()
+    G.install({
+      { "gitsuite.util.notify", "notify", "info", "error" },
+      { "gitsuite.features.dashboard.status", "scan" },
+      { "gitsuite.features.plugins", "report" },
+    })
+
+    before_each(function()
+      local notify = require("gitsuite.util.notify")
+      notify.notify, notify.info, notify.error = function() end, function() end, function() end
+      vim.uv.chdir(base)
+      register()
+    end)
+
+    ---@param command string
+    local function writes_where_named(command)
+      vim.cmd(command .. " --to=" .. NAME .. "/out.txt")
+      assert.is_true(exists(val .. "/out.txt"), "$NAME is resolved")
+      assert.is_false(exists(dollar .. "/out.txt"))
+      vim.fn.delete(val .. "/out.txt")
+      vim.cmd(command .. " --to=$" .. TWICE .. "/out.txt")
+      assert.is_true(exists(dollar .. "/out.txt"), "once")
+      assert.is_false(exists(val .. "/out.txt"))
+    end
+
+    it("of the dashboard resolves $NAME, once", function()
+      require("gitsuite.features.dashboard.status").scan = function(_, on_done)
+        on_done({
+          {
+            name = "alpha",
+            path = "/r",
+            branch = "main",
+            ahead = 0,
+            behind = 0,
+            has_upstream = true,
+            dirty = 0,
+            state = "clean",
+            last_commit = 1000,
+          },
+        }, {})
+      end
+      writes_where_named("Git dashboard --out=path")
+    end)
+
+    it("of the plugins report resolves $NAME, once", function()
+      require("gitsuite.features.plugins").report = function(opts)
+        require("gitsuite.features.plugins.view").show_markdown({ "x" }, "id", opts.out, opts.to)
+      end
+      writes_where_named("Git plugins report")
+    end)
+  end)
 end)

@@ -2839,13 +2839,13 @@ end
 ---Writes the raw dashboard table to a file (custom path, or a default under stdpath("cache")). A custom
 ---path that is already there is replaced only after a question, or with `force`.
 ---@param lines string[]
----@param path string|nil
+---@param path string|nil expanded already (the `PATH` type of `--to`)
 ---@param force boolean|nil
 ---@return nil
 local function show_path(lines, path, force)
   local custom = path ~= nil and path ~= ""
   -- The question comes when the scan is through, not at the user's key press.
-  _write_file(custom and expand_path(path) or DEFAULT_PATH_OUT, lines, {
+  _write_file(custom and path or DEFAULT_PATH_OUT, lines, {
     force = force or not custom,
     how = "use :Git! dashboard ...",
     unprompted = true,
