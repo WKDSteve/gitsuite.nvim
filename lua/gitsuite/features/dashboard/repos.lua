@@ -105,7 +105,7 @@ function M.resolve_group_repos(entries, existing)
   ---@type table<string, boolean>
   local seen = {}
   for _, p in ipairs(existing or {}) do
-    seen[util.comparison_key(p)] = true
+    seen[util.literal_key(p)] = true
   end
 
   ---@type string[]

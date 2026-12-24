@@ -34,7 +34,7 @@
 local json = require("lib.nvim.fs.json")
 local normalize_path = require("gitsuite.features.dashboard.repos").normalize_path
 -- For what `removed` holds: a row's real path, in which `$NAME` is a name.
-local comparison_key = require("gitsuite.util.repos").comparison_key
+local literal_key = require("gitsuite.util.repos").literal_key
 
 ---@class GitSuiteDashboardPagesState
 local M = {}
@@ -79,7 +79,7 @@ function M.apply(key, static_paths)
   ---@type table<string, boolean>
   local removed = {}
   for _, p in ipairs(e.removed) do
-    removed[comparison_key(p)] = true
+    removed[literal_key(p)] = true
   end
 
   local out = {}
@@ -133,7 +133,7 @@ end
 function M.remove(key, remove_path)
   local data = load()
   local e = entry(data, key)
-  local norm = comparison_key(remove_path)
+  local norm = literal_key(remove_path)
 
   for i, p in ipairs(e.added) do
     if normalize_path(p) == norm then
@@ -142,7 +142,7 @@ function M.remove(key, remove_path)
     end
   end
   for _, p in ipairs(e.removed) do
-    if comparison_key(p) == norm then return true end
+    if literal_key(p) == norm then return true end
   end
   e.removed[#e.removed + 1] = remove_path
   return save(data)
