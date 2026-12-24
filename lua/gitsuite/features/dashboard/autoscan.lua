@@ -181,44 +181,56 @@ function M.scan(opts, on_done)
     end
   end
 
-  ---@param item { path: string, level: integer }
-  local function read_dir(item)
+  -- The directory being read, open across slices: one folder with thousands of
+  -- folders in it takes many slices of its own (every child is looked at).
+  ---@type { path: string, level: integer, handle: uv.uv_fs_t }|nil
+  local open
+
+  ---Opens the next directory of the queue.
+  local function open_dir()
+    local item = queue[head]
+    queue[head] = nil
+    head = head + 1
     result.dirs = result.dirs + 1
     local handle = uv.fs_scandir(item.path)
-    if not handle then return end
-    while true do
-      local name, typ = uv.fs_scandir_next(handle)
-      if not name then break end
-      if not typ then
-        local st = uv.fs_lstat(item.path .. "/" .. name)
-        typ = st and st.type or nil
-      end
-      -- "link" covers symlinks and junctions: never followed.
-      if typ == "directory" and not skipped(name) then
-        local child = item.path .. "/" .. name
-        local key = key_of(child)
-        if not seen[key] then
-          seen[key] = true
-          if util.is_git_repo(child) then
-            result.repos[#result.repos + 1] = child
-          elseif item.level + 1 < depth then
-            push({ path = child, level = item.level + 1 })
-          end
-        end
-      end
+    if handle then open = { path = item.path, level = item.level, handle = handle } end
+  end
+
+  ---Looks at the next entry of the open directory; closes it after the last.
+  local function read_entry()
+    local dir = open --[[@as { path: string, level: integer, handle: uv.uv_fs_t }]]
+    local name, typ = uv.fs_scandir_next(dir.handle)
+    if not name then
+      open = nil
+      return
+    end
+    if not typ then
+      local st = uv.fs_lstat(dir.path .. "/" .. name)
+      typ = st and st.type or nil
+    end
+    -- "link" covers symlinks and junctions: never followed.
+    if typ ~= "directory" or skipped(name) then return end
+    local child = dir.path .. "/" .. name
+    local key = key_of(child)
+    if seen[key] then return end
+    seen[key] = true
+    if util.is_git_repo(child) then
+      result.repos[#result.repos + 1] = child
+    elseif dir.level + 1 < depth then
+      push({ path = child, level = dir.level + 1 })
     end
   end
 
   local function slice()
     if cancelled then return end
     local slice_start = uv.hrtime()
-    while head <= tail do
+    while open or head <= tail do
       local now = uv.hrtime()
       if (now - started) / 1e6 >= timeout_ms then
         result.truncated = "timeout"
         break
       end
-      if result.dirs >= max_dirs then
+      if not open and result.dirs >= max_dirs then
         result.truncated = "limit"
         break
       end
@@ -226,9 +238,11 @@ function M.scan(opts, on_done)
         vim.schedule(slice)
         return
       end
-      read_dir(queue[head])
-      queue[head] = nil
-      head = head + 1
+      if open then
+        read_entry()
+      else
+        open_dir()
+      end
     end
     on_done(result)
   end

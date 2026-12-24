@@ -271,6 +271,65 @@ describe("gitsuite.features.dashboard.autoscan", function()
     end)
   end)
 
+  describe("scan of one folder with many folders in it", function()
+    local root, stat, looked
+
+    before_each(function()
+      root = vim.fs.normalize(vim.fn.tempname()) .. "-autoscan-wide"
+      for i = 1, 100 do
+        vim.fn.mkdir(("%s/d%03d"):format(root, i), "p")
+      end
+      looked = 0
+      -- A slow disk: two milliseconds for every folder looked at.
+      stat = uv.fs_stat
+      uv.fs_stat = function(path, ...)
+        if type(path) == "string" and vim.endswith(path, "/.git") then
+          looked = looked + 1
+          local till = uv.hrtime() + 2e6
+          while uv.hrtime() < till do
+          end
+        end
+        return stat(path, ...)
+      end
+    end)
+
+    after_each(function()
+      uv.fs_stat = stat
+      pcall(vim.fn.delete, root, "rf")
+    end)
+
+    it("yields to the editor while it reads the folder", function()
+      local done, before, most = false, 0, 0
+      -- Runs between the slices: how many folders were looked at since the last turn.
+      local function turn()
+        most = math.max(most, looked - before)
+        before = looked
+        if not done then vim.schedule(turn) end
+      end
+      autoscan.scan({ roots = { root }, timeout_ms = 60000 }, function()
+        done = true
+      end)
+      vim.schedule(turn)
+      assert.is_true(vim.wait(WAIT_MS, function()
+        return done
+      end, 10))
+      assert.is_true(looked >= 100, "every folder was looked at: " .. looked)
+      assert.is_true(most <= 10, most .. " folders in one go")
+    end)
+
+    it("the time limit holds inside the folder", function()
+      local result
+      autoscan.scan({ roots = { root }, timeout_ms = 40 }, function(r)
+        result = r
+      end)
+      assert.is_true(vim.wait(WAIT_MS, function()
+        return result ~= nil
+      end, 10))
+      assert.equals("timeout", result.truncated)
+      assert.is_true(looked < 100, looked .. " folders after the time was up")
+    end)
+  end)
+
   describe("locations", function()
     it("the built-in list names the usual folders below home", function()
       local list = autoscan.default_locations()
