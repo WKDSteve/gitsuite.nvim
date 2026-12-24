@@ -442,6 +442,82 @@ describe("gitsuite.features.hooks", function()
       assert.equals("installed", res["large-files"].status, "bash with options is a shell")
     end)
 
+    it("@spawn a write that fails keeps the hook as it was, and is reported", function()
+      if vim.fn.has("win32") == 1 then
+        print("n/a  no file size limit to run out of on Windows")
+        return
+      end
+      local repo = husky_repo("v15")
+      local file = repo .. "/.husky/commit-msg"
+      local mine = "#!/bin/sh\n" .. ("echo a check of my own\n"):rep(200)
+      write_file(file, mine)
+      vim.uv.fs_chmod(file, tonumber("755", 8))
+      -- A second one with another hard link, just small enough to be written back.
+      local linked = "#!/bin/sh\n" .. ("echo 23456789\n"):rep(68)
+      write_file(repo .. "/.husky/pre-commit", linked)
+      assert(vim.uv.fs_link(repo .. "/.husky/pre-commit", base .. "/linked"))
+      local child = base .. "/child.lua"
+      write_file(
+        child,
+        ([[
+vim.o.runtimepath = %q
+local res = require("gitsuite.features.hooks").install(%q, nil, { into_versioned = true })
+for _, r in ipairs(res) do
+  io.stdout:write(r.status, " ", r.message, "\n")
+end
+]]):format(vim.o.runtimepath, repo)
+      )
+      -- A file may not grow beyond 1 KB in this process, as on a disk that is full.
+      local out = vim
+        .system({
+          "bash",
+          "-c",
+          'trap "" XFSZ; ulimit -f 1; exec "$@"',
+          "bash",
+          vim.v.progpath,
+          "-n",
+          "-i",
+          "NONE",
+          "--headless",
+          "-u",
+          "NONE",
+          "-l",
+          child,
+        }, { text = true })
+        :wait(20000)
+      assert.equals(mine, read(file), "the hook is whole: " .. out.stdout .. out.stderr)
+      assert.equals(linked, read(repo .. "/.husky/pre-commit"))
+      local _, errors = out.stdout:gsub("error cannot write", "")
+      assert.equals(2, errors, out.stdout .. out.stderr)
+      assert.same(
+        { "commit-msg", "pre-commit" },
+        vim.fn.readdir(repo .. "/.husky"),
+        "nothing is left behind"
+      )
+
+      local res = by_id(hooks.install(repo, { "no-claude-trailer" }, { into_versioned = true }))
+      assert.equals("installed", res["no-claude-trailer"].status)
+      assert.equals(tonumber("755", 8), vim.uv.fs_stat(file).mode % 512, "still executable")
+    end)
+
+    it("does not replace a read-only hook, and keeps the other hard links in step", function()
+      if vim.fn.has("win32") == 1 then
+        print("n/a  POSIX file modes and links")
+        return
+      end
+      local repo = husky_repo("v16")
+      local mine = "#!/bin/sh\necho mine\n"
+      write_file(repo .. "/.husky/commit-msg", mine)
+      vim.uv.fs_chmod(repo .. "/.husky/commit-msg", tonumber("555", 8))
+      write_file(repo .. "/.husky/pre-commit", mine)
+      assert(vim.uv.fs_link(repo .. "/.husky/pre-commit", base .. "/linked"))
+      local res = by_id(hooks.install(repo, nil, { into_versioned = true }))
+      assert.equals("error", res["no-claude-trailer"].status)
+      assert.equals(mine, read(repo .. "/.husky/commit-msg"))
+      assert.equals("installed", res["large-files"].status, res["large-files"].message)
+      assert.equals(read(repo .. "/.husky/pre-commit"), read(base .. "/linked"))
+    end)
+
     it("never writes through a symlinked hook file", function()
       local repo = husky_repo("v10")
       local target = base .. "/outside-rc"
