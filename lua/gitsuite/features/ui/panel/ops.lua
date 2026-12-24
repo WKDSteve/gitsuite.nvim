@@ -93,6 +93,14 @@ function M.probe(gitdir)
   end
 end
 
+--- For a call whose pathspecs are patterns on purpose: what a shell may have switched off.
+local PATTERNS_ON = {
+  GIT_LITERAL_PATHSPECS = "0",
+  GIT_GLOB_PATHSPECS = "0",
+  GIT_NOGLOB_PATHSPECS = "0",
+  GIT_ICASE_PATHSPECS = "0",
+}
+
 ---@param paths string[]
 ---@return string
 local function listed(paths)
@@ -107,6 +115,65 @@ end
 local function output_of(res, fallback)
   local text = vim.trim(((res.stderr or "") .. "\n" .. (res.stdout or "")))
   return text ~= "" and text or fallback
+end
+
+--- Whether the work-tree file still holds a conflict marker: a line that starts with a run of at
+--- least seven `<`, `|` or `>` (git's own check looks for the same). Not a line of `=` alone, which
+--- is a heading in Markdown. A side that was deleted, a binary file, a link and a submodule have none.
+---@param path string absolute
+---@return boolean
+local function has_markers(path)
+  local stat = vim.uv.fs_lstat(path)
+  if not stat or stat.type ~= "file" then return false end
+  local fd = io.open(path, "rb")
+  if not fd then return false end
+  local text = "\n" .. (fd:read("*a") or "") .. "\n"
+  fd:close()
+  for _, ch in ipairs({ "<", "|", ">" }) do
+    if text:find("\n" .. ch:rep(7) .. ch .. "*%s") then return true end
+  end
+  return false
+end
+
+--- Stage every change of the work tree but the unmerged files that still hold conflict markers:
+--- staging one marks it resolved. What is unmerged is asked of git now, not taken from the panel.
+---@param root string
+---@param on_done fun(ok: boolean)
+function M.stage_all(root, on_done)
+  local function finish(ok, err)
+    if not ok then notify.error(err or "git add failed") end
+    on_done(ok)
+  end
+  git.run_async({ "ls-files", "-u", "-z" }, { dir = root, read_only = true }, function(res)
+    if not res.ok then return finish(false, output_of(res, "git ls-files failed")) end
+    local marked, seen = {}, {}
+    for path in (res.stdout or ""):gmatch("%x+ %x+ %d\t(%Z+)") do
+      if not seen[path] and has_markers(root .. "/" .. path) then marked[#marked + 1] = path end
+      seen[path] = true
+    end
+    if #marked == 0 then return git.stage_async({ "." }, { dir = root }, finish) end
+    -- On stdin: hundreds of names do not fit a Windows command line.
+    local specs = { "." }
+    for _, path in ipairs(marked) do
+      specs[#specs + 1] = ":(top,exclude,literal)" .. path
+    end
+    git.run_async(
+      { "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul" },
+      { dir = root, env = PATTERNS_ON, input = table.concat(specs, "\0") .. "\0" },
+      function(add)
+        if add.ok then
+          notify.warn(
+            ("Left out %d file%s with conflict markers (s stages a file anyway):\n%s"):format(
+              #marked,
+              #marked == 1 and "" or "s",
+              listed(marked)
+            )
+          )
+        end
+        finish(add.ok == true, output_of(add, "git add failed"))
+      end
+    )
+  end)
 end
 
 --- Continue `op` once no file is unmerged. A staged change with a conflict

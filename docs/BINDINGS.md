@@ -199,7 +199,7 @@ which also builds the legend in the bottom border and the `?` list.
 | `s` | n, x | Stage the file under the cursor, every file of a section (cursor on its header, also folded) or the files of a Visual selection. A conflicted file is staged as resolved |
 | `u` | n, x | Unstage the same way (only staged files; the others are named and left alone) |
 | `x` | n, x | Discard the same way, after a confirmation that names the files: an unstaged change goes back to the index, a staged one back to `HEAD` (a newly added file is deleted; an unstaged change of the same file is lost too, and the question says so), an untracked file is deleted. A conflict is not discarded: resolve it with `:Git conflict ours\|theirs\|both` |
-| `a` | n | Stage every change of the work tree |
+| `a` | n | Stage every change of the work tree. A conflicted file that still has conflict markers in it is left out and named (`s` stages it anyway); one without markers (resolved, deleted on one side, binary) is staged as resolved |
 | `c` | n | Commit what is staged: opens the [commit buffer](#commit-buffer) |
 | `A` | n | Amend the last commit: the commit buffer with its message filled in; the staged changes are added to it |
 | `m` | n | Continue or abort the merge, rebase, cherry-pick or revert that stopped (shown in the legend only then). Continue first checks that no file is unmerged (else it names them) and asks before it goes on when something staged still has a conflict marker (`git diff --cached --check`; a file may hold such lines on purpose), then runs `git <op> --continue` with the message git prepared; Abort asks again before `git <op> --abort` |
