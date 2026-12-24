@@ -88,7 +88,11 @@ end
 function M.changelog(dir)
   if type(dir) ~= "string" or vim.fn.isdirectory(dir) ~= 1 then return nil end
   local found = {}
-  for name, kind in vim.fs.dir(dir) do
+  -- (not `vim.fs.dir`: it expands a `$NAME` in `dir`)
+  local handle = vim.uv.fs_scandir(dir)
+  while handle do
+    local name, kind = vim.uv.fs_scandir_next(handle)
+    if not name then break end
     if kind == "file" then found[name:lower()] = name end
   end
   for _, want in ipairs(M.CHANGELOG_NAMES) do

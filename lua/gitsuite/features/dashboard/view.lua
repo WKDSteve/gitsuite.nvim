@@ -84,6 +84,7 @@ local write_to_file = require("lib.nvim.fs.write.to_file")
 local expand_path = require("lib.nvim.cross.fs.expand_path")
 local repo_actions = require("gitsuite.features.dashboard.actions")
 local comparison_key = require("gitsuite.util.repos").comparison_key
+local literal = require("gitsuite.util.literal")
 local dashboard_one = require("gitsuite.features.dashboard.status").dashboard_one
 local repo_state = require("gitsuite.features.dashboard.repo_state")
 local traffic = require("gitsuite.integrations.github_stats")
@@ -727,7 +728,7 @@ end
 ---@return nil
 local function _open_repo_path(path, before_open)
   if before_open then before_open() end
-  vim.cmd.edit(vim.fn.fnameescape(path))
+  literal.ex("edit", path)
 
   -- Bound explicitly rather than via a BufWinLeave autocmd: navigating away
   -- with `:edit other` would also fire that, and silently resurrecting the

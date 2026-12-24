@@ -613,7 +613,7 @@ local function open_file(keep)
     return
   end
   if keep then
-    vim.cmd.badd(vim.fn.fnameescape(path))
+    literal.ex("badd", path)
     notify.info(("Added %s to the buffer list"):format(item.entry.path))
     return
   end
@@ -622,9 +622,9 @@ local function open_file(keep)
   M.close()
   if win then
     api.nvim_set_current_win(win)
-    vim.cmd.edit(vim.fn.fnameescape(path))
+    literal.ex("edit", path)
   else
-    vim.cmd.split(vim.fn.fnameescape(path))
+    literal.ex("split", path)
   end
   if conflicted and require("gitsuite.config").get().features.conflict then
     -- A buffer loaded before gets no BufReadPost, so the conflict keys are bound here.
