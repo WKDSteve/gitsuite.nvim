@@ -279,6 +279,10 @@ function M.choose(keep)
       end,
     }, function(choice)
       if not choice then return end -- cancelled (<Esc>): leave the buffer untouched
+      if not vim.api.nvim_buf_is_valid(bufnr) then
+        notify.warn("conflict: the buffer is gone -- nothing changed")
+        return
+      end
       resolve_concrete(bufnr, reconstruct_from_separator(region, choice), keep)
     end)
     return
