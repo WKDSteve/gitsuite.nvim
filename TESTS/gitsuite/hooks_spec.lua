@@ -549,6 +549,34 @@ end
       assert.truthy(vim.endswith(text, "# gitsuite-hook: no-claude-trailer\n" .. tail), text)
     end)
 
+    it(
+      "a line that only mentions the marker is the user's: kept by install and uninstall",
+      function()
+        local repo = husky_repo("v18")
+        local file = repo .. "/.husky/commit-msg"
+        local mine = "#!/bin/sh\necho checked # like # gitsuite-hook: no-claude-trailer\n"
+        write_file(file, mine)
+        local ids, flag = { "no-claude-trailer" }, { into_versioned = true }
+        assert.equals("manual", hooks.inspect(repo).versioned[1].state)
+        assert.equals("absent", by_id(hooks.uninstall(repo, ids, flag))["no-claude-trailer"].status)
+        assert.equals(mine, read(file))
+        assert.equals(
+          "installed",
+          by_id(hooks.install(repo, ids, flag))["no-claude-trailer"].status
+        )
+        assert.truthy(vim.startswith(read(file), mine), read(file))
+        assert.equals(
+          "unchanged",
+          by_id(hooks.install(repo, ids, flag))["no-claude-trailer"].status
+        )
+        assert.equals(
+          "removed",
+          by_id(hooks.uninstall(repo, ids, flag))["no-claude-trailer"].status
+        )
+        assert.equals(mine, read(file))
+      end
+    )
+
     it("never writes through a symlinked hook file", function()
       local repo = husky_repo("v10")
       local target = base .. "/outside-rc"
