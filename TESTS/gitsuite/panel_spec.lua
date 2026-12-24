@@ -525,8 +525,12 @@ describe("gitsuite.features.ui.panel", function()
     notify.warn = function(msg)
       said = msg
     end
+    -- Set in a user's shell, it would switch the pattern off that leaves the files out.
+    local inherited = vim.env.GIT_LITERAL_PATHSPECS
+    vim.env.GIT_LITERAL_PATHSPECS = "1"
     panel.stage_all()
     wait_idle()
+    vim.env.GIT_LITERAL_PATHSPECS = inherited
     notify.warn = real
     local unmerged = {}
     for _, e in ipairs(panel.state().by.conflicts) do
