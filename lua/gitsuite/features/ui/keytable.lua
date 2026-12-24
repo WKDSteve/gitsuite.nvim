@@ -8,12 +8,101 @@ local api = vim.api
 local M = {}
 
 ---@class Gitsuite.Ui.Key
----@field keys string[] left-hand sides
+---@field id? string action name, what `setup()` overrides the keys by
+---@field keys string[] left-hand sides (the defaults, until `resolve`)
 ---@field label? string footer text, `"<key> <words>"`; no label: only in `?`
 ---@field when? fun(): boolean the footer shows the label only while it holds
 ---@field desc string
 ---@field run fun()
 ---@field visual? fun() the same key in Visual mode
+
+---@type table<string, { keys: Gitsuite.Ui.Key[], user: any, out: Gitsuite.Ui.Key[] }>
+local resolved = {}
+
+--- Say two actions that ended on one key, and an action on a key in `reserved`:
+--- only one of them can work.
+---@param keys Gitsuite.Ui.Key[] resolved
+---@param surface string
+---@param reserved table<string, string> lhs -> what it does already
+local function report_conflicts(keys, surface, reserved)
+  local order, by_key = {}, {}
+  for lhs, what in pairs(reserved) do
+    by_key[vim.keycode(lhs)] = { key = lhs, actions = {}, reserved = what }
+  end
+  for _, k in ipairs(keys) do
+    for _, lhs in ipairs(k.keys) do
+      -- `<C-l>` and `<C-L>` are one key
+      local code = vim.keycode(lhs)
+      local at = by_key[code]
+      if not at then
+        at = { key = lhs, actions = {} }
+        by_key[code] = at
+      end
+      if at.actions[#at.actions] ~= k.id then
+        at.actions[#at.actions + 1] = k.id
+        if #at.actions == (at.reserved and 1 or 2) then order[#order + 1] = at end
+      end
+    end
+  end
+  for _, at in ipairs(order) do
+    local who = table.concat(at.actions, ", ")
+    local text = at.reserved
+        and ("%s.keymaps: %s takes the key %s, which %s"):format(surface, who, at.key, at.reserved)
+      or ("%s.keymaps: %s share the key %s; only the one bound last works"):format(
+        surface,
+        who,
+        at.key
+      )
+    require("gitsuite.util.notify").warn(text .. " -- give it another key, or false")
+  end
+end
+
+--- The table with the keys `setup()` gave its actions: `user[id]` is a key, a
+--- list of keys or `false` (no key), `user == false` unbinds every action. The
+--- reading of those values, and the report of a name that is no action, are
+--- those of `lib.nvim.bindings.keymap`. A footer label follows its key.
+---@param keys Gitsuite.Ui.Key[] every entry with an `id`
+---@param surface "panel"|"dashboard"
+---@param user table|false|nil `<surface>.keymaps`
+---@param reserved? table<string, string> keys the window uses itself
+---@return Gitsuite.Ui.Key[]
+function M.resolve(keys, surface, user, reserved)
+  local hit = resolved[surface]
+  if hit and hit.keys == keys and vim.deep_equal(hit.user, user) then return hit.out end
+
+  local actions, order = {}, {}
+  for _, k in ipairs(keys) do
+    actions[k.id] = { default = k.keys, rhs = k.run, desc = k.desc }
+    order[#order + 1] = k.id
+  end
+  local records = require("lib.nvim.bindings.keymap").register(
+    "gitsuite",
+    { actions = actions, order = order },
+    user or nil,
+    { surface = surface, bind = false }
+  )
+  local off = user == false
+    or (type(user) == "table" and (user.preset == false or user.enable == false))
+  local lhs = {}
+  for _, record in ipairs(records) do
+    lhs[record.name] = lhs[record.name] or {}
+    if record.lhs and not off then table.insert(lhs[record.name], record.lhs) end
+  end
+
+  local out = {}
+  for i, k in ipairs(keys) do
+    local entry = vim.tbl_extend("force", {}, k)
+    entry.keys = lhs[k.id] or {}
+    if k.label and not vim.deep_equal(entry.keys, k.keys) then
+      local first = entry.keys[1]
+      entry.label = first and (first .. " " .. k.label:match("^%S+%s+(.*)$")) or nil
+    end
+    out[i] = entry
+  end
+  resolved[surface] = { keys = keys, user = vim.deepcopy(user), out = out }
+  report_conflicts(out, surface, reserved or {})
+  return out
+end
 
 --- The footer chunks: the labels whose `when` holds, key and words in two
 --- highlight groups.
@@ -42,8 +131,11 @@ function M.help_lines(keys, heading)
   local rows, widest = {}, 0
   for _, k in ipairs(keys) do
     local lhs = table.concat(k.keys, " ")
-    rows[#rows + 1] = { lhs, k.desc .. (k.visual and " (also Visual)" or "") }
-    widest = math.max(widest, vim.fn.strdisplaywidth(lhs))
+    -- an action whose key was switched off is not one of the keys
+    if lhs ~= "" then
+      rows[#rows + 1] = { lhs, k.desc .. (k.visual and " (also Visual)" or "") }
+      widest = math.max(widest, vim.fn.strdisplaywidth(lhs))
+    end
   end
   local lines = { "", " " .. heading, "" }
   for _, r in ipairs(rows) do

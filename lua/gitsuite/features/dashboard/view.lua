@@ -970,6 +970,10 @@ end
 ---@type fun(width: integer, quit?: boolean): { [1]: string, [2]: string }[], integer
 local _legend_chunks
 
+---Forward declaration: `ROW_KEYMAPS` with the keys of `dashboard.keymaps`.
+---@type fun(): DashboardRowKeymap[]
+local _row_keys
+
 ---@private
 ---@internal
 ---Resizes a floating window to fit `lines` and re-centers it, exactly as
@@ -1729,6 +1733,7 @@ end
 
 ---One interactive binding on a dashboard row.
 ---@class DashboardRowKeymap
+---@field id string Action name, what `dashboard.keymaps` overrides the keys by
 ---@field keys string[] Every lhs that triggers this action
 ---@field label? string Short "key desc" text for the winbar legend; omitted = listed only under `?`
 ---@field desc string Full description, used as the keymap's `desc`
@@ -1931,6 +1936,7 @@ local _show_keymap_help
 ---@type DashboardRowKeymap[]
 local ROW_KEYMAPS = {
   {
+    id = "open",
     keys = { "<CR>", "<2-LeftMouse>" },
     label = "<CR> Open",
     desc = "Open README.md (or browse files) of repository under cursor",
@@ -1940,6 +1946,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "mark",
     keys = { "m" },
     label = "m Mark",
     desc = "Toggle the mark on the repository under cursor (Visual: mark the selection)",
@@ -1966,6 +1973,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "mark_all",
     keys = { "M" },
     desc = "Mark every repository, or clear all marks when everything is marked",
     run = function(ctx)
@@ -1986,6 +1994,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "push",
     keys = { "p" },
     label = "p Push",
     desc = "Push the marked repositories, or the one under cursor when nothing is marked",
@@ -1994,6 +2003,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "pull",
     keys = { "P" },
     label = "P Pull",
     desc = "Pull the marked repositories, or the one under cursor when nothing is marked",
@@ -2002,6 +2012,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "fetch",
     keys = { "f" },
     label = "f Fetch",
     desc = "Fetch the marked repositories, or the one under cursor when nothing is marked",
@@ -2010,6 +2021,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "push_all",
     keys = { "gp" },
     desc = "Push the repositories ahead of their upstream, listing what cannot be pushed (marks ignored)",
     run = function(ctx)
@@ -2017,6 +2029,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "pull_all",
     keys = { "gP" },
     desc = "Pull the repositories behind their upstream, or every one (asks; marks ignored)",
     run = function(ctx)
@@ -2024,6 +2037,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "fetch_all",
     keys = { "gf" },
     desc = "Fetch every repository in the dashboard (marks ignored)",
     run = function(ctx)
@@ -2031,6 +2045,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "update_all",
     keys = { "gu" },
     desc = "Update every repository in the dashboard: fetch + ff-only pull (marks ignored)",
     run = function(ctx)
@@ -2038,6 +2053,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "sync_pending",
     keys = { "gs" },
     desc = "Sync only the repositories the current status shows ahead or behind, or only pull / only push them; no fetch of the rest (marks ignored)",
     run = function(ctx)
@@ -2045,6 +2061,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "sync_all",
     keys = { "gS" },
     desc = "Sync every repository in the dashboard: fetch, then pull those behind and push those ahead; diverged ones are only reported (marks ignored)",
     run = function(ctx)
@@ -2052,6 +2069,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "status",
     keys = { "S" },
     label = "S Status",
     desc = "Show full git status of repository under cursor",
@@ -2061,6 +2079,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "lazygit",
     keys = { "L" },
     label = "L Lazygit",
     desc = "Open lazygit for the repository under cursor",
@@ -2075,6 +2094,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "panel",
     keys = { "c" },
     desc = "Open the status panel (stage, unstage, discard) for the repository under cursor",
     run = function(ctx)
@@ -2088,6 +2108,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "sort",
     keys = { "s" },
     label = "s Sort",
     desc = "Cycle sort order (discovery / name / state / age)",
@@ -2108,6 +2129,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "reread",
     keys = { "r" },
     desc = "Re-read the repository under cursor",
     run = function(ctx)
@@ -2116,6 +2138,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "rescan",
     keys = { "R" },
     desc = "Re-scan the current dashboard page",
     run = function(ctx)
@@ -2123,6 +2146,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "next_page",
     keys = { "<C-l>", "<Right>" },
     label = "^L/→ Next",
     desc = "Switch to the next configured dashboard page (dashboard.groups)",
@@ -2131,6 +2155,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "prev_page",
     keys = { "<C-h>", "<Left>" },
     label = "^H/← Prev",
     desc = "Switch to the previous configured dashboard page (dashboard.groups)",
@@ -2139,6 +2164,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "add",
     keys = { "a" },
     label = "a Add",
     desc = "Add a repository or directory path to the current dashboard page",
@@ -2156,6 +2182,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "remove",
     keys = { "x" },
     label = "x Remove",
     desc = "Remove the repository under cursor from this dashboard page (never touches disk)",
@@ -2177,12 +2204,14 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "export",
     keys = { "E" },
     label = "E Export",
     desc = "Export a report (all, dirty, behind, ...) to the clipboard, a new buffer or a file",
     run = _export,
   },
   {
+    id = "yank",
     keys = { "y" },
     desc = "Yank the path of the repository under cursor",
     run = function(ctx)
@@ -2194,6 +2223,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "reveal",
     keys = { "T" },
     desc = "Show the repository under cursor in filetree.nvim (when installed)",
     run = function(ctx)
@@ -2202,6 +2232,7 @@ local ROW_KEYMAPS = {
     end,
   },
   {
+    id = "help",
     keys = { "?" },
     label = "? Keys",
     desc = "Show every key available in the dashboard",
@@ -2217,11 +2248,13 @@ local ROW_KEYMAPS = {
 ---stop it overflowing. Generated from `ROW_KEYMAPS`, so it cannot drift.
 ---@return nil
 _show_keymap_help = function()
-  local rows, widest = {}, 0
-  for _, entry in ipairs(ROW_KEYMAPS) do
+  local rows, widest = {}, 1
+  for _, entry in ipairs(_row_keys()) do
     local lhs = table.concat(entry.keys, ", ")
-    rows[#rows + 1] = { lhs = lhs, desc = entry.desc }
-    widest = math.max(widest, #lhs)
+    if lhs ~= "" then
+      rows[#rows + 1] = { lhs = lhs, desc = entry.desc }
+      widest = math.max(widest, #lhs)
+    end
   end
 
   local lines = { "", " Dashboard keys", "" }
@@ -2248,6 +2281,15 @@ _show_keymap_help = function()
   })
 end
 
+_row_keys = function()
+  return require("gitsuite.features.ui.keytable").resolve(
+    ROW_KEYMAPS,
+    "dashboard",
+    require("gitsuite.config").get().dashboard.keymaps,
+    { q = "closes the dashboard", ["<Esc>"] = "closes the popup" }
+  )
+end
+
 ---Separator between two legend entries, and its width in display cells.
 local LEGEND_SEP_W = 5
 
@@ -2272,7 +2314,7 @@ local QUIT_LABEL = "q Close"
 ---@return integer used Display width of the chunks
 _legend_chunks = function(width, quit)
   local labels = {}
-  for _, entry in ipairs(ROW_KEYMAPS) do
+  for _, entry in ipairs(_row_keys()) do
     if entry.label then labels[#labels + 1] = entry.label end
   end
   if #labels == 0 then return {}, 0 end
@@ -2421,17 +2463,16 @@ local WINBAR = "%!v:lua.require'gitsuite.features.dashboard.view'.header()"
 
 ---@private
 ---@internal
----Finds the `ROW_KEYMAPS` entry bound on `key` (its first lhs is enough --
----every entry's lhs set names one logical action). A lookup rather than a
+---Finds the entry of the action `id`, with the keys it has now. A lookup rather than a
 ---positional index into `ROW_KEYMAPS`, so reordering that table can never
 ---silently point a menu item at the wrong action.
----@param key string
+---@param id string
 ---@return DashboardRowKeymap
-local function _keymap_entry(key)
-  for _, entry in ipairs(ROW_KEYMAPS) do
-    if entry.keys[1] == key then return entry end
+local function _keymap_entry(id)
+  for _, entry in ipairs(_row_keys()) do
+    if entry.id == id then return entry end
   end
-  error("gitsuite dashboard context menu: no ROW_KEYMAPS entry for " .. key, 2)
+  error("gitsuite dashboard context menu: no ROW_KEYMAPS entry for " .. id, 2)
 end
 
 ---@private
@@ -2466,13 +2507,20 @@ end
 local function _context_menu_items(ctx)
   local out = {}
 
-  ---@param key string
+  ---@param id string
   ---@return fun(): nil
-  local function call(key)
-    local entry = _keymap_entry(key)
+  local function call(id)
+    local entry = _keymap_entry(id)
     return function()
       entry.run(ctx)
     end
+  end
+
+  --- The key the menu names beside an item: the configured one, none when off.
+  ---@param id string
+  ---@return string|nil
+  local function key(id)
+    return _keymap_entry(id).keys[1]
   end
 
   local marked = _marked_indices(ctx.records)
@@ -2480,9 +2528,9 @@ local function _context_menu_items(ctx)
     contextmenu.group(
       out,
       contextmenu.heading(("%d marked repositor%s"):format(#marked, #marked == 1 and "y" or "ies")),
-      contextmenu.entry(true, "Push", call("p"), "p"),
-      contextmenu.entry(true, "Pull", call("P"), "P"),
-      contextmenu.entry(true, "Fetch", call("f"), "f"),
+      contextmenu.entry(true, "Push", call("push"), key("push")),
+      contextmenu.entry(true, "Pull", call("pull"), key("pull")),
+      contextmenu.entry(true, "Fetch", call("fetch"), key("fetch")),
       -- Not `call("M")`: that key marks every row as long as one is unmarked.
       contextmenu.entry(true, "Clear marks", function()
         _mark_rows(ctx.records, 1, #ctx.records, false)
@@ -2498,18 +2546,28 @@ local function _context_menu_items(ctx)
       contextmenu.group(
         out,
         contextmenu.heading(record.name),
-        contextmenu.entry(true, "Open", call("<CR>"), "<CR>"),
+        contextmenu.entry(true, "Open", call("open"), key("open")),
         -- Soft dependency: left out entirely without filetree.nvim.
-        contextmenu.entry(_filetree_adapter() ~= nil, "Show in Filetree", call("T"), "T"),
-        contextmenu.entry(true, "Push", call("p"), busy or "p", busy_opts),
-        contextmenu.entry(true, "Pull", call("P"), busy or "P", busy_opts),
-        contextmenu.entry(true, "Fetch", call("f"), busy or "f", busy_opts),
-        contextmenu.entry(true, "Status", call("S"), "S"),
-        contextmenu.entry(true, "Lazygit", call("L"), "L"),
-        contextmenu.entry(true, "Re-read", call("r"), "r"),
-        contextmenu.entry(true, _marks[record.path] and "Unmark" or "Mark", call("m"), "m"),
-        contextmenu.entry(true, "Yank path", call("y"), "y"),
-        contextmenu.entry(true, "Remove from page", call("x"), "x")
+        contextmenu.entry(
+          _filetree_adapter() ~= nil,
+          "Show in Filetree",
+          call("reveal"),
+          key("reveal")
+        ),
+        contextmenu.entry(true, "Push", call("push"), busy or key("push"), busy_opts),
+        contextmenu.entry(true, "Pull", call("pull"), busy or key("pull"), busy_opts),
+        contextmenu.entry(true, "Fetch", call("fetch"), busy or key("fetch"), busy_opts),
+        contextmenu.entry(true, "Status", call("status"), key("status")),
+        contextmenu.entry(true, "Lazygit", call("lazygit"), key("lazygit")),
+        contextmenu.entry(true, "Re-read", call("reread"), key("reread")),
+        contextmenu.entry(
+          true,
+          _marks[record.path] and "Unmark" or "Mark",
+          call("mark"),
+          key("mark")
+        ),
+        contextmenu.entry(true, "Yank path", call("yank"), key("yank")),
+        contextmenu.entry(true, "Remove from page", call("remove"), key("remove"))
       )
     end
   end
@@ -2517,13 +2575,13 @@ local function _context_menu_items(ctx)
   contextmenu.group(
     out,
     contextmenu.heading("Whole dashboard"),
-    contextmenu.entry(#ctx.records > 0, "Fetch all", call("gf"), "gf"),
-    contextmenu.entry(#ctx.records > 0, "Pull all…", call("gP"), "gP"),
-    contextmenu.entry(#ctx.records > 0, "Push all", call("gp"), "gp"),
-    contextmenu.entry(#ctx.records > 0, "Update all", call("gu"), "gu"),
-    contextmenu.entry(#ctx.records > 0, "Sync pending", call("gs"), "gs"),
-    contextmenu.entry(#ctx.records > 0, "Sync all", call("gS"), "gS"),
-    contextmenu.entry(#ctx.records > 0, "Export…", call("E"), "E")
+    contextmenu.entry(#ctx.records > 0, "Fetch all", call("fetch_all"), key("fetch_all")),
+    contextmenu.entry(#ctx.records > 0, "Pull all…", call("pull_all"), key("pull_all")),
+    contextmenu.entry(#ctx.records > 0, "Push all", call("push_all"), key("push_all")),
+    contextmenu.entry(#ctx.records > 0, "Update all", call("update_all"), key("update_all")),
+    contextmenu.entry(#ctx.records > 0, "Sync pending", call("sync_pending"), key("sync_pending")),
+    contextmenu.entry(#ctx.records > 0, "Sync all", call("sync_all"), key("sync_all")),
+    contextmenu.entry(#ctx.records > 0, "Export…", call("export"), key("export"))
   )
 
   return out
@@ -2599,7 +2657,7 @@ local function _attach_row_keymaps(bufnr, records, before_open)
     end, { desc = "GitSuite dashboard: right-click context menu" })
   end
 
-  for _, entry in ipairs(ROW_KEYMAPS) do
+  for _, entry in ipairs(_row_keys()) do
     for _, lhs in ipairs(entry.keys) do
       map("n", lhs, function()
         entry.run(ctx)
@@ -2707,8 +2765,8 @@ end
 ---@return nil
 local function _attach_loading_keymaps(bufnr)
   local mo = { buffer = bufnr, nowait = true }
-  for _, entry in ipairs(ROW_KEYMAPS) do
-    if entry.keys[1] ~= "?" then
+  for _, entry in ipairs(_row_keys()) do
+    if entry.id ~= "help" then
       local function refuse()
         notify(
           ("Dashboard is still loading -- %s is available once the scan is through"):format(

@@ -109,6 +109,19 @@ only if the base section itself holds a `=======`-looking line (the
 `|||||||` marker otherwise tells the sides apart, and git keeps conflicts
 around an unchanged underline apart).
 
+                                                            *gitsuite-hooks*
+`:Git hooks {install|list|uninstall}` manages two prepared git hooks:
+`commit-msg` removes the `Co-Authored-By:` trailers of Claude (a person called
+Claude stays), `pre-commit` warns about staged files above 5 MB. `install` and
+`uninstall` take `--repo=<dir>` (default: the current buffer's repository),
+`--hook=no-claude-trailer|large-files`, `--all` (every repository of
+`dashboard.base_dir`) and `--into-versioned`; `list` takes `--repo`. Each hook
+is a one-line wrapper in `.git/hooks/` that calls the script in gitsuite's
+checkout. A hook that is not gitsuite's is never overwritten or removed. A
+repository with its own `core.hooksPath` gets nothing written by default: the
+report names the line to add by hand; `--into-versioned` adds it to the hook
+file of that folder (not committed). Details: docs/commands.md.
+
                                                         *gitsuite-dashboard*
 `:Git dashboard [dir] [--out=...] [--to=...] [--fetch|--no-fetch]` and `:Git
 dashboard update [dir]` are the one multi-repo exception -- every other scope above
@@ -139,6 +152,28 @@ a question. `:Git! dashboard ...` and `:Git! plugins report ...` do not ask.
 Without a UI the existing file is kept, and the message names it.
 See docs/BINDINGS.md for the full key table, docs/configuration.md for
 `dashboard.*`, and docs/scope.md for why this one scope is different.
+
+                                                             *gitsuite-keys*
+The keys of the status panel (`:Git ui panel`) and of the dashboard rows can be
+changed per action with `panel.keymaps` and `dashboard.keymaps`: a key, a list
+of keys (it replaces the default) or `false` (no key); `keymaps = false` binds
+none of that window's action keys. The footer legend and the `?` list follow.
+Two actions on one key, and a dashboard action on `q` or `<Esc>` (they close
+the window), are reported when the window is opened. The close keys of the
+dashboard itself are fixed. The top-level `keymaps` table is only the global
+mappings and does not touch these.
+>lua
+  require("gitsuite").setup({
+    panel = { keymaps = { discard = false, commit = "C", amend = "gA" } },
+    dashboard = { keymaps = { push = "gx", sync_all = false } },
+  })
+<
+Panel actions: stage, unstage, discard, stage_all, commit, amend, open,
+open_keep, toggle_section, scroll_down, scroll_up, op_menu, pull, push, fetch,
+log, reload, close, help.
+Dashboard actions: open, mark, mark_all, push, pull, fetch, push_all, pull_all,
+fetch_all, update_all, sync_pending, sync_all, status, lazygit, panel, sort,
+reread, rescan, next_page, prev_page, add, remove, export, yank, reveal, help.
 
                                                           *gitsuite-plugins*
 `:Git plugins log [plugin|owner/repo|path] [n] [--count=n] [--out=picker|buffer|clipboard]`

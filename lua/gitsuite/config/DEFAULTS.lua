@@ -94,6 +94,10 @@ local DEFAULTS = {
     -- instead of ui.nvim's global one. Off disables the binding only --
     -- every key still works.
     context_menu = true,
+    -- The keys of the dashboard rows, per action a key, a list of keys or false (no key); `false` for
+    -- the whole table binds none. Empty = the defaults (`?` lists them; docs/BINDINGS.md names the
+    -- actions). The keys that close the dashboard (`q`, the popup also `<Esc>`) are not among them.
+    keymaps = {},
     -- The empty dashboard (no usable base_dir) offers `a`: a search for git
     -- repositories in a few usual places, suggesting a root to use for the
     -- session. `roots` replaces the built-in places (`~/repos`, `~/src`,
@@ -108,6 +112,9 @@ local DEFAULTS = {
   },
   -- `:Git ui panel` -- the status panel.
   panel = {
+    -- The keys of the status panel, per action a key, a list of keys or false; `false` for the whole
+    -- table binds none (`:q` still closes it). Empty = the defaults (docs/BINDINGS.md).
+    keymaps = {},
     -- Gates (`:Git status todos|lint|spell`) run on the panel's repository when its
     -- commit buffer opens; they report, they do not block. Empty = none.
     commit_gates = {},

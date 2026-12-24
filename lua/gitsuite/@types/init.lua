@@ -32,6 +32,7 @@
 
 ---@class GitSuite.Config.Panel
 ---@field commit_gates ("todos"|"lint"|"spell")[]  Gates run on the panel's repository when its commit buffer opens (`:Git status todos|lint|spell`); they report, they do not block. Default empty.
+---@field keymaps table<string, string|string[]|false>|false  Keys of the status panel per action (docs/BINDINGS.md); false binds none.
 ---@field log_graph boolean  `:Git ui log` draws the commit graph (`t` toggles it). Default true.
 
 ---@class GitSuite.Config.Branch
@@ -53,6 +54,7 @@
 ---@field fetch_on_open boolean `:Git dashboard` fetches the page it opens with, each repository once its row is read (`fetch_jobs` at once).
 ---@field fetch_poll boolean Opt-in, default false: ask GitHub in the background which clones moved (`poller.lua`); it only remembers, the dashboard shows "⇣" behind a clone that moved.
 ---@field fetch_poll_interval integer Seconds between two background checks (60 to 86400, default 900); a verdict is reused for one interval.
+---@field keymaps table<string, string|string[]|false>|false  Keys of the dashboard rows per action (docs/BINDINGS.md); false binds none.
 ---@field context_menu boolean `<RightMouse>` opens the dashboard's own menu (lib.nvim.contextmenu.bind_buffer) instead of ui.nvim's global one.
 ---@field autoscan GitSuite.Config.Dashboard.Autoscan The empty dashboard's `a`: search usual places for git repositories and suggest a root.
 

@@ -128,6 +128,7 @@ dashboard = {
   fetch_poll = false,     -- opt-in: ask GitHub in the background which clones moved (it only remembers)
   fetch_poll_interval = 900, -- seconds between two background checks (60 to 86400)
   context_menu = true, -- <RightMouse> opens the dashboard's own menu; false disables the binding only
+  keymaps = {},        -- keys of the rows per action, e.g. { push = "gx", sync_all = false }; false = none
   autoscan = {         -- the empty dashboard's `a`: search usual places for git repositories
     roots = {},        -- places to search instead of the built-in ones (see below); {} = built-in
     depth = 3,         -- levels below a place a repository may lie (1 to 6)
@@ -294,8 +295,12 @@ mouse pointer — see [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local).
 panel = {
   commit_gates = {}, -- e.g. { "todos", "spell" }
   log_graph = true,
+  keymaps = {},      -- keys of the status panel per action, e.g. { discard = false }; false = none
 },
 ```
+
+`keymaps` (here and under `dashboard`) is described in
+[BINDINGS.md](BINDINGS.md#changing-the-panel-and-dashboard-keys).
 
 `commit_gates` names gates of `:Git status todos|lint|spell` that run on the
 status panel's repository whenever its commit buffer opens (`c`/`A` in
