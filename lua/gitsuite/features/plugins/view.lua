@@ -142,22 +142,18 @@ function M.preview_lines(entry)
   return lines
 end
 
----Put `value` on the clipboard and the unnamed register. `+` silently does
----nothing without a clipboard provider (ssh, a bare container), so say so.
+---Copy `value` to the clipboard and the unnamed register. `on_copied` runs once the clipboard has it, on a
+---later tick; when it does not take it, a warning says why instead.
 ---@param value string
----@return boolean
-local function copy(value)
-  vim.fn.setreg('"', value)
-  local ok = pcall(vim.fn.setreg, "+", value)
-  if not ok or vim.fn.getreg("+") ~= value then
-    notify.warn("no clipboard available -- the text is in the unnamed register (p)")
-    return false
-  end
-  return true
+---@param on_copied fun()
+---@return nil
+local function copy(value, on_copied)
+  require("gitsuite.util.copy").copy(value, function(ok, failure)
+    if ok then return on_copied() end
+    notify.warn(failure)
+  end)
 end
 
----Copy `value` to the clipboard (and the unnamed register); false (with a
----warning) when there is no clipboard.
 M.copy = copy
 
 ---Open a commit's page in the browser; without a usable forge, copy the hash.
@@ -166,12 +162,15 @@ M.copy = copy
 function M.open_commit(target, entry)
   local url, err = links.commit_url(target.dir, entry.sha)
   if not url then
-    -- (without a system clipboard the hash is still in the unnamed register, which
-    -- is what `copy` says; "copied" stays true)
-    copy(entry.sha)
-    notify.warn(
-      ("plugins log: %s -- copied %s instead"):format(text.one_line(err), entry.sha:sub(1, 8))
-    )
+    require("gitsuite.util.copy").copy(entry.sha, function(copied, failure)
+      local sha = entry.sha:sub(1, 8)
+      notify.warn(
+        ("plugins log: %s -- %s"):format(
+          text.one_line(err),
+          copied and ("copied %s instead"):format(sha) or ("%s %s"):format(sha, failure)
+        )
+      )
+    end)
     return
   end
   local ok, open_err = links.open(url)
@@ -220,7 +219,9 @@ function M.show_markdown(lines, name, out, to, force)
     open_buffer(lines, name, "markdown", "plugins-report")
     return nil, nil
   elseif out == "clipboard" then
-    if copy(body) then notify.info(("copied the report (%d lines)"):format(#lines)) end
+    copy(body, function()
+      notify.info(("copied the report (%d lines)"):format(#lines))
+    end)
     return nil, nil
   elseif out == "path" then
     -- `to` is expanded already (the `PATH` type of `--to`): a second time would name another file.
@@ -322,7 +323,10 @@ local function open_picker(target, entries)
       end,
       ["<M-y>"] = function(handle)
         local entry = current(handle)
-        if entry and copy(entry.sha) then notify.info("copied " .. entry.sha:sub(1, 8)) end
+        if not entry then return end
+        copy(entry.sha, function()
+          notify.info("copied " .. entry.sha:sub(1, 8))
+        end)
       end,
     },
     on_submit = function(_, _, entry)
@@ -348,7 +352,7 @@ function M.show(target, entries, out)
     open_buffer(M.rows(target, entries), text.one_line(target.name))
   elseif out == "clipboard" then
     local lines = M.rows(target, entries)
-    if copy(table.concat(lines, "\n") .. "\n") then
+    copy(table.concat(lines, "\n") .. "\n", function()
       notify.info(
         ("copied %d commit%s of %s"):format(
           #entries,
@@ -356,7 +360,7 @@ function M.show(target, entries, out)
           text.one_line(target.name)
         )
       )
-    end
+    end)
   else
     return open_picker(target, entries)
   end
