@@ -1,0 +1,36 @@
+---@module 'gitsuite.util.literal'
+---@brief Paths that are real names (git's output, a buffer name, a directory entry, a stored path): never expanded.
+---@description
+--- `vim.fs.normalize` replaces `$NAME` in a path by the value of that environment variable, and so do `vim.fs.root`
+--- and lib.nvim's `to_absolute`. That is right once for what the user types or configures. For a path that is
+--- already real it names another folder: a repository `$V` becomes `val`, and the action runs there.
+
+local M = {}
+
+---`path` as an absolute path with forward slashes, `.`/`..` resolved and without a trailing slash. `$NAME` and a
+---leading `~` are part of the name.
+---@param path string
+---@return string
+function M.path(path)
+  if not (path:match("^%a:[/\\]") or path:match("^[/\\][/\\]")) then
+    -- `fnamemodify` resolves a leading `~`, also without a slash behind it
+    path = vim.fn.fnamemodify(path:sub(1, 1) == "~" and "./" .. path or path, ":p")
+  end
+  return vim.fs.normalize(path, { expand_env = false })
+end
+
+---The nearest folder at or above `dir` that holds `marker`: `vim.fs.root` for a real path.
+---@param dir string
+---@param marker string
+---@return string|nil
+function M.root(dir, marker)
+  local cur = M.path(dir)
+  while true do
+    if vim.uv.fs_stat(vim.fs.joinpath(cur, marker)) then return cur end
+    local up = vim.fs.dirname(cur)
+    if up == cur then return nil end
+    cur = up
+  end
+end
+
+return M

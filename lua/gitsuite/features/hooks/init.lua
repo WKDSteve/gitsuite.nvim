@@ -26,6 +26,8 @@
 ---
 --- Everything goes through argv-only `git` calls; no hook is executed here.
 
+local literal = require("gitsuite.util.literal")
+
 local M = {}
 
 ---@class Gitsuite.Hooks.Entry
@@ -76,7 +78,7 @@ end
 function M.script_path(entry)
   local here = debug.getinfo(1, "S").source:sub(2)
   local root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(here)))))
-  return vim.fs.normalize(root .. "/scripts/hooks/" .. entry.script)
+  return literal.path(root .. "/scripts/hooks/" .. entry.script)
 end
 
 ---Deadline of every git call here.
@@ -112,14 +114,14 @@ local CONFIG_PATTERN = [[^core\.hookspath$|^gitsuite\.hook\.]]
 ---@param path string
 ---@return string|nil
 local function real(path)
-  local cur, rest = vim.fs.normalize(path), {}
+  local cur, rest = literal.path(path), {}
   while not vim.uv.fs_realpath(cur) do
     local up = vim.fs.dirname(cur)
     if up == cur then return nil end
     table.insert(rest, 1, vim.fs.basename(cur))
     cur = up
   end
-  local base = vim.fs.normalize(assert(vim.uv.fs_realpath(cur)))
+  local base = literal.path(assert(vim.uv.fs_realpath(cur)))
   return #rest > 0 and (base .. "/" .. table.concat(rest, "/")) or base
 end
 
@@ -249,7 +251,7 @@ local function build(repo, rp, cfg)
   end
   local top = (rp.code == 0 and lines[2]) and vim.trim(lines[2]) or repo
   if not (common:match("^/") or common:match("^%a:[/\\]")) then common = repo .. "/" .. common end
-  result.hooks_dir = vim.fs.normalize(common .. "/hooks")
+  result.hooks_dir = literal.path(common .. "/hooks")
 
   -- `scope<TAB>key value`, in the order git reads its files: the last core.hooksPath wins, as with --get. Exit 1
   -- means none of the keys is set; any other failure is read as "not set" too, as the single calls did.
@@ -269,7 +271,7 @@ local function build(repo, rp, cfg)
     -- git reads a relative core.hooksPath from the top of the work tree, and expands a leading ~.
     local dir = result.hooks_path:gsub("^~", (vim.fn.expand("~"):gsub("%%", "%%%%")))
     if not (dir:match("^/") or dir:match("^%a:[/\\]")) then dir = top .. "/" .. dir end
-    dir = vim.fs.normalize(dir)
+    dir = literal.path(dir)
     -- husky 9 points core.hooksPath at `.husky/_`: generated, ignored by git, rewritten on every install, and its
     -- wrappers end in `exit` after running the hook of the same name in `.husky/`. That one is the versioned file.
     if vim.fs.basename(dir) == "_" and vim.fs.basename(vim.fs.dirname(dir)) == ".husky" then
