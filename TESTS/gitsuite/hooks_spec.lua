@@ -540,6 +540,15 @@ end
       assert.equals(read(repo .. "/.husky/pre-commit"), read(base .. "/linked"))
     end)
 
+    it("adds the line before a last exec that spans several lines", function()
+      local repo = husky_repo("v17")
+      local tail = 'exec npx commitlint \\\n  --edit \\\n  "$1"\n'
+      write_file(repo .. "/.husky/commit-msg", "#!/bin/sh\n" .. tail)
+      hooks.install(repo, { "no-claude-trailer" }, { into_versioned = true })
+      local text = read(repo .. "/.husky/commit-msg")
+      assert.truthy(vim.endswith(text, "# gitsuite-hook: no-claude-trailer\n" .. tail), text)
+    end)
+
     it("never writes through a symlinked hook file", function()
       local repo = husky_repo("v10")
       local target = base .. "/outside-rc"
