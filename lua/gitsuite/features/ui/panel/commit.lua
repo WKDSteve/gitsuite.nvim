@@ -92,6 +92,7 @@ end
 ---@field bufnr integer
 ---@field winid integer|nil
 ---@field busy boolean
+---@field head string|nil amend: the commit the message is of
 ---@field on_done fun()|nil
 
 --- Open commit buffers, by buffer number.
@@ -141,6 +142,16 @@ local function commit(c)
   local msg = M.message(api.nvim_buf_get_lines(c.bufnr, 0, -1, false))
   if not msg then
     notify.warn("commit: empty message, nothing committed")
+    return
+  end
+  -- The message is the one of `c.head`: put on a commit made (or checked out) since, it would
+  -- replace that one's message and mix the two. Read from git's files, without waiting for a
+  -- process, so that `:xa` still starts the commit.
+  if c.amend and require("lib.nvim.git").head_hash_fast({ dir = c.root }) ~= c.head then
+    notify.error(
+      "commit: nothing amended, the last commit is another one than when this message was opened"
+        .. " (:q! drops the message, A opens the new one's)"
+    )
     return
   end
   c.busy = true
@@ -199,7 +210,8 @@ end
 ---@param staged Gitsuite.Panel.Entry[]
 ---@param prefill string|nil
 ---@param on_done fun()|nil
-local function create(root, amend, staged, prefill, on_done)
+---@param head string|nil amend: the commit `prefill` is the message of
+local function create(root, amend, staged, prefill, on_done, head)
   -- A second `c` while git still answered the first one: its buffer is here by now.
   local existing = M.find(root, amend)
   if existing then
@@ -217,7 +229,8 @@ local function create(root, amend, staged, prefill, on_done)
   vim.bo[bufnr].modified = false
 
   ---@type Gitsuite.Panel.Commit
-  local c = { root = root, amend = amend, bufnr = bufnr, busy = false, on_done = on_done }
+  local c =
+    { root = root, amend = amend, bufnr = bufnr, busy = false, on_done = on_done, head = head }
   open_buffers[bufnr] = c
   local group = api.nvim_create_augroup(AUGROUP_PREFIX .. bufnr, { clear = true })
   api.nvim_create_autocmd("BufWriteCmd", {
@@ -299,6 +312,8 @@ function M.open(root, opts)
     notify.warn("commit: nothing staged; stage with s or a first (A amends the last commit)")
     return
   end
+  -- Read before the message: a commit made in between makes the two differ, never match.
+  local head = amend and require("lib.nvim.git").head_hash_fast({ dir = root }) or nil
   local query = amend and { "log", "-1", "--format=%B" }
     or { "rev-parse", "--git-path", "MERGE_MSG" }
   gitq.run(query, { dir = root, read_only = true }, function(res)
@@ -307,7 +322,7 @@ function M.open(root, opts)
         notify.error("commit: no commit to amend (" .. vim.trim(res.stderr or "") .. ")")
         return
       end
-      create(root, true, opts.staged, res.stdout or "", opts.on_done)
+      create(root, true, opts.staged, res.stdout or "", opts.on_done, head)
       return
     end
     local prefill
