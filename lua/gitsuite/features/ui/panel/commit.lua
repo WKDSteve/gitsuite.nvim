@@ -236,7 +236,12 @@ local function create(root, amend, staged, prefill, on_done, head)
   api.nvim_create_autocmd("BufWriteCmd", {
     group = group,
     buffer = bufnr,
-    callback = function()
+    callback = function(ev)
+      -- `:w {file}` lands here too, with the name of the other file.
+      if ev.match ~= api.nvim_buf_get_name(bufnr) then
+        notify.warn("commit: nothing written; :w without a file name commits")
+        return
+      end
       commit(c)
     end,
     desc = "gitsuite.nvim: commit with this message",
