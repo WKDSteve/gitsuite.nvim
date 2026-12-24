@@ -21,7 +21,8 @@ return {
       vim.fn.mkdir(root .. "/short", "p")
       vim.fn.mkdir(root .. "/long", "p")
       _G.sheet_root = root
-      _G.LONG = "bravo-" .. ("x"):rep(70) .. "-end"
+      -- Longer than its columns, but short enough for `.git/refs/heads/<name>` below the temp folder of Windows.
+      _G.LONG = "bravo-" .. ("x"):rep(40) .. "-end"
       local names = { "short/alpha", "short/bravo", "long/alpha", "long/" .. _G.LONG }
       local left, failure = #names, nil
       for _, name in ipairs(names) do
