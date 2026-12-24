@@ -134,6 +134,21 @@ return {
     { expect = [[_G.line() == "MINE"]], note = "in the other window the own statusline is back" },
     { screen = "split-left" },
     { lua = [[vim.api.nvim_set_current_win(_G.dwin())]] },
-    { keys = "q" },
+    {
+      wait = [[(function()
+        local row = {}
+        for c = 1, vim.o.columns do row[c] = vim.fn.screenstring(vim.o.lines - vim.o.cmdheight, c) end
+        local text = vim.trim(table.concat(row))
+        return text:find("<CR> Open", 1, true) == 1 and vim.endswith(text, "q Close  │  ? Keys")
+      end)()]],
+      note = "the drawn legend is whole at 80 columns and names q",
+    },
+    { keys = "q", note = "q closes the split, as it does the popup" },
+    {
+      expect = [[_G.dwin() == nil and vim.fn.reg_recording() == ""
+        and vim.deep_equal(vim.api.nvim_tabpage_list_wins(0), { _G.before })]],
+      note = "only the window from before is left, no macro is being recorded",
+    },
+    { wait = [[_G.line() == "MINE"]], note = "with its own statusline" },
   },
 }

@@ -1007,6 +1007,32 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     assert.is_nil(last_message():find("fetch", 1, true), "no result summary: " .. last_message())
   end)
 
+  it("q in a split dashboard cancels fetch on open just the same", function()
+    actions.fetch = fake("fetch")
+    view.show({ record("r1"), record("r2") }, { output = "split" })
+    local split = vim.api.nvim_get_current_win()
+    local feeder = view.fetch_pipeline()
+    assert.is_not_nil(feeder)
+    feeder.push({ path = "/fake/r1", name = "r1" })
+    feeder.push({ path = "/fake/r2", name = "r2" })
+    feeder.close()
+    wait_for(function()
+      return waiting["fetch /fake/r1"] ~= nil
+    end, "r1 fetching")
+
+    vim.api.nvim_feedkeys("q", "mx", false)
+    if vim.fn.reg_recording() ~= "" then vim.cmd("normal! q") end
+    local open = vim.api.nvim_win_is_valid(split)
+    if open then vim.api.nvim_win_close(split, true) end
+    release("fetch /fake/r1", true)
+    wait_for(function()
+      return state.bulk_verb() == nil
+    end, "the queue to end")
+    assert.is_false(open, "q closed the split")
+    assert.same({ "fetch /fake/r1" }, calls, "r2 never started")
+    assert.is_nil(last_message():find("fetch", 1, true), "no result summary: " .. last_message())
+  end)
+
   -- GS: gitsuite.nvim/dashboard-zweiter-lauf-haengt -- close the dashboard while
   -- a batch still runs, open it again (a fresh scan, a fresh buffer): the new
   -- dashboard takes the running batch over instead of starting a second one,
