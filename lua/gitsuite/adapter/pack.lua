@@ -26,7 +26,7 @@ local MAX_LOCK = 1024 * 1024
 ---@return { name: string, dir: string, src?: string, version?: string }[]|nil
 local function entries()
   local path = vim.fs.joinpath(vim.fn.stdpath("config"), "nvim-pack-lock.json")
-  local st = uv.fs_lstat(path)
+  local st = uv.fs_stat(path) -- through a link: the config is often linked from a dotfiles folder
   if not st or st.type ~= "file" or st.size > MAX_LOCK then return nil end
   local f = io.open(path, "rb")
   if not f then return nil end

@@ -42,7 +42,8 @@ function M.roots(opts)
   while handle do
     local name, typ = uv.fs_scandir_next(handle)
     if not name then break end
-    if typ == "directory" then
+    -- A linked folder counts too (dotfiles kept elsewhere): Neovim loads plugins through it.
+    if typ == "directory" or typ == "link" then
       out[#out + 1] = ("%s/%s/start"):format(pack, name)
       out[#out + 1] = ("%s/%s/opt"):format(pack, name)
     end
