@@ -227,6 +227,27 @@ git commit -qm t </dev/null 2>/dev/null
 check "config ignore: an existing .gitignore keeps its last line" in_ignore build
 check "config ignore: the entry is on a line of its own" in_ignore /ic.log
 
+# Edits of .gitignore that are not staged stay out of the commit.
+new_repo ign_open_edit
+printf 'build' >.gitignore
+git add .gitignore && git commit -qm base
+printf 'build\nmine' >.gitignore
+big_text io.log
+big_text io2.log
+git add io.log io2.log
+LARGE_FILE_ACTION=ignore git commit -qm t </dev/null 2>/dev/null
+check "ignore: an open edit of .gitignore is not committed" \
+  test "$(git show HEAD:.gitignore)" = "$(printf 'build\n/io.log\n/io2.log')"
+check "ignore: the open edit is still in the file" \
+  test "$(cat .gitignore)" = "$(printf 'build\nmine\n/io.log\n/io2.log')"
+
+new_repo ign_untracked_gitignore
+echo mine >.gitignore
+big_text iu.log
+git add iu.log
+LARGE_FILE_ACTION=ignore git commit -qm t </dev/null 2>/dev/null
+check "ignore: of a .gitignore nobody added only the entry is committed" test "$(git show HEAD:.gitignore)" = /iu.log
+
 new_repo ign_tty
 big_text it.log
 git add -A

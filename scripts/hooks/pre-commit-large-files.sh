@@ -155,6 +155,25 @@ compress_one() {
   return 0
 }
 
+# Stage one more line of the root .gitignore, on top of what is staged of it: `git add` would take the
+# committer's other edits of the file, not staged on purpose, into the commit.
+stage_ignore_entry() {
+  local entry="$1" meta mode=100644 blob
+  meta="$(git ls-files -s -- ':(top,literal).gitignore')" || return 1
+  [ -n "$meta" ] && mode="${meta%% *}"
+  if [ -n "$meta" ] && git cat-file blob :.gitignore | grep -qxF -- "$entry"; then return 0; fi
+  blob="$(
+    {
+      if [ -n "$meta" ]; then
+        git cat-file blob :.gitignore
+        [ "$(git cat-file blob :.gitignore | tail -c1 | wc -l)" -eq 0 ] && [ "$(git cat-file -s :.gitignore)" -gt 0 ] && echo
+      fi
+      printf '%s\n' "$entry"
+    } | git hash-object -w --stdin
+  )" || return 1
+  git update-index --add --cacheinfo "$mode,$blob,.gitignore"
+}
+
 # Prints the old name of a file whose staged change is a rename.
 renamed_from() {
   local meta old new
@@ -193,7 +212,7 @@ ignore_one() {
     if [ -s "$ignore" ] && [ "$(tail -c1 "$ignore" | wc -l)" -eq 0 ]; then printf '\n' >>"$ignore"; fi
     printf '%s\n' "$entry" >>"$ignore"
   fi
-  git add -- "$ignore" || return 1
+  stage_ignore_entry "$entry" || return 1
   echo "  ignored: $file" >&2
 }
 
