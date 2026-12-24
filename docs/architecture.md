@@ -2,7 +2,7 @@
 
 ## Own implementation where it pays off, a thin adapter where it doesn't
 
-Each of the ten feature families in [scope.md](scope.md) picked one of
+Each of the eleven feature families in [scope.md](scope.md) picked one of
 two shapes on its own merits, not by a blanket rule:
 
 - **Own implementation** for conflict resolution, blame, browse, branch,

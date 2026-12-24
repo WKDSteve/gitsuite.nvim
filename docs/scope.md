@@ -2,7 +2,7 @@
 
 ## Does
 
-Ten `:Git <scope> <action>` families, each a real implementation unless
+Eleven `:Git <scope> <action>` families, each a real implementation unless
 noted:
 
 - **`conflict`** — merge-conflict detection, highlighting and resolution
@@ -49,18 +49,22 @@ noted:
   whole-page push, pull and fetch. Moved here from reposcope.nvim, which
   stays scoped to GitHub/GitLab/Codeberg discovery. One of the two
   [multi-repository scopes](#multi-repository-scopes).
+- **`hooks`** — list, install and uninstall two prepared git hooks
+  (`commit-msg` without Claude trailers, `pre-commit` large-file warning);
+  a hook that is not gitsuite's is never overwritten or removed. See
+  [commands.md](commands.md#hooks--prepared-git-hooks).
 
 ## Does not
 
 - **No hunk or line staging of its own.** `:Git ui panel` stages whole
   files; a hunk or a line is gitsigns' job (`:Git hunk stage`).
 - **No side-by-side diff engine.** diffview.nvim and `diff.nvim` own that.
-- **No interactive rebase.** Outside every one of the ten families above —
+- **No interactive rebase.** Outside every one of the eleven families above —
   `lazygit` or the terminal is the intended tool for it. (Commits are
   written in the status panel's commit buffer, `c`/`A` in `:Git ui panel`.)
 - **Cross-repository views are the exception, and there are two.**
-  `dashboard` and `plugins report` look at many repositories at once; every
-  other family operates on the one repository the current buffer belongs to
+  `dashboard` and `plugins report` look at many repositories at once (and
+  `hooks install`/`uninstall` can, with `--all`); everything else operates on the one repository the current buffer belongs to
   (`plugins log` and `ui lazygit [dir]` take one explicitly named). See
   [Multi-repository scopes](#multi-repository-scopes) and
   [around-it.md](around-it.md) for the contrast with reposcope.nvim.
