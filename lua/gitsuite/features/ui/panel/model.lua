@@ -307,11 +307,20 @@ function M.plan(verb, targets)
   local rules = VERBS[verb]
   assert(rules, "unknown verb " .. tostring(verb))
   local per, skipped = {}, {}
+  -- Discarding the staged change of a file takes its unstaged one along, and a newly added file is
+  -- gone then: git refuses the whole second call (every other file in it too) for that one path.
+  local gone = {}
+  for _, t in ipairs(verb == "discard" and targets or {}) do
+    if t.section == "staged" then gone[t.entry.path] = true end
+  end
   for _, t in ipairs(targets) do
     local rule = rules[t.section]
-    if type(rule) == "string" then
+    if t.section == "unstaged" and gone[t.entry.path] then
+      rule = nil
+    elseif type(rule) == "string" then
       skipped[t.section] = rule
-    else
+    end
+    if type(rule) == "table" then
       local p = per[t.section]
       if not p then
         p = { fn = rule.fn, paths = {}, opts = vim.deepcopy(rule.opts or {}), section = t.section }
