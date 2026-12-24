@@ -132,6 +132,7 @@ flickers, exclude the filetype `gitsuite-dashboard` in the plugin.
 | `E` | n | Export a report of the page: pick what (all with status, not clean, dirty, behind with the count, ahead, diverged; each with its repository count), then where (clipboard, new buffer, file; asks before replacing an existing file) |
 | `y` | n | Yank the repository's path |
 | `T` | n | Show the repository in [filetree.nvim](https://github.com/WKDSteve/filetree.nvim) (optional; without it `T` says so and the context menu leaves the entry out) |
+| `q` | n | Close the dashboard. The popup (there `<Esc>` too) and a `--out=split\|vsplit` window are closed; with `--out=buffer`, and in a split that is the last window, the window stays and shows the buffer from before. Fetch on open stops, a running batch goes on. A `q` of your own on the dashboard's buffer (`FileType gitsuite-dashboard`) is kept there, except in the popup |
 | `?` | n | List every one of these keys |
 | `<RightMouse>` | n, x | Context menu of the same actions as the table above — the marked repositories (or the Visual selection) when any, otherwise the row under the **mouse pointer**. Disable with `dashboard.context_menu = false` (see [configuration.md](configuration.md#dashboard)) |
 

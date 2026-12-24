@@ -25,7 +25,7 @@ mode: n
 20|~
 21|~
 22|~
-23|    <CR> Open  │  m Mark  │  p Push  │  P Pull  │  f Fetch  │  S Status  │  L Lazygit  │  ? Keys
+23|     <CR> Open  │  m Mark  │  p Push  │  P Pull  │  f Fetch  │  S Status  │  q Close  │  ? Keys
 24|
 --- attrs
 01|
@@ -50,5 +50,5 @@ mode: n
 20|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 21|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 22|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-23|hhhhiiiijjjjjjjjjjijjjjjjjjjjijjjjjjjjjjijjjjjjjjjjijjjjjjjjjjjijjjjjjjjjjjjijjjjjjjjjjjjjijjjjjjjjj
+23|hhhhhiiiijjjjjjjjjjijjjjjjjjjjijjjjjjjjjjijjjjjjjjjjijjjjjjjjjjjijjjjjjjjjjjjijjjjjjjjjjjijjjjjjjjjj
 24|kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk

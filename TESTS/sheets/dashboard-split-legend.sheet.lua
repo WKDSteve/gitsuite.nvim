@@ -78,7 +78,7 @@ return {
         return _G.row(vim.fn.win_screenpos(w)[1] + vim.api.nvim_win_get_height(w))
       end
       _G.is_legend = function(text)
-        return text:find("<CR> Open", 1, true) == 1 and text:find("? Keys", 1, true) == #text - 5
+        return text:find("<CR> Open", 1, true) == 1 and vim.endswith(text, "q Close  │  ? Keys")
           and text:find("PLUGIN", 1, true) == nil
       end]=],
       note = "two repositories, the stand-in plugin, helpers that read the drawn rows",
@@ -130,7 +130,7 @@ return {
 
     -- The dashboard leaves nothing behind.
     { lua = [[vim.o.laststatus = 2]] },
-    { keys = "<C-w>c", note = "<C-w>c closes the dashboard" },
+    { keys = "q", note = "q closes the dashboard" },
     { wait = [[_G.dwin() == nil]] },
     {
       wait = [[_G.under(_G.other) == "PLUGIN active notes.txt"]],

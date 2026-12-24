@@ -17,7 +17,7 @@ mode: n
 12|  repo-04      main   no upstream     clean           -
 13|  repo-05      main   no upstream     clean           -
 14|  repo-06      main   no upstream     clean           -
-15|       <CR> Open  │  m Mark  │  p Push  │  P Pull  │  f Fetch  │  ? Keys
+15|       <CR> Open  │  m Mark  │  p Push  │  P Pull  │  q Close  │  ? Keys
 16|
 --- attrs
 01|

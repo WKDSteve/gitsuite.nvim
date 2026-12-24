@@ -967,7 +967,7 @@ end
 
 ---Forward declaration: the legend is built from `ROW_KEYMAPS`, defined far
 ---below, but `_resize_float` stamps it into the popup's footer.
----@type fun(width: integer): { [1]: string, [2]: string }[], integer
+---@type fun(width: integer, quit?: boolean): { [1]: string, [2]: string }[], integer
 local _legend_chunks
 
 ---@private
@@ -2225,8 +2225,12 @@ _show_keymap_help = function()
   for _, row in ipairs(rows) do
     lines[#lines + 1] = ("  %-" .. widest .. "s   %s"):format(row.lhs, row.desc)
   end
+  lines[#lines + 1] = ("  %-" .. widest .. "s   %s"):format(
+    "q",
+    "Close the dashboard (the popup: <Esc> too)"
+  )
   lines[#lines + 1] = ""
-  lines[#lines + 1] = " q / <Esc>  close"
+  lines[#lines + 1] = " q / <Esc>  close this list"
 
   local width = 40
   for _, l in ipairs(lines) do
@@ -2244,6 +2248,9 @@ end
 ---Separator between two legend entries, and its width in display cells.
 local LEGEND_SEP_W = 5
 
+---The legend entry of `q` in a split or buffer dashboard.
+local QUIT_LABEL = "q Close"
+
 ---Builds the key legend from `ROW_KEYMAPS`, so it can never list a key that
 ---isn't actually bound, as `{ text, hl_group }` chunks: the popup draws them as
 ---its border's `footer`, a split or buffer window as its `statusline` (see
@@ -2254,19 +2261,25 @@ local LEGEND_SEP_W = 5
 ---the cut with a bare `<` — so the overflow silently ate `<CR> README` and
 ---`m Mark`, the two entries most worth showing. Entries are therefore dropped
 ---from the right until the line fits, except the last one (`? Keys`), which is
----pinned because it is how everything dropped here is still reachable.
+---pinned because it is how everything dropped here is still reachable, and
+---`q Close` before it where `q` is the dashboard's own (`quit`).
 ---@param width integer Window width in display cells
+---@param quit? boolean Name `q` as well (a split or buffer dashboard)
 ---@return { [1]: string, [2]: string }[] chunks
 ---@return integer used Display width of the chunks
-_legend_chunks = function(width)
+_legend_chunks = function(width, quit)
   local labels = {}
   for _, entry in ipairs(ROW_KEYMAPS) do
     if entry.label then labels[#labels + 1] = entry.label end
   end
   if #labels == 0 then return {}, 0 end
 
-  local pinned = table.remove(labels)
-  local used = vim.fn.strdisplaywidth(pinned)
+  local pinned = { table.remove(labels) }
+  local used = vim.fn.strdisplaywidth(pinned[1])
+  if quit then
+    table.insert(pinned, 1, QUIT_LABEL)
+    used = used + vim.fn.strdisplaywidth(QUIT_LABEL) + LEGEND_SEP_W
+  end
   local budget = math.max(width, 0) - 4 -- a two-cell margin on either side
 
   local kept = {}
@@ -2276,7 +2289,7 @@ _legend_chunks = function(width)
     kept[#kept + 1] = label
     used = used + cost
   end
-  kept[#kept + 1] = pinned
+  vim.list_extend(kept, pinned)
 
   local chunks = {}
   for i, label in ipairs(kept) do
@@ -2293,9 +2306,10 @@ end
 ---The legend as a `statusline` string (`%#Group#` items), centred, so the gap
 ---before the first entry and the gap after the last one match.
 ---@param width integer Window width in display cells
+---@param quit boolean `q` is the dashboard's own there
 ---@return string
-local function _legend(width)
-  local chunks, used = _legend_chunks(width)
+local function _legend(width, quit)
+  local chunks, used = _legend_chunks(width, quit)
   if #chunks == 0 then return "" end
   local parts = {}
   for _, c in ipairs(chunks) do
@@ -2320,7 +2334,8 @@ end
 function M.legend()
   local win = vim.g.statusline_winid
   if not (win and vim.api.nvim_win_is_valid(win)) then win = vim.api.nvim_get_current_win() end
-  return _legend(vim.api.nvim_win_get_width(win))
+  local buf = vim.api.nvim_win_get_buf(win)
+  return _legend(vim.api.nvim_win_get_width(win), vim.b[buf].gitsuite_dashboard_quit == true)
 end
 
 ---The `statusline` value installed on split and buffer dashboard windows.
@@ -2836,6 +2851,59 @@ end
 
 ---@private
 ---@internal
+---`q` in a split or buffer dashboard: takes the dashboard off the screen, as it
+---does in the popup. A split opened for the dashboard is closed. The window of
+---`--out=buffer`, and a split that is the last window of its tab page, stays
+---and shows what it showed before (or an empty buffer): `q` closes no window of
+---the user's and never Neovim. What runs meanwhile ends as with the popup: fetch
+---on open stops when the buffer leaves its window (`_watch_close_for`), a batch
+---goes on.
+---@return nil
+local function _quit_window()
+  local win = vim.api.nvim_get_current_win()
+  if vim.w[win].gitsuite_dashboard_split then
+    local others = vim.tbl_filter(function(w)
+      return w ~= win and vim.api.nvim_win_get_config(w).relative == ""
+    end, vim.api.nvim_tabpage_list_wins(0))
+    if #others > 0 then
+      vim.api.nvim_win_close(win, false)
+      return
+    end
+    vim.w[win].gitsuite_dashboard_split = nil -- the user's window from here on
+  end
+  local here = vim.api.nvim_win_get_buf(win)
+  for _, buf in ipairs({ vim.w[win].gitsuite_dashboard_before or -1, vim.fn.bufnr("#") }) do
+    if buf > 0 and buf ~= here and vim.api.nvim_buf_is_valid(buf) then
+      vim.api.nvim_win_set_buf(win, buf)
+      return
+    end
+  end
+  vim.cmd("enew")
+end
+
+---What `q` says in `:map`, and how a mapping is known as this one.
+local QUIT_DESC = "Dashboard: close"
+
+---@private
+---@internal
+---Binds `q` on a split or buffer dashboard (the popup brings its own). A `q` the
+---user bound to this buffer, say in a `FileType` autocommand, is theirs and
+---stays; the legend then does not promise ours.
+---@param bufnr integer
+---@return nil
+local function _attach_quit(bufnr)
+  for _, m in ipairs(vim.api.nvim_buf_get_keymap(bufnr, "n")) do
+    if m.lhs == "q" and m.desc ~= QUIT_DESC then
+      vim.b[bufnr].gitsuite_dashboard_quit = false
+      return
+    end
+  end
+  map("n", "q", _quit_window, { buffer = bufnr, nowait = true }, QUIT_DESC)
+  vim.b[bufnr].gitsuite_dashboard_quit = true
+end
+
+---@private
+---@internal
 ---Replaces the current window's buffer with the (reused) dashboard buffer.
 ---@param lines string[]
 ---@param hls DashboardHighlight[]
@@ -2854,10 +2922,16 @@ local function show_buffer(lines, hls, records)
 
   _set_table(bufnr, lines, hls)
   vim.bo[bufnr].modifiable = false
+  local before = vim.api.nvim_get_current_buf()
+  if before ~= bufnr then
+    vim.w.gitsuite_dashboard_before = before
+    vim.w.gitsuite_dashboard_split = nil
+  end
   vim.api.nvim_win_set_buf(0, bufnr)
   vim.api.nvim_set_option_value("winbar", WINBAR, { win = 0 })
   vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = 0 })
   _attach_row_keymaps(bufnr, records)
+  _attach_quit(bufnr)
 end
 
 ---@private
@@ -2869,14 +2943,18 @@ end
 ---@param records RepoDashboardRecord[]
 ---@return nil
 local function show_split(lines, hls, vertical, records)
+  local windows = #vim.api.nvim_list_wins()
   local bufnr, winid = open_named_scratch(SCRATCH_NAME, lines, {
     filetype = "gitsuite-dashboard",
     split = vertical and "right" or "below",
   })
+  -- A window that already showed the dashboard is taken over as it is.
+  if #vim.api.nvim_list_wins() > windows then vim.w[winid].gitsuite_dashboard_split = true end
   _set_table(bufnr, lines, hls)
   vim.api.nvim_set_option_value("winbar", WINBAR, { win = winid })
   vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = winid })
   _attach_row_keymaps(bufnr, records)
+  _attach_quit(bufnr)
 end
 
 ---@private
