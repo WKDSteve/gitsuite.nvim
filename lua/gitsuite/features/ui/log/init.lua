@@ -33,6 +33,8 @@ local PREVIEW_DELAY_MS = 60
 --- Deadline of one page of the log: a cold cache of a large repository needs
 --- more than gitq's default for a quick query.
 local LOG_TIMEOUT_MS = 60000
+--- git answers in the language of the user otherwise.
+local C_LOCALE = { LC_ALL = "C", LANGUAGE = "C" }
 --- The next page is read once the cursor is this close to the last line.
 local MORE_MARGIN = 20
 
@@ -223,6 +225,7 @@ local function load_page()
     max_count = model.PAGE,
     skip = #S.rows,
     timeout_ms = LOG_TIMEOUT_MS,
+    env = C_LOCALE, -- the message about a branch without commits is matched below
   }, function(entries, err)
     vim.schedule(function()
       if not valid() or S.gen ~= gen then return end
