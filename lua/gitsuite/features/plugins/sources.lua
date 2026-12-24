@@ -16,6 +16,7 @@ local repos = require("gitsuite.util.repos")
 local text = require("gitsuite.features.plugins.text")
 local remote = require("lib.nvim.git.remote")
 local to_absolute = require("lib.nvim.cross.fs.to_absolute")
+local literal = require("gitsuite.util.literal")
 local is_dir = require("lib.nvim.fs.is_dir")
 local is_subpath = require("lib.nvim.fs.is_subpath")
 local is_windows = require("lib.nvim.cross.platform.is_windows")
@@ -92,7 +93,7 @@ function M.list(opts)
         if got then
           used[#used + 1] = name
           for _, ref in ipairs(got) do
-            local key = repos.normalize_path(ref.dir)
+            local key = repos.comparison_key(literal.path(ref.dir))
             if not seen[key] then
               seen[key] = true
               refs[#refs + 1] = ref
