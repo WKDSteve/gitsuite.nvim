@@ -149,7 +149,8 @@ compress_one() {
     rm -f -- "$out"
     return 1
   fi
-  git rm --cached -q -- "$file" && git add -- "$out" || return 1
+  # Literal: `a[1].bin` as a pattern also matches a1.bin.
+  git --literal-pathspecs rm --cached -q -- "$file" && git --literal-pathspecs add -- "$out" || return 1
   echo "  $(human "$(wc -c <"$out")")  $out" >&2
   return 0
 }
@@ -163,11 +164,11 @@ ignore_one() {
   # A file the repository tracks already would be deleted from it by `git rm --cached` (and an entry in
   # .gitignore does not untrack it anyway): leave only the staged change out of the commit.
   if git cat-file -e "HEAD:$file" 2>/dev/null; then
-    git reset -q HEAD -- "$file" || return 1
+    git --literal-pathspecs reset -q HEAD -- "$file" || return 1
     echo "  left out: $file (tracked already: its change stays unstaged, nothing ignored)" >&2
     return 0
   fi
-  git rm --cached -q -- "$file" || return 1
+  git --literal-pathspecs rm --cached -q -- "$file" || return 1
   # The entry is a pattern: escape what git would read as one (glob characters, a backslash, a trailing
   # space), or `a[1].bin` ignores a1.bin instead of itself. A leading # or ! is harmless after the slash.
   entry="/$(printf '%s' "$file" | sed -e 's/[][\*?]/\\&/g' -e 's/ $/\\ /')"

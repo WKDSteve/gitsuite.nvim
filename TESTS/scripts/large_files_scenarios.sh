@@ -188,8 +188,35 @@ big_text 'a[1].bin'
 echo small >a1.bin
 git add -- 'a[1].bin'
 LARGE_FILE_ACTION=ignore git commit -qm t </dev/null 2>/dev/null
-check "ignore: a name with glob characters is ignored itself" git check-ignore -q -- 'a[1].bin'
-check "ignore: a name with glob characters ignores no other file" not git check-ignore -q -- a1.bin
+check "ignore: a name with glob characters is ignored itself" git check-ignore -q --no-index -- 'a[1].bin'
+check "ignore: a name with glob characters ignores no other file" not git check-ignore -q --no-index -- a1.bin
+
+# The name is no pattern for git either: only the large file itself leaves the commit.
+check "ignore: a file the name matches as a pattern stays in the commit" in_head a1.bin
+
+new_repo ign_glob_tracked
+big_text 'b[1].bin'
+echo one >b1.bin
+git add -- 'b[1].bin' b1.bin && LARGE_FILE_OK=1 git commit -qm base 2>/dev/null
+echo more >>'b[1].bin'
+echo two >b1.bin
+git add -A
+LARGE_FILE_ACTION=ignore git commit -qm t </dev/null 2>/dev/null
+check "ignore of a tracked file: a file the name matches keeps its change" test "$(git show HEAD:b1.bin)" = two
+
+new_repo zip_glob
+big_text c1.bin
+git add c1.bin
+bash "$hook" --compress 2>/dev/null
+git rm -q --cached c1.bin.zip # a whole archive, untracked: unzip takes a name for a pattern too
+big_text 'c[1].bin'
+echo small >c1.bin
+git add -- c1.bin
+git --literal-pathspecs add -- 'c[1].bin'
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
+check "compress: a file the name matches as a pattern stays in the commit" in_head c1.bin
+check "compress: a file the zip's name matches is not added" not in_head c1.bin.zip
+check "compress: a name with glob characters is zipped" in_head 'c[1].bin.zip'
 
 new_repo ign_cfg
 printf 'build' >.gitignore
