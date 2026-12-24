@@ -162,6 +162,17 @@ describe("gitsuite: configurable panel and dashboard keys", function()
     assert.truthy(warnings[1]:find("pull, fetch share the key p", 1, true), warnings[1])
   end)
 
+  -- A footer label is split at its first blank, so a key that holds one must not go into it as is.
+  it("writes a blank in a key out in the footer and the legend", function()
+    require("gitsuite.config").setup({ panel = { keymaps = { stage = " s" } } })
+    local keys = panel.keys()
+    assert.equals("<Space>s Stage", entry(keys, "Stage the file").label)
+    keytable.footer(keys, "Title", "Comment")
+
+    dashboard({ push = " p" })
+    assert.truthy(legend():find("<Space>p Push", 1, true), legend())
+  end)
+
   it("setup() keeps the defaults for a keymaps value that is no table", function()
     local config = require("gitsuite.config")
     config.setup({ panel = { keymaps = "s" }, dashboard = { keymaps = true } })

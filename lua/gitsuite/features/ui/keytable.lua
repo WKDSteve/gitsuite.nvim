@@ -94,7 +94,8 @@ function M.resolve(keys, surface, user, reserved)
     local entry = vim.tbl_extend("force", {}, k)
     entry.keys = lhs[k.id] or {}
     if k.label and not vim.deep_equal(entry.keys, k.keys) then
-      local first = entry.keys[1]
+      -- footer and legend split a label at its first blank: a blank in the key itself is written out
+      local first = entry.keys[1] and entry.keys[1]:gsub(" ", "<Space>"):gsub("\t", "<Tab>")
       entry.label = first and (first .. " " .. k.label:match("^%S+%s+(.*)$")) or nil
     end
     out[i] = entry
