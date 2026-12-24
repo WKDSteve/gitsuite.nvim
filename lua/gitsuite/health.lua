@@ -48,6 +48,15 @@ local function check_soft_dependencies()
       "github_stats installed, not loaded yet: the dashboard shows VIEWS/CLONES once it is"
     )
   end
+  if installed("filetree", { repo = "filetree.nvim" }) then
+    vim.health.ok(
+      "filetree found: :Git status relink, and T on :Git dashboard reveals a repository"
+    )
+  else
+    vim.health.info(
+      "filetree not installed: :Git status relink and T (reveal) on :Git dashboard are unavailable"
+    )
+  end
   if installed("fidget", { repo = "fidget.nvim" }) then
     vim.health.ok('fidget found: progress_style = "auto" shows progress through it')
   else
