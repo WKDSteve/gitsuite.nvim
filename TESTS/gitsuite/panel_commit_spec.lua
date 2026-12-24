@@ -256,6 +256,27 @@ describe("gitsuite.features.ui.panel.commit: :w commits", function()
     assert.equals(before, commit_count())
   end)
 
+  it("c twice before git answered opens one commit buffer", function()
+    vim.fn.writefile({ "two" }, repo .. "/a.txt")
+    F.git(repo, "add", "a.txt")
+    open_panel()
+    panel.commit(false)
+    panel.commit(false)
+    wait_idle()
+    commit_buffer()
+    local named, filetype = 0, 0
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_get_name(b):match("^gitsuite://") then named = named + 1 end
+      if vim.bo[b].filetype == "gitcommit" then filetype = filetype + 1 end
+    end
+    assert.same({ 1, 1 }, { named, filetype })
+    local floats = vim.tbl_filter(function(w)
+      return vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "gitcommit"
+    end, vim.api.nvim_list_wins())
+    assert.equals(1, #floats)
+    assert.equals("", vim.v.errmsg)
+  end)
+
   it("a refusing hook keeps the buffer, its text and the window, and says why", function()
     local hook = repo .. "/.git/hooks/commit-msg"
     vim.fn.mkdir(repo .. "/.git/hooks", "p")

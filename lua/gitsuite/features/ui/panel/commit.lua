@@ -182,12 +182,30 @@ local function run_gates(root)
   end
 end
 
+--- Show the commit buffer that is open already again.
+---@param c Gitsuite.Panel.Commit
+---@param on_done fun()|nil
+local function show_again(c, on_done)
+  c.on_done = on_done or c.on_done
+  if not (c.winid and api.nvim_win_is_valid(c.winid)) then
+    c.winid = open_window(c.bufnr, c.amend)
+  else
+    api.nvim_set_current_win(c.winid)
+  end
+end
+
 ---@param root string
 ---@param amend boolean
 ---@param staged Gitsuite.Panel.Entry[]
 ---@param prefill string|nil
 ---@param on_done fun()|nil
 local function create(root, amend, staged, prefill, on_done)
+  -- A second `c` while git still answered the first one: its buffer is here by now.
+  local existing = M.find(root, amend)
+  if existing then
+    show_again(existing, on_done)
+    return
+  end
   local name = buffer_name(root, amend)
   local bufnr = api.nvim_create_buf(false, false)
   api.nvim_buf_set_name(bufnr, name)
@@ -274,12 +292,7 @@ function M.open(root, opts)
   local amend = opts.amend == true
   local existing = M.find(root, amend)
   if existing then
-    existing.on_done = opts.on_done or existing.on_done
-    if not (existing.winid and api.nvim_win_is_valid(existing.winid)) then
-      existing.winid = open_window(existing.bufnr, amend)
-    else
-      api.nvim_set_current_win(existing.winid)
-    end
+    show_again(existing, opts.on_done)
     return
   end
   if not amend and #opts.staged == 0 then
