@@ -362,7 +362,9 @@ end
 ---@return string[]|nil
 function M.preview_args(section, entry)
   if section == "untracked" then return nil end
-  local args = { "--no-optional-locks", "diff", "--no-color", "--no-ext-diff" }
+  -- Literal: a file may be called `*.txt` or `:x` on Unix, and that is a pattern to git.
+  local args =
+    { "--no-optional-locks", "--literal-pathspecs", "diff", "--no-color", "--no-ext-diff" }
   if section == "staged" then
     args[#args + 1] = "--cached"
     if entry.orig_path then args[#args + 1] = "-M" end
