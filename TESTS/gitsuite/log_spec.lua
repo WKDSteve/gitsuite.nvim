@@ -256,6 +256,34 @@ describe("gitsuite.features.ui.log", function()
     assert.equals(F.git(repo, "rev-parse", "HEAD~1"), vim.fn.getreg('"'))
   end)
 
+  it("says copied after the clipboard has answered, and why when it did not take it", function()
+    local name = "lib.nvim.cross.copy_to_clipboard"
+    local notify = require("gitsuite.util.notify")
+    local lib, info, warn = package.loaded[name], notify.info, notify.warn
+    local said, answer = {}, nil
+    package.loaded[name] = function(_, on_done)
+      answer = on_done
+    end
+    notify.info = function(msg)
+      said[#said + 1] = msg
+    end
+    notify.warn = notify.info
+    local ok, err = pcall(function()
+      open(template)
+      cursor(2)
+      log.copy_sha()
+      local short = F.git(repo, "rev-parse", "HEAD~1"):sub(1, 7)
+      assert.same({}, said)
+      answer(true)
+      assert.same({ "Copied " .. short }, said)
+      log.copy_sha()
+      answer(false, "failed: wl-copy")
+      assert.equals(short .. " not on the clipboard (failed: wl-copy), p puts it", said[2])
+    end)
+    package.loaded[name], notify.info, notify.warn = lib, info, warn
+    assert(ok, err)
+  end)
+
   it("hides and shows the graph", function()
     open(template)
     log.toggle_graph()
