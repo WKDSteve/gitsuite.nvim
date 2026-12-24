@@ -155,10 +155,20 @@ compress_one() {
   return 0
 }
 
+# Prints the old name of a file whose staged change is a rename.
+renamed_from() {
+  local meta old new
+  while IFS= read -r -d '' meta && IFS= read -r -d '' old; do
+    case "$meta" in *' R'* | *' C'*) IFS= read -r -d '' new ;; *) continue ;; esac
+    case "$meta" in *' R'*) [ "$new" = "$1" ] && printf '%s' "$old" && return 0 ;; esac
+  done < <(git diff --cached --raw -z --diff-filter=RC)
+  return 1
+}
+
 # Take one large file out of the commit and into the .gitignore of the repository root
 # (once). The file stays on disk; the .gitignore is staged so the commit carries it.
 ignore_one() {
-  local file="$1" top ignore entry
+  local file="$1" top ignore entry old
   top="$(git rev-parse --show-toplevel)" || return 1
   ignore="$top/.gitignore"
   # A file the repository tracks already would be deleted from it by `git rm --cached` (and an entry in
@@ -166,6 +176,12 @@ ignore_one() {
   if git cat-file -e "HEAD:$file" 2>/dev/null; then
     git --literal-pathspecs reset -q HEAD -- "$file" || return 1
     echo "  left out: $file (tracked already: its change stays unstaged, nothing ignored)" >&2
+    return 0
+  fi
+  # So is a renamed one: without its new name only the deletion of the old one is left in the commit.
+  if old="$(renamed_from "$file")"; then
+    git --literal-pathspecs reset -q HEAD -- "$old" "$file" || return 1
+    echo "  left out: $file (renamed from $old, tracked already: the rename stays unstaged, nothing ignored)" >&2
     return 0
   fi
   git --literal-pathspecs rm --cached -q -- "$file" || return 1
