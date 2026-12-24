@@ -37,6 +37,25 @@ describe("gitsuite.features.ui.panel.model", function()
     end)
   end)
 
+  describe("a file git lists twice (git rm --cached)", function()
+    it("is a staged deletion and an untracked file", function()
+      local by = model.entries({ ["a.txt"] = { code = "??", index_code = "D " } })
+      assert.same({ { path = "a.txt", code = "D ", mark = "D" } }, by.staged)
+      assert.same({ { path = "a.txt", code = "??", mark = "?" } }, by.untracked)
+      assert.same({}, by.unstaged)
+      assert.same(
+        { "▾ Staged (1)", "  D  a.txt", "", "▾ Untracked (1)", "  ?  a.txt" },
+        (model.render(by))
+      )
+    end)
+
+    it("is untracked only with a lib.nvim that has no index_code", function()
+      local by = model.entries({ ["a.txt"] = { code = "??" } })
+      assert.same({}, by.staged)
+      assert.same({ { path = "a.txt", code = "??", mark = "?" } }, by.untracked)
+    end)
+  end)
+
   describe("entries and render", function()
     local by = model.entries(status({
       ["b.lua"] = "MM",

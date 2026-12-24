@@ -262,6 +262,117 @@ describe("gitsuite.features.ui.panel", function()
     assert.equals(" M a.txt| M b.txt", status())
   end)
 
+  describe("git rm --cached: a staged deletion whose file is still there", function()
+    local git = require("lib.nvim.git")
+    local notify = require("gitsuite.util.notify")
+    local kit = require("ui.kit")
+    local real_parse, real_confirm = git.parse_status, kit.confirm
+    local real_warn, real_info = notify.warn, notify.info
+    local asked, said
+
+    before_each(function()
+      asked, said = nil, {}
+      -- `index_code` comes with a newer lib.nvim: set here, so the case is the same with both.
+      git.parse_status = function(raw)
+        local map = real_parse(raw)
+        local st = map["a.txt"]
+        if st and st.code == "??" and raw:find("D  a.txt\0", 1, true) then st.index_code = "D " end
+        return map
+      end
+      kit.confirm = function(opts)
+        asked = opts.question
+        opts.on_answer("Discard")
+      end
+      notify.warn = function(msg)
+        said[#said + 1] = msg
+      end
+      notify.info = notify.warn
+      F.git(repo, "rm", "-q", "--cached", "a.txt")
+      write("a.txt", "my work")
+    end)
+
+    after_each(function()
+      git.parse_status, kit.confirm = real_parse, real_confirm
+      notify.warn, notify.info = real_warn, real_info
+    end)
+
+    local function on_disk()
+      return vim.fn.readfile(repo .. "/a.txt")
+    end
+
+    it("@spawn is listed as staged and as untracked, each with its own preview", function()
+      open()
+      assert.same(
+        { "▾ Staged (1)", "  D  a.txt", "", "▾ Untracked (1)", "  ?  a.txt" },
+        lines()
+      )
+      vim.api.nvim_win_set_cursor(panel.state().files.winid, { line_of("  D  a.txt"), 0 })
+      vim.api.nvim_exec_autocmds("CursorMoved", { buffer = panel.state().files.bufnr })
+      assert.is_true(
+        vim.wait(10000, function()
+          local shown = vim.api.nvim_buf_get_lines(panel.state().preview.bufnr, 0, -1, false)
+          return vim.tbl_contains(shown, "-one a.txt")
+        end, 10),
+        "the preview does not show the staged deletion"
+      )
+    end)
+
+    it("@spawn unstaging it leaves the file on disk as it is", function()
+      open()
+      act("unstage", "  D  a.txt")
+      assert.equals(" M a.txt", status())
+      assert.same({ "my work" }, on_disk())
+      assert.same({ "▾ Unstaged (1)", "  M  a.txt" }, lines())
+    end)
+
+    it("@spawn discarding it does not write over the file", function()
+      open()
+      act("discard", "  D  a.txt")
+      assert.is_nil(asked, "nothing to ask about")
+      assert.truthy(table.concat(said, "\n"):find("write over it: a.txt", 1, true))
+      assert.same({ "my work" }, on_disk())
+      assert.equals("D  a.txt|?? a.txt", status())
+    end)
+
+    it("@spawn discarding both of its lines keeps the file, other untracked files go", function()
+      write("junk.txt", "junk")
+      open()
+      act("discard", "  D  a.txt", "  ?  junk.txt")
+      assert.same({ "my work" }, on_disk())
+      assert.is_nil(vim.uv.fs_stat(repo .. "/junk.txt"))
+      assert.falsy(asked:find("a.txt", 1, true), asked)
+      assert.equals("D  a.txt|?? a.txt", status())
+      -- on its own it is an untracked file like any other
+      act("discard", "  ?  a.txt")
+      assert.is_nil(vim.uv.fs_stat(repo .. "/a.txt"))
+    end)
+
+    it("@spawn staging it does nothing, the commit buffer names it", function()
+      open()
+      act("stage", "  D  a.txt")
+      assert.equals("D  a.txt|?? a.txt", status())
+      local staged = panel.state().by.staged
+      local text = table.concat(
+        require("gitsuite.features.ui.panel.commit").template(nil, staged, false),
+        "\n"
+      )
+      assert.truthy(text:find("#\tdeleted:    a.txt", 1, true), text)
+      assert.same({ "my work" }, on_disk())
+    end)
+
+    it("@spawn is untracked only with a lib.nvim that has no index_code", function()
+      git.parse_status = function(raw)
+        local map = real_parse(raw)
+        for _, st in pairs(map) do
+          st.index_code = nil
+        end
+        return map
+      end
+      open()
+      assert.same({ "▾ Untracked (1)", "  ?  a.txt" }, lines())
+    end)
+  end)
+
   describe("discard", function()
     local kit, real_confirm, asked
     before_each(function()
