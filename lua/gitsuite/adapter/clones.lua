@@ -12,6 +12,7 @@
 --- (worktree, submodule) points at history stored elsewhere, and lazy.nvim
 --- skips such a directory itself.
 
+local literal = require("gitsuite.util.literal")
 local repos = require("gitsuite.util.repos")
 local uv = vim.uv or vim.loop
 
@@ -30,7 +31,7 @@ function M.roots(opts)
   if opts and opts.roots and #opts.roots > 0 then
     local out = {}
     for _, root in ipairs(opts.roots) do
-      out[#out + 1] = vim.fs.normalize(require("lib.nvim.cross.fs.to_absolute")(root))
+      out[#out + 1] = literal.path(require("lib.nvim.cross.fs.to_absolute")(root))
     end
     return out
   end
@@ -64,7 +65,7 @@ function M.list(opts)
       local name, typ = uv.fs_scandir_next(handle)
       if not name then break end
       -- (one `.git` stat per child; a plain file can never be a clone)
-      local dir = typ ~= "file" and vim.fs.normalize(root .. "/" .. name) or nil
+      local dir = typ ~= "file" and literal.path(root .. "/" .. name) or nil
       local key = dir and repos.comparison_key(dir)
       if dir and key and not seen[key] and repos.git_marker(dir) == "directory" then
         seen[key] = true

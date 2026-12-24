@@ -580,4 +580,28 @@ describe("a folder called $NAME", function()
       )
     end)
   end)
+
+  describe("the installed plugins", function()
+    local sources = require("gitsuite.features.plugins.sources")
+
+    ---@param root string as configured in `plugins.roots`
+    ---@return string[] dirs
+    local function dirs_of(root)
+      local refs = sources.list({ sources = { "clones" }, roots = { root } })
+      return vim.tbl_map(function(ref)
+        return ref.dir
+      end, refs)
+    end
+
+    it("are both listed, each with its own folder", function()
+      assert.same({ dollar, val }, dirs_of(base))
+    end)
+
+    it("a configured root resolves $NAME, once", function()
+      F.copy(template, dollar .. "/clone")
+      F.copy(template, val .. "/clone")
+      assert.same({ val .. "/clone" }, dirs_of(base .. "/" .. NAME))
+      assert.same({ dollar .. "/clone" }, dirs_of(base .. "/$" .. TWICE))
+    end)
+  end)
 end)
