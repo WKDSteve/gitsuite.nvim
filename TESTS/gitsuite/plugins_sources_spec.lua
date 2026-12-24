@@ -234,6 +234,31 @@ describe("gitsuite plugin sources", function()
       assert.equals(0, calls, "vim.pack.get synchronises the lockfile and must not be called")
     end)
 
+    it("a version range is the plugin's target, not the tip of its default branch", function()
+      local config, data, restore = fake_stdpath()
+      local ok, err = pcall(function()
+        F.write(
+          config .. "/nvim-pack-lock.json",
+          -- what `tostring(vim.version.range("1.*"))` gives
+          vim.json.encode({ plugins = { ["x.nvim"] = { rev = "abc", version = "1.0.0 - 2.0.0" } } })
+        )
+        local git = data .. "/site/pack/core/opt/x.nvim/.git/"
+        local tip = ("f"):rep(40)
+        F.write(git .. "HEAD", ("a"):rep(40) .. "\n")
+        F.write(git .. "refs/remotes/origin/HEAD", "ref: refs/remotes/origin/main\n")
+        F.write(git .. "refs/remotes/origin/main", tip .. "\n")
+        for tag, digit in pairs({ ["v1.0.0"] = "1", ["v1.4.0"] = "2", ["v2.0.0"] = "3" }) do
+          F.write(git .. "refs/tags/" .. tag, digit:rep(40) .. "\n")
+        end
+        local ref = assert(require("gitsuite.adapter.pack").list())[1]
+        local target = require("gitsuite.features.plugins.target").resolve(ref)
+        assert.equals("version", target.tier)
+        assert.equals("v1.4.0", target.tag)
+      end)
+      restore()
+      assert(ok, err)
+    end)
+
     it("reads a lockfile that is a link into a dotfiles folder", function()
       local config, data, restore = fake_stdpath()
       local ok, err = pcall(function()

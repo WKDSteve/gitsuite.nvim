@@ -23,7 +23,7 @@ local M = { name = "pack" }
 local MAX_LOCK = 1024 * 1024
 
 ---@internal
----@return { name: string, dir: string, src?: string, version?: string }[]|nil
+---@return { name: string, dir: string, src?: string, version?: string, range?: string }[]|nil
 local function entries()
   local path = vim.fs.joinpath(vim.fn.stdpath("config"), "nvim-pack-lock.json")
   local st = uv.fs_stat(path) -- through a link: the config is often linked from a dotfiles folder
@@ -50,8 +50,9 @@ local function entries()
           dir = dir,
           src = type(info) == "table" and type(info.src) == "string" and info.src or nil,
           -- A branch or tag is stored quoted ('main'); anything else is a
-          -- serialised version range, which is not a ref name.
+          -- serialised version range ("1.0.0 - 2.0.0"), which is not a ref name.
           version = version and version:match("^'(.*)'$") or nil,
+          range = version and not version:match("^'.*'$") and version or nil,
         }
       end
     end
@@ -81,7 +82,7 @@ function M.list(_opts)
       url = plugin.src,
       managed_by = "pack",
       is_local = false,
-      spec = { branch = plugin.version, pin = false },
+      spec = { branch = plugin.version, version = plugin.range, pin = false },
     }
   end
   table.sort(refs, function(a, b)
