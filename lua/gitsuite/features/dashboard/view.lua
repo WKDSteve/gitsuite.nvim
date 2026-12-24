@@ -79,6 +79,7 @@ local kit = require("ui.kit")
 local contextmenu = require("lib.nvim.contextmenu")
 local map = require("lib.nvim.bindings.keymap")
 local open_named_scratch = require("lib.nvim.window.open_named_scratch")
+local copy = require("gitsuite.util.copy")
 local copy_to_clipboard = require("lib.nvim.cross.copy_to_clipboard")
 local write_to_file = require("lib.nvim.fs.write.to_file")
 local expand_path = require("lib.nvim.cross.fs.expand_path")
@@ -1662,17 +1663,6 @@ end
 
 ---@private
 ---@internal
----Why a copy failed, as the end of the message. lib.nvim only answers that no
----way took the text: neither Neovim's own provider nor a program it knows. Short
----on purpose: a message wider than the command line asks for a key press.
----@return string
-local function _clipboard_reason()
-  if vim.fn.has("clipboard") == 0 then return "no clipboard program" end
-  return "it did not take the text"
-end
-
----@private
----@internal
 ---`E`: asks which report to export (all with status, dirty, behind, ...), then
 ---where to put it (clipboard, new buffer, file).
 ---@param ctx DashboardRowContext
@@ -1707,11 +1697,11 @@ local function _export(ctx)
           if target.id == "clipboard" then
             -- The form with a callback never waits for the clipboard tool (the Windows fallback,
             -- PowerShell's Set-Clipboard, froze the editor 300-700 ms); the message comes with the result.
-            copy_to_clipboard(table.concat(lines, "\n"), function(ok)
+            copy_to_clipboard(table.concat(lines, "\n"), function(ok, err)
               if ok then
                 notify(("Copied %s to the clipboard"):format(rep.label), 2)
               else
-                notify("Failed to copy to the clipboard: " .. _clipboard_reason(), 4)
+                notify("Failed to copy to the clipboard: " .. copy.reason(err), 4)
               end
             end)
           elseif target.id == "buffer" then
@@ -2217,9 +2207,13 @@ local ROW_KEYMAPS = {
     run = function(ctx)
       local record = _record_at_cursor(ctx.records)
       if not record then return end
-      vim.fn.setreg("+", record.path)
-      vim.fn.setreg('"', record.path)
-      notify("Yanked " .. record.path, 3)
+      copy.copy(record.path, function(ok, failure)
+        if ok then
+          notify("Yanked " .. record.path, 3)
+        else
+          notify("Path " .. failure, 4)
+        end
+      end)
     end,
   },
   {
@@ -3050,11 +3044,11 @@ end
 ---@param lines string[]
 ---@return nil
 local function show_clipboard(lines)
-  copy_to_clipboard(table.concat(lines, "\n"), function(ok)
+  copy_to_clipboard(table.concat(lines, "\n"), function(ok, err)
     if ok then
       notify("Dashboard copied to clipboard", 2)
     else
-      notify("Failed to copy to the clipboard: " .. _clipboard_reason(), 4)
+      notify("Failed to copy to the clipboard: " .. copy.reason(err), 4)
     end
   end)
 end

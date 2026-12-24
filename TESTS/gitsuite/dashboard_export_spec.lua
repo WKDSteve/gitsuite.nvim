@@ -114,7 +114,7 @@ describe("gitsuite.features.dashboard.view: E exports a report", function()
     { package.loaded, "lib.nvim.cross.copy_to_clipboard" },
   })
 
-  local view, picks, messages, copied, copy_ok
+  local view, picks, messages, copied, copy_ok, copy_err
 
   ---The first message that contains `text`, or nil.
   local function said(text)
@@ -138,8 +138,17 @@ describe("gitsuite.features.dashboard.view: E exports a report", function()
     error("no dashboard mapping for " .. lhs)
   end
 
+  ---@param name string
+  ---@return integer line of the repository in the shown dashboard
+  local function row_of(name)
+    for i, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+      if line:find(name, 1, true) then return i end
+    end
+    error("no row for " .. name)
+  end
+
   before_each(function()
-    messages, copied, copy_ok = {}, nil, true
+    messages, copied, copy_ok, copy_err = {}, nil, true, nil
     require("gitsuite.util.notify").notify = function(msg)
       messages[#messages + 1] = msg
     end
@@ -153,7 +162,7 @@ describe("gitsuite.features.dashboard.view: E exports a report", function()
       end
       copied = text
       vim.schedule(function()
-        on_done(copy_ok)
+        on_done(copy_ok, copy_err)
       end)
     end
     -- Answers each `kit.select` with the item whose label starts with the next entry of `picks`.
@@ -205,7 +214,53 @@ describe("gitsuite.features.dashboard.view: E exports a report", function()
     assert.is_nil(said("Copied"))
   end)
 
-  it("a failed copy names the reason, from E and from output = clipboard", function()
+  it("gives the reason lib.nvim names, from E, from output = clipboard and from y", function()
+    copy_ok, copy_err = false, "no clipboard provider, failed: wl-copy"
+    local function expect(message)
+      assert(
+        vim.wait(2000, function()
+          return said(message) ~= nil
+        end),
+        message .. " is missing: " .. vim.inspect(messages)
+      )
+      messages = {}
+    end
+    picks = { "Behind", "Clipboard" }
+    press("E")
+    expect("Failed to copy to the clipboard: failed: wl-copy")
+    view.show({ rec({ name = "gamma" }) }, { output = "clipboard" })
+    expect("Failed to copy to the clipboard: failed: wl-copy")
+    vim.api.nvim_win_set_cursor(0, { row_of("alpha"), 0 })
+    press("y")
+    expect("not on the clipboard (failed: wl-copy), p puts it")
+    assert.is_nil(said("Yanked"))
+  end)
+
+  it("keeps the message short enough for one line of 80 columns", function()
+    local reason = require("gitsuite.util.copy").reason
+    for _, err in ipairs({
+      "no clipboard provider, no clipboard program found",
+      "the clipboard provider did not take the text, no clipboard program found",
+      "the clipboard provider did not take the text, failed: wl-copy, xclip, xsel",
+    }) do
+      local message = "[gitsuite] Failed to copy to the clipboard: " .. reason(err)
+      assert.is_true(#message < 80, message)
+    end
+  end)
+
+  it("y says so once the clipboard has the path", function()
+    vim.fn.setreg('"', "")
+    vim.api.nvim_win_set_cursor(0, { row_of("alpha"), 0 })
+    press("y")
+    assert.is_truthy(copied, "the path was not handed to the clipboard")
+    assert.equals(copied, vim.fn.getreg('"'))
+    assert.is_nil(said("Yanked"), "the message waits for the result of the copy")
+    assert(vim.wait(2000, function()
+      return said("Yanked " .. copied) ~= nil
+    end))
+  end)
+
+  it("a failed copy without a reason (an older lib.nvim) gets one", function()
     local has = vim.fn.has
     local provider = 0
     vim.fn.has = function(feature)
