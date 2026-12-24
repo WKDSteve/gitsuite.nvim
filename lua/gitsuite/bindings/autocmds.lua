@@ -22,18 +22,19 @@ local function setup_buffer_mappings(bufnr)
   local conflict = require("gitsuite.features.conflict")
   local opts = { buffer = bufnr, silent = true }
 
-  map("n", "co", function()
-    conflict.choose("ours")
-  end, opts, "[gitsuite] Conflict: choose ours")
-  map("n", "ct", function()
-    conflict.choose("theirs")
-  end, opts, "[gitsuite] Conflict: choose theirs")
-  map("n", "cb", function()
-    conflict.choose("both")
-  end, opts, "[gitsuite] Conflict: choose both")
-  map("n", "c0", function()
-    conflict.choose("none")
-  end, opts, "[gitsuite] Conflict: choose none")
+  -- `ct`, `cb` and `c0` are Vim's own once the last conflict is resolved. They are not unmapped
+  -- then: an undo brings a conflict back, and no BufReadPost with it.
+  local expr = { buffer = bufnr, silent = true, expr = true }
+  local function choose(lhs, keep)
+    map("n", lhs, function()
+      if not conflict.has_conflicts(bufnr) then return lhs end
+      return ('<Cmd>lua require("gitsuite.features.conflict").choose("%s")<CR>'):format(keep)
+    end, expr, "[gitsuite] Conflict: choose " .. keep)
+  end
+  choose("co", "ours")
+  choose("ct", "theirs")
+  choose("cb", "both")
+  choose("c0", "none")
   map("n", "]x", function()
     conflict.next()
   end, opts, "[gitsuite] Conflict: next")
