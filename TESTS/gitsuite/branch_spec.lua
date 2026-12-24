@@ -293,15 +293,24 @@ describe("gitsuite.features.branch", function()
     git_in_repo({ "commit", "-q", "--allow-empty", "-m", "init" })
     git_in_repo({ "branch", "other" })
     repo = first
+    local announced
+    local id = vim.api.nvim_create_autocmd("User", {
+      pattern = "GitsuiteBranchSwitched",
+      callback = function(event)
+        announced = event.data.dir
+      end,
+    })
     switch_to("other", function()
       vim.api.nvim_set_current_dir(second)
     end)
+    vim.api.nvim_del_autocmd(id)
     local git = require("lib.nvim.git")
     local in_first = git.current_branch({ dir = first })
     local in_second = git.current_branch({ dir = second })
     vim.api.nvim_set_current_dir(first)
     vim.fn.delete(second, "rf")
     assert.same({ "other", "main" }, { in_first, in_second })
+    assert.equals(git.repo_root({ dir = first }), announced, "the event names the same repository")
   end)
 
   it("switch() lets a checkout take longer than a query may", function()
