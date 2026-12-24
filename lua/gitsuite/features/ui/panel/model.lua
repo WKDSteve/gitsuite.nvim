@@ -74,20 +74,28 @@ end
 
 --- The status map (`lib.nvim.git.parse_status`) sorted into sections, each
 --- sorted by path. One pass over the map plus one sort per section.
+---
+--- `git rm --cached f` leaves two entries in git's answer, `D  f` and `?? f`: the
+--- file is listed as untracked and, by `index_code`, as a staged deletion. A
+--- lib.nvim without `index_code` gives the untracked one only.
 ---@param map Lib.Git.StatusMap
 ---@return table<Gitsuite.Panel.SectionId, Gitsuite.Panel.Entry[]>
 function M.entries(map)
   local by = { conflicts = {}, staged = {}, unstaged = {}, untracked = {} }
+  ---@param section Gitsuite.Panel.SectionId
+  ---@param path string
+  ---@param code string
+  ---@param orig_path string|nil
+  local function add(section, path, code, orig_path)
+    local list = by[section]
+    list[#list + 1] =
+      { path = path, orig_path = orig_path, code = code, mark = mark_of(code, section) }
+  end
   for path, st in pairs(map or {}) do
     for _, section in ipairs(M.classify(st.code)) do
-      local list = by[section]
-      list[#list + 1] = {
-        path = path,
-        orig_path = st.orig_path,
-        code = st.code,
-        mark = mark_of(st.code, section),
-      }
+      add(section, path, st.code, st.orig_path)
     end
+    if st.index_code then add("staged", path, st.index_code) end
   end
   local function by_path(a, b)
     return a.path < b.path
@@ -324,6 +332,10 @@ function M.plan(verb, targets, in_the_way)
       -- `git add -N`: the index has the name only, and going back to the index empties the file.
       rule =
         "a file added with git add -N has no content to go back to: stage it (s), then discard it"
+    elseif t.section == "untracked" and gone[t.entry.path] then
+      -- `git rm --cached`, both lines selected: the staged one is kept for the sake of this very file.
+      rule =
+        "a file whose deletion is staged is not deleted along with that line: discard it on its own"
     end
     if verb == "discard" and t.section == "staged" and in_the_way then
       -- The staged change took this name out of the index; going back to HEAD would write over the

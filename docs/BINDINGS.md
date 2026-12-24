@@ -180,7 +180,8 @@ Skipped:
 (the one containing `dir`, else the current buffer's, else the cwd's) in the
 sections Conflicts, Staged, Unstaged and Untracked, and a preview of the file
 under the cursor: its staged or unstaged diff, the file itself when it is
-untracked. The title shows the repository, the branch and how far it is ahead
+untracked. A file taken out of the index with `git rm --cached` is in two
+sections, as a deletion in Staged and in Untracked. The title shows the repository, the branch and how far it is ahead
 (`↑`) or behind (`↓`) its upstream, and a merge, rebase, cherry-pick or
 revert that stopped on a conflict (`MERGING`, `REBASING feat 2/5`; during a
 rebase the branch being rebased instead of "detached"). The panel reloads after every action, when
@@ -198,7 +199,7 @@ which also builds the legend in the bottom border and the `?` list.
 | --- | --- | --- |
 | `s` | n, x | Stage the file under the cursor, every file of a section (cursor on its header, also folded) or the files of a Visual selection. A conflicted file is staged as resolved |
 | `u` | n, x | Unstage the same way (only staged files; the others are named and left alone) |
-| `x` | n, x | Discard the same way, after a confirmation that names the files: an unstaged change goes back to the index, a staged one back to `HEAD` (a newly added file is deleted; an unstaged change of the same file is lost too, and the question says so), an untracked file is deleted. A staged rename or deletion is left alone while a file git does not track lies at the old name. A conflict is not discarded: resolve it with `:Git conflict ours\|theirs\|both` |
+| `x` | n, x | Discard the same way, after a confirmation that names the files: an unstaged change goes back to the index, a staged one back to `HEAD` (a newly added file is deleted; an unstaged change of the same file is lost too, and the question says so), an untracked file is deleted. A staged rename or deletion is left alone while a file git does not track lies at the old name (selected together with that file, both are left alone). A conflict is not discarded: resolve it with `:Git conflict ours\|theirs\|both` |
 | `a` | n | Stage every change of the work tree. A conflicted file that still has conflict markers in it is left out and named (`s` stages it anyway); one without markers (resolved, deleted on one side, binary) is staged as resolved |
 | `c` | n | Commit what is staged: opens the [commit buffer](#commit-buffer) |
 | `A` | n | Amend the last commit: the commit buffer with its message filled in; the staged changes are added to it |
