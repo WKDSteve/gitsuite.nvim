@@ -304,10 +304,15 @@ describe("gitsuite.features.plugins report --fetch", function()
     -- room under load (it took ~3 s on a busy machine), the helper sleeps far longer.
     local deadline_ms, helper_s = 5000, 12
     local marker = (F.tmpdir("-marker") .. "/survived"):gsub("\\", "/")
+    local pid_file = marker .. ".pid"
     F.git(slow, {
       "config",
       "remote.origin.uploadpack",
-      ("sleep %d; echo x > '%s'; git-upload-pack"):format(helper_s, marker),
+      ("echo $$ > '%s'; sleep %d; echo x > '%s'; git-upload-pack"):format(
+        pid_file,
+        helper_s,
+        marker
+      ),
     })
     require("gitsuite.config").setup({
       plugins = { roots = { root }, sources = { "clones" }, fetch_timeout_ms = deadline_ms },
@@ -340,9 +345,12 @@ describe("gitsuite.features.plugins report --fetch", function()
     -- The slow fetch was spawned at some point S and killed at S + deadline_ms <= took,
     -- so its helper would finish at S + helper_s; waiting helper_s - deadline + 1.5 s
     -- from here lands past that however late (under load) the slow fetch was spawned.
+    -- A helper that is seen to be gone needs no such wait (Windows: `$$` is no pid of the system).
+    local pid = tonumber(vim.fn.readfile(pid_file)[1])
+    assert.is_not_nil(pid, "the helper ran")
     vim.wait(helper_s * 1000 - deadline_ms + 1500, function()
-      return false
-    end, 100)
+      return vim.fn.has("win32") == 0 and select(3, vim.uv.kill(pid, 0)) == "ESRCH"
+    end, 50)
     assert.is_nil(vim.uv.fs_stat(marker), "the helper process was killed with git")
   end)
 
