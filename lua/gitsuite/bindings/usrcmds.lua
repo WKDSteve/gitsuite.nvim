@@ -729,12 +729,12 @@ local function register_dashboard_dir_type()
 
   composer.register_type("GITSUITE_DASHBOARD_DIR", {
     desc = "Directory holding the repositories; default: dashboard.base_dir",
+    -- Handed over as typed: `resolve_base_dir` expands it, like the configured one.
     validate = function(raw)
-      local expanded = expand_path(raw)
-      if not is_dir(vim.fn.fnamemodify(expanded, ":p")) then
+      if not is_dir(vim.fn.fnamemodify(expand_path(raw), ":p")) then
         return false, nil, ("'%s' is not a directory"):format(raw)
       end
-      return true, expanded, nil
+      return true, raw, nil
     end,
     complete = function(arg_lead)
       local candidates = {}
