@@ -21,6 +21,15 @@ vim.fn.writefile({ "one" }, template .. "/a.txt")
 F.git(template, "add", "-A")
 F.git(template, "commit", "-q", "-m", "first")
 
+-- A clone one commit behind its origin.
+local bare, behind = F.template_root() .. "/bare.git", F.template_root() .. "/behind"
+F.git(template, "clone", "-q", "--bare", template, bare)
+F.git(template, "clone", "-q", bare, behind)
+vim.fn.writefile({ "two" }, template .. "/b.txt")
+F.git(template, "add", "-A")
+F.git(template, "commit", "-q", "-m", "second")
+F.git(template, "push", "-q", bare, "main")
+
 describe("a folder called $NAME", function()
   editor_scope.install()
 
@@ -359,6 +368,143 @@ describe("a folder called $NAME", function()
         end)
       )
       require("gitsuite.config").setup({})
+    end)
+  end)
+
+  describe(":Git dashboard", function()
+    local G = dofile(dir_of_spec .. "spec_guard.lua")()
+    G.install({
+      { "gitsuite.util.notify", "notify" },
+      { "gitsuite.features.dashboard", "show", "update_all" },
+    })
+    local config = require("gitsuite.config")
+    local dashboard = require("gitsuite.features.dashboard")
+    local repos = require("gitsuite.features.dashboard.repos")
+    local root_state = require("gitsuite.state.dashboard_root")
+    local status = require("gitsuite.features.dashboard.status")
+    local stdpath = vim.fn.stdpath
+
+    before_each(function()
+      require("gitsuite.util.notify").notify = function() end
+      -- the pages the user edited (`a`/`x`) are read from there
+      vim.fn.stdpath = function(what)
+        return what == "data" and base .. "/data" or stdpath(what)
+      end
+      root_state.clear()
+      for _, parent in ipairs({ dollar, val }) do
+        vim.fn.delete(parent, "rf")
+        F.copy(behind, parent .. "/clone")
+      end
+    end)
+
+    after_each(function()
+      vim.fn.stdpath = stdpath
+      root_state.clear()
+      config.setup({})
+    end)
+
+    ---@param parent string
+    ---@return boolean whether the clone in it got the second commit
+    local function pulled(parent)
+      return exists(parent .. "/clone/b.txt")
+    end
+
+    ---@param dir string|nil
+    ---@return string[] paths
+    local function scanned(dir)
+      local paths
+      status.scan(dir, function(records)
+        paths = vim.tbl_map(function(r)
+          return r.path
+        end, records)
+        table.sort(paths)
+      end)
+      assert(
+        vim.wait(20000, function()
+          return paths ~= nil
+        end, 10),
+        "the scan did not end"
+      )
+      return paths
+    end
+
+    ---@param run fun(done: fun())
+    local function wait_for(run)
+      local through = false
+      run(function()
+        through = true
+      end)
+      assert(
+        vim.wait(20000, function()
+          return through
+        end, 10),
+        "the update did not end"
+      )
+    end
+
+    it("@spawn the root the search found is updated, not the variable's", function()
+      config.setup({ dashboard = { base_dir = "" } })
+      root_state.set(dollar, {})
+      assert.same({ dollar .. "/clone" }, scanned(nil))
+      wait_for(function(done)
+        dashboard.update_all(nil, done)
+      end)
+      assert.is_true(pulled(dollar))
+      assert.is_false(pulled(val), "the other clone is as it was")
+    end)
+
+    it("@spawn so are the found repositories outside of it", function()
+      config.setup({ dashboard = { base_dir = "" } })
+      vim.fn.mkdir(base .. "/empty", "p")
+      root_state.set(base .. "/empty", { dollar .. "/clone" })
+      assert.same({ dollar .. "/clone" }, scanned(nil))
+    end)
+
+    it("both are listed when one comes from the scan and one from a group", function()
+      assert.same(
+        { val .. "/clone" },
+        repos.resolve_group_repos({ val .. "/clone" }, { dollar .. "/clone" })
+      )
+    end)
+
+    it("@spawn configured paths resolve $NAME and ~, once", function()
+      config.setup({ dashboard = { base_dir = base .. "/" .. NAME, extra_paths = {} } })
+      assert.same({ val .. "/clone" }, scanned(nil))
+      config.setup({ dashboard = { base_dir = base .. "/$" .. TWICE, extra_paths = {} } })
+      assert.same({ dollar .. "/clone" }, scanned(nil))
+      config.setup({
+        dashboard = { base_dir = val, extra_paths = { base .. "/$" .. TWICE .. "/clone" } },
+      })
+      assert.same({ dollar .. "/clone", val .. "/clone" }, scanned(nil))
+      assert.same(
+        { val .. "/clone", dollar .. "/clone" },
+        repos.resolve_group_repos({ base .. "/" .. NAME, base .. "/$" .. TWICE })
+      )
+      config.setup({ dashboard = { base_dir = "~" } })
+      assert.equals(F.path(vim.uv.os_homedir()), repos.resolve_base_dir(nil))
+    end)
+
+    it("@spawn a typed directory resolves $NAME, once", function()
+      vim.uv.chdir(base)
+      register()
+      wait_for(function(done)
+        local update_all = dashboard.update_all
+        dashboard.update_all = function(dir)
+          update_all(dir, done)
+        end
+        vim.cmd("Git dashboard update $" .. TWICE)
+      end)
+      assert.is_true(pulled(dollar))
+      assert.is_false(pulled(val))
+
+      local shown
+      dashboard.show = function(dir)
+        shown = repos.resolve_base_dir(dir)
+      end
+      vim.cmd("Git dashboard " .. NAME)
+      assert.equals(val, shown)
+      vim.cmd("Git dashboard $" .. TWICE)
+      assert.equals(dollar, shown)
     end)
   end)
 end)

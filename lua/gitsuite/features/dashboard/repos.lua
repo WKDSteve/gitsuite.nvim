@@ -26,6 +26,7 @@ local M = {}
 -- `normalize_path`.
 local util = require("gitsuite.util.repos")
 local to_absolute = require("lib.nvim.cross.fs.to_absolute")
+local literal = require("gitsuite.util.literal")
 -- Configuration
 local config = require("gitsuite.config")
 
@@ -36,14 +37,16 @@ M.normalize_path = util.normalize_path
 ---Resolves the base directory whose immediate subdirectories are scanned for repos.
 ---Precedence: explicit override > the auto-scan root accepted this session >
 ---configured base directory (`dashboard.base_dir`).
----@param override string|nil Explicit directory passed on the command line
+---The override and the configured one are the user's words: `~` and `$VAR` are resolved here, once. The
+---accepted one is a folder the search found and is taken as it is.
+---@param override string|nil Explicit directory as typed on the command line
 ---@return string|nil base_dir Expanded path without trailing separator, or nil if unresolved
 function M.resolve_base_dir(override)
   local dir = override
 
   if not dir or dir == "" then
     local accepted = require("gitsuite.state.dashboard_root").get()
-    dir = accepted and accepted.base_dir or nil
+    if accepted and accepted.base_dir ~= "" then return literal.path(accepted.base_dir) end
   end
 
   if not dir or dir == "" then
@@ -102,7 +105,7 @@ function M.resolve_group_repos(entries, existing)
   ---@type table<string, boolean>
   local seen = {}
   for _, p in ipairs(existing or {}) do
-    seen[M.normalize_path(p)] = true
+    seen[util.comparison_key(p)] = true
   end
 
   ---@type string[]

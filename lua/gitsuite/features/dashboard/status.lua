@@ -63,6 +63,7 @@ local M = {}
 local fnamemodify = vim.fn.fnamemodify
 local uv = vim.uv or vim.loop
 local expand = require("lib.nvim.cross.fs.expand_path")
+local literal = require("gitsuite.util.literal")
 local unify_slashes = require("lib.nvim.cross.fs.separators.unify_slashes")
 local is_windows = require("lib.nvim.cross.platform.is_windows")
 local git = require("lib.nvim.git")
@@ -336,12 +337,17 @@ local function extra_repo_paths(existing)
   -- -- keyed by "" (the empty page name), same as `features.dashboard.init`
   -- keys the named-group pages by `page.name`.
   local configured = require("gitsuite.state.dashboard_pages").apply("", static_paths)
-  -- The found repositories outside the auto-scan root accepted this session.
-  local accepted = require("gitsuite.state.dashboard_root").get()
-  if accepted then
-    configured = vim.list_extend(vim.list_extend({}, configured), accepted.extra_paths)
+  ---@type string[]
+  local candidates = {}
+  for _, raw in ipairs(configured) do
+    candidates[#candidates + 1] = fnamemodify(expand(raw), ":p"):gsub("[\\/]+$", "")
   end
-  if #configured == 0 then return {} end
+  -- The found repositories outside the auto-scan root accepted this session: real paths, not expanded.
+  local accepted = require("gitsuite.state.dashboard_root").get()
+  for _, path in ipairs(accepted and accepted.extra_paths or {}) do
+    candidates[#candidates + 1] = literal.path(path)
+  end
+  if #candidates == 0 then return {} end
 
   ---@param path string
   ---@return string
@@ -359,8 +365,7 @@ local function extra_repo_paths(existing)
 
   ---@type string[]
   local extra = {}
-  for _, raw in ipairs(configured) do
-    local resolved = fnamemodify(expand(raw), ":p"):gsub("[\\/]+$", "")
+  for _, resolved in ipairs(candidates) do
     local key = dedup_key(resolved)
     if not seen[key] then
       seen[key] = true
