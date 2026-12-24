@@ -141,10 +141,11 @@ local function clean_answer(raw)
 end
 
 ---Ask the hook for the summary of one plugin of `report` and store the answer
----on its entry (and in the stored report). Nothing happens without a hook.
+---on its entry (and in the stored report, unless `opts.unstored()` says that `report` is not the
+---stored one any more). Nothing happens without a hook.
 ---@param report table                                    A report (`report.plugins` entries).
 ---@param name string                                      The plugin's name.
----@param opts? { ctx?: GitSuite.Plugins.ClassifyContext, store_path?: string, on_done?: fun(ai: GitSuite.Plugins.AiSummary|nil, err: string|nil), timeout_ms?: integer }
+---@param opts? { ctx?: GitSuite.Plugins.ClassifyContext, store_path?: string, unstored?: (fun(): boolean), on_done?: fun(ai: GitSuite.Plugins.AiSummary|nil, err: string|nil), timeout_ms?: integer }
 ---@return boolean started
 function M.request(report, name, opts)
   opts = opts or {}
@@ -212,6 +213,11 @@ function M.request(report, name, opts)
         ) or "unknown",
         at = os.time(),
       }
+      if opts.unstored and opts.unstored() then
+        notify.info("plugins summarize: shown in this tab only, r read a clone again")
+        finish(entry.ai_summary, nil)
+        return
+      end
       local stored_ok, stored, serr = pcall(function()
         local cfg = require("gitsuite.config").get().plugins
         return require("gitsuite.features.plugins.state").add(

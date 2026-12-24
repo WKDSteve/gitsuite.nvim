@@ -53,6 +53,10 @@ local AUGROUP = "gitsuite_plugins_report"
 ---@type GitSuite.ReportUi.State
 local S = { preview_on = true }
 
+---Reports `r` changed for the tab they are shown in: nothing of them is stored any more.
+---@type table<table, true>
+local REREAD = setmetatable({}, { __mode = "k" })
+
 ---For specs: the state, read only.
 ---@return GitSuite.ReportUi.State
 function M.state()
@@ -629,6 +633,7 @@ end
 ---@param fresh GitSuite.Plugins.ReportEntry|nil
 function M.replace_entry(name, fresh)
   local plugins = S.model.report.plugins
+  REREAD[S.model.report] = true
   for i, e in ipairs(plugins) do
     if e.name == name then
       if fresh then
@@ -737,8 +742,12 @@ local function bind(buf)
         require("gitsuite.util.notify").info("plugins summarize: put the cursor on a plugin")
         return
       end
-      ai.request(S.model.report, it.name, {
+      local report = S.model.report
+      ai.request(report, it.name, {
         ctx = S.model.ctx,
+        unstored = function()
+          return REREAD[report] == true
+        end,
         on_done = function(summary)
           if summary then M.redraw() end
         end,
