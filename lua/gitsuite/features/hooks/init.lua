@@ -187,6 +187,26 @@ local function is_ours(entry, text)
   return quoted ~= nil and lines[3] == run_line(entry, quoted)
 end
 
+---Whether a line of a versioned hook is the one `into_versioned` writes for `entry` (`snippet`, or the form of an
+---older install): the `if ... fi` with the marker behind it. A line that only mentions the marker is the user's.
+---@param entry Gitsuite.Hooks.Entry
+---@param line string
+---@return boolean
+local function is_our_line(entry, line)
+  return line:gsub("\r$", ""):match("; fi%s+" .. vim.pesc(entry.marker) .. "$") ~= nil
+end
+
+---@param entry Gitsuite.Hooks.Entry
+---@param text string
+---@return integer
+local function count_our_lines(entry, text)
+  local n = 0
+  for line in text:gmatch("[^\n]+") do
+    if is_our_line(entry, line) then n = n + 1 end
+  end
+  return n
+end
+
 ---@class Gitsuite.Hooks.Inspection
 ---@field repo string
 ---@field hooks_dir string|nil the repository's own hooks folder (`<git-common-dir>/hooks`)
@@ -270,7 +290,7 @@ local function build(repo, rp, cfg)
     for _, e in ipairs(CATALOG) do
       local file = result.versioned_dir .. "/" .. e.hook
       local st = vim.uv.fs_lstat(file)
-      local has = st and st.type == "file" and read(file):find(e.marker, 1, true) ~= nil
+      local has = st and st.type == "file" and count_our_lines(e, read(file)) > 0
       result.versioned[#result.versioned + 1] =
         { id = e.id, hook = e.hook, file = file, state = has and "in-versioned" or "manual" }
     end
@@ -504,13 +524,13 @@ local function add_to_versioned(info, entry, r, writes)
 
   local found, current = nil, true
   for i = #lines, 1, -1 do
-    if lines[i]:find(entry.marker, 1, true) then
+    if is_our_line(entry, lines[i]) then
       if lines[i]:gsub("\r$", "") ~= want then current = false end
       if found then table.remove(lines, found) end
       found = i
     end
   end
-  if found and current and select(2, text:gsub(vim.pesc(entry.marker), "")) == 1 then
+  if found and current and count_our_lines(entry, text) == 1 then
     if set_config(info, entry, r, writes) then
       r.status, r.message =
         "updated",
@@ -571,13 +591,13 @@ local function remove_from_versioned(info, entry, r, writes)
     writes[#writes + 1] = { args = { "config", "--local", "--unset", M.config_key(entry) }, r = r }
   end
   local text = read(file)
-  if not text:find(entry.marker, 1, true) then
+  if count_our_lines(entry, text) == 0 then
     r.status, r.message = "absent", "not in " .. file
     return
   end
   local kept = {}
   for _, l in ipairs(vim.split(text, "\n", { plain = true })) do
-    if not l:find(entry.marker, 1, true) then kept[#kept + 1] = l end
+    if not is_our_line(entry, l) then kept[#kept + 1] = l end
   end
   local rest = table.concat(kept, "\n")
   if rest == NEW_HOOK then
