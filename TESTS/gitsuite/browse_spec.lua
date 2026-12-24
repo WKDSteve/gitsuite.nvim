@@ -69,4 +69,32 @@ describe("gitsuite.features.browse", function()
     pcall(vim.fn.delete, dir, "rf")
     assert.is_true(ok, tostring(err))
   end)
+
+  it("file() links a name with an umlaut, and one git would read as a pattern", function()
+    local F = dofile(dir_of_spec .. "git_fixture.lua")
+    local dir = F.template_root()
+    F.git(dir, "init", "-q", "-b", "main")
+    F.git(dir, "remote", "add", "origin", "https://github.com/o/r.git")
+    local want = { ["Über.md"] = "%C3%9Cber.md" }
+    -- Windows cannot name a file like this one.
+    if vim.fn.has("win32") == 0 then want[":x.md"] = "%3Ax.md" end
+    for name in pairs(want) do
+      vim.fn.writefile({ "x" }, dir .. "/" .. name)
+    end
+    F.git(dir, "add", "--all")
+
+    local opened
+    browse.open_url = function(url)
+      opened = url
+    end
+    for name, encoded in pairs(want) do
+      opened = nil
+      editor_scope.open_file(dir .. "/" .. name)
+      browse.file()
+      vim.wait(5000, function()
+        return opened ~= nil
+      end, 10)
+      assert.equals("https://github.com/o/r/blob/main/" .. encoded, opened)
+    end
+  end)
 end)
