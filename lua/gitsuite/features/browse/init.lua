@@ -51,7 +51,12 @@ local function resolve(bufnr, done)
     -- `--`: a remote name is caller data and must not be readable as an option.
     { args = { "remote", "get-url", "--", "origin" }, opts = { dir = dir } },
     { args = { "symbolic-ref", "--short", "HEAD" }, opts = { dir = dir } },
-    { args = { "ls-files", "--full-name", "--", basename }, opts = { dir = dir } },
+    -- `-z`: without it git quotes and escapes a name with an umlaut or a quote in it. The name
+    -- itself is no pattern (`*.txt` and `:x` are file names on Unix).
+    {
+      args = { "--literal-pathspecs", "ls-files", "-z", "--full-name", "--", basename },
+      opts = { dir = dir },
+    },
   }, function(res)
     if res[1].code == -1 or res[1].timed_out then return done(nil, gitq.failure(res[1], "")) end
     local remote_url = gitq.line(res[1])
@@ -71,7 +76,7 @@ local function resolve(bufnr, done)
       if not branch then
         return done(nil, "could not determine a branch or commit to link against")
       end
-      local rel_path = gitq.line(res[3])
+      local rel_path = res[3].code == 0 and (res[3].stdout or ""):match("^[^%z]+") or nil
       if not rel_path then return done(nil, "file is not tracked by git") end
       done({ kind = kind, remote = remote, branch = branch, rel_path = rel_path }, nil)
     end
