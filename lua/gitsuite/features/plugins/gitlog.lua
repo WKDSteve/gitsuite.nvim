@@ -374,6 +374,12 @@ end
 ---whole process tree (lib.nvim: the process group on POSIX, `taskkill /T` on
 ---Windows), so a hung `git-remote-https` does not outlive it. A clone whose own
 ---files point git at a network path is refused as for every read.
+---
+---`untrusted`: nobody vouched for a plugin's clone. One whose own configuration
+---names a program a fetch would start (`core.sshCommand`, a credential helper,
+---`remote.<name>.uploadpack`) is not fetched, and its hooks do not run. The
+---user's own configuration stays in force. A lib.nvim without the option
+---ignores it.
 ---@param dir string
 ---@param timeout_ms integer
 ---@param on_done fun(ok: boolean, err: string|nil, changed: boolean|nil) `vim.schedule`d.
@@ -382,7 +388,7 @@ function M.fetch(dir, timeout_ms, on_done)
   local blocked = preflight(dir)
   if blocked then return refuse(on_done, false, blocked) end
   return git.fetch_async(
-    M.opts(dir, { no_lazy_fetch = false, timeout_ms = timeout_ms }),
+    M.opts(dir, { no_lazy_fetch = false, timeout_ms = timeout_ms, untrusted = true }),
     function(ok, err, changed)
       on_done(ok, err, changed)
     end
