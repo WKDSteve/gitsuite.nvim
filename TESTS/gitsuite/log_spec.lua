@@ -269,6 +269,20 @@ describe("gitsuite.features.ui.log", function()
     assert.same({ "  No commits yet" }, lines())
   end)
 
+  it("reads git's answer in English whatever the user's language is", function()
+    -- "Ihr aktueller Branch 'main' hat noch keine Commits." is no message this panel knows.
+    local git = require("lib.nvim.git")
+    local real, env = git.log_async, nil
+    git.log_async = function(range, opts, on_done)
+      env = opts.env
+      return real(range, opts, on_done)
+    end
+    local ok, err = pcall(open, empty)
+    git.log_async = real
+    assert.is_true(ok, tostring(err))
+    assert.same({ LC_ALL = "C", LANGUAGE = "C" }, env)
+  end)
+
   it("binds every key of its key table on the list buffer", function()
     open(template)
     for _, k in ipairs(log.keys()) do
