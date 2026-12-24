@@ -22,7 +22,7 @@ local function repos_for(flags)
     if not base then return {} end
     return repos.collect_repos(base)
   end
-  return { flags.repo and literal.path(flags.repo) or current_repo() }
+  return { flags.repo and literal.path(vim.fn.fnamemodify(flags.repo, ":p")) or current_repo() }
 end
 
 ---@param text string
@@ -58,7 +58,7 @@ end
 
 ---@param repo string|nil expanded already, like `flags.repo`
 function M.list(repo)
-  local path = repo and literal.path(repo) or current_repo()
+  local path = repo and literal.path(vim.fn.fnamemodify(repo, ":p")) or current_repo()
   require("gitsuite.features.hooks").inspect_async(path, function(info)
     local lines, err = M.lines_of(path, info)
     if not lines then

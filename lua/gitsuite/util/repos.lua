@@ -19,6 +19,7 @@ local uv = vim.uv or vim.loop
 -- "//", "\\\\", "\\/\\", ...). Centralized in lib.nvim so every consumer
 -- shares one tested implementation instead of re-deriving it.
 local to_absolute = require("lib.nvim.cross.fs.to_absolute")
+local collapse_dots = require("lib.nvim.cross.fs.separators.collapse_dots")
 local unify_slashes = require("lib.nvim.cross.fs.separators.unify_slashes")
 local is_windows = require("lib.nvim.cross.platform.is_windows")
 
@@ -172,6 +173,17 @@ end
 ---@return string
 function M.normalize_path(path)
   local key = unify_slashes(to_absolute(path))
+  if is_windows() then key = key:lower() end
+  return key
+end
+
+---The key `normalize_path` gives, for a path that is a real name: the same spelling (a UNC path loses a leading
+---slash there, so the two sides must agree), but nothing in it is expanded. Use it where a real path is compared
+---with a configured one.
+---@param path string Absolute
+---@return string
+function M.literal_key(path)
+  local key = collapse_dots(vim.fn.fnamemodify(collapse_dots(path), ":p"))
   if is_windows() then key = key:lower() end
   return key
 end

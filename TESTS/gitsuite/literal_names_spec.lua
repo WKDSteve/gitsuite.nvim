@@ -90,7 +90,34 @@ describe("a folder called $NAME", function()
   end
 
   describe("literal.path", function()
+    local G = dofile(dir_of_spec .. "spec_guard.lua")()
+    G.install({ { vim.fn, "has" }, { vim.fs, "normalize" } })
     local literal = require("gitsuite.util.literal")
+
+    it("on Windows changes a drive, a root or a UNC path no further than normalize does", function()
+      local has, normalize = vim.fn.has, vim.fs.normalize
+      vim.fn.has = function(what)
+        return what == "win32" and 1 or has(what)
+      end
+      vim.fs.normalize = function(path, opts)
+        return normalize(path, vim.tbl_extend("force", opts or {}, { win = true }))
+      end
+      local file = debug.getinfo(literal.path, "S").source:sub(2)
+      local windows = dofile(file)
+      for path, want in pairs({
+        ["c:\\a\\b\\"] = "C:/a/b",
+        ["c:/" .. NAME] = "C:/" .. NAME,
+        ["E:"] = "E:",
+        ["E:\\"] = "E:/",
+        ["E:x"] = "E:x",
+        ["/x"] = "/x",
+        ["\\x"] = "/x",
+        ["//server/share/" .. NAME] = "//server/share/" .. NAME,
+        ["\\\\server\\share\\x\\"] = "//server/share/x",
+      }) do
+        assert.equals(want, windows.path(path), path)
+      end
+    end)
 
     it("keeps $NAME and a leading ~, absolute or relative", function()
       vim.uv.chdir(base)
@@ -250,7 +277,7 @@ describe("a folder called $NAME", function()
       local seen
       register()
       hooks.inspect_async = function(path)
-        seen = path
+        seen = F.path(path)
       end
       vim.cmd("Git hooks list --repo=~")
       assert.equals(F.path(vim.uv.os_homedir()), seen)
@@ -288,14 +315,14 @@ describe("a folder called $NAME", function()
         end, 10),
         "the panel did not settle"
       )
-      return ui.state().root
+      return F.path(ui.state().root)
     end
 
     ---@param repo string
     ---@return string
     local function status(repo)
       local res = vim.system({ "git", "-C", repo, "status", "--porcelain" }, { text = true }):wait()
-      return (res.stdout or ""):gsub("\n$", "")
+      return ((res.stdout or ""):gsub("\r", ""):gsub("\n$", ""))
     end
 
     ---@param text string
@@ -323,7 +350,7 @@ describe("a folder called $NAME", function()
       end
       local started
       require("lib.nvim.terminal").spawn = function(opts)
-        started = opts.cwd
+        started = F.path(opts.cwd)
         return { bufnr = 0, winid = 0, job = 1 }
       end
       run()
@@ -439,7 +466,7 @@ describe("a folder called $NAME", function()
       local paths
       status.scan(dir, function(records)
         paths = vim.tbl_map(function(r)
-          return r.path
+          return F.path(r.path)
         end, records)
         table.sort(paths)
       end)
@@ -489,6 +516,11 @@ describe("a folder called $NAME", function()
         { val .. "/clone" },
         repos.resolve_group_repos({ val .. "/clone" }, { dollar .. "/clone" })
       )
+      assert.same(
+        {},
+        repos.resolve_group_repos({ val .. "/clone" }, { base .. "//val//clone/" }),
+        "another spelling is no other repository"
+      )
     end)
 
     it("@spawn configured paths resolve $NAME and ~, once", function()
@@ -505,7 +537,7 @@ describe("a folder called $NAME", function()
         repos.resolve_group_repos({ base .. "/" .. NAME, base .. "/$" .. TWICE })
       )
       config.setup({ dashboard = { base_dir = "~" } })
-      assert.equals(F.path(vim.uv.os_homedir()), repos.resolve_base_dir(nil))
+      assert.equals(F.path(vim.uv.os_homedir()), F.path(repos.resolve_base_dir(nil)))
     end)
 
     it("@spawn a typed directory resolves $NAME, once", function()
@@ -523,7 +555,7 @@ describe("a folder called $NAME", function()
 
       local shown
       dashboard.show = function(dir)
-        shown = repos.resolve_base_dir(dir)
+        shown = F.path(repos.resolve_base_dir(dir))
       end
       vim.cmd("Git dashboard " .. NAME)
       assert.equals(val, shown)
@@ -613,7 +645,7 @@ describe("a folder called $NAME", function()
     local function dirs_of(root)
       local refs = sources.list({ sources = { "clones" }, roots = { root } })
       return vim.tbl_map(function(ref)
-        return ref.dir
+        return F.path(ref.dir)
       end, refs)
     end
 
@@ -780,9 +812,9 @@ describe("a folder called $NAME", function()
     end
 
     it("@spawn status reads that repository, by the cwd and by --dir", function()
-      assert.equals(dollar, cli({ "status" }, dollar).repos[1].path)
+      assert.equals(dollar, F.path(cli({ "status" }, dollar).repos[1].path))
       local paths = vim.tbl_map(function(r)
-        return r.path
+        return F.path(r.path)
       end, cli({ "status", "--dir=" .. base }, base).repos)
       table.sort(paths)
       assert.same({ dollar, val }, paths)
@@ -797,7 +829,7 @@ describe("a folder called $NAME", function()
       local by_path = cli({ "status", typed }, base).repos
       assert.equals(1, #by_path, typed)
       assert.equals(by_dir[1].path, by_path[1].path)
-      return by_dir[1].path
+      return F.path(by_dir[1].path)
     end
 
     it("@spawn a typed $NAME the shell left alone: the folder of that name wins", function()
@@ -809,8 +841,8 @@ describe("a folder called $NAME", function()
       vim.fn.delete(dollar, "rf")
       assert.equals(val, repo_of(NAME))
       assert.equals(val, repo_of(base .. "/" .. NAME))
-      assert.equals(val, cli({ "log", NAME }, base).repo)
-      assert.equals(val, cli({ "breaking", NAME, "--from=HEAD" }, base).repo)
+      assert.equals(val, F.path(cli({ "log", NAME }, base).repo))
+      assert.equals(val, F.path(cli({ "breaking", NAME, "--from=HEAD" }, base).repo))
       assert.equals("a.txt", cli({ "blame", NAME .. "/a.txt" }, base).file)
     end)
 
@@ -827,7 +859,10 @@ describe("a folder called $NAME", function()
       local name = "~/gitsuite-literal-names-spec-no-such-folder"
       F.copy(template, base .. "/" .. name)
       assert.same({}, cli({ "status", name }, base).repos)
-      assert.equals(base .. "/" .. name, cli({ "status", "./" .. name }, base).repos[1].path)
+      assert.equals(
+        base .. "/" .. name,
+        F.path(cli({ "status", "./" .. name }, base).repos[1].path)
+      )
     end)
   end)
 
@@ -945,6 +980,7 @@ describe("a folder called $NAME", function()
     local G = dofile(dir_of_spec .. "spec_guard.lua")()
     G.install({
       { vim.fn, "fnameescape" },
+      { vim.uv, "fs_realpath" },
       { "gitsuite.util.notify", "notify" },
       { "ui.kit", "select" },
     })
@@ -995,6 +1031,17 @@ describe("a folder called $NAME", function()
       assert.equals(dollar .. "/a.txt", current_file())
     end)
 
+    it("offers a link that stays inside a repository at the top of a drive", function()
+      if not vim.uv.fs_symlink(dollar .. "/a.txt", dollar .. "/inside") then
+        print("n/a  symbolic links cannot be made here")
+        return
+      end
+      vim.uv.fs_realpath = function(path)
+        return path == dollar and "E:/" or "E:/a.txt"
+      end
+      assert.is_true(offered(dollar)["inside"])
+    end)
+
     it("offers a link that stays inside, not one into the other repository", function()
       for _, pair in ipairs({ { dollar, val }, { val, dollar } }) do
         local repo, other = pair[1], pair[2]
@@ -1038,6 +1085,23 @@ describe("a folder called $NAME", function()
       assert.same({ val }, pages.apply("p", {}))
     end)
 
+    it("a row hides its entry in every spelling of the path", function()
+      for i, pair in ipairs({
+        { "//server/share/x", "//server/share/x" },
+        { "\\\\server\\share\\x", "//server/share/x" },
+        { "//server/share/x/", "//server/share/x" },
+        { base .. "//val/", val },
+        { base .. "/./val", val },
+      }) do
+        local configured, row = pair[1], pair[2]
+        pages.remove("static" .. i, row)
+        assert.same({}, pages.apply("static" .. i, { configured }), configured)
+        pages.add("added" .. i, configured)
+        pages.remove("added" .. i, row)
+        assert.same({}, pages.apply("added" .. i, {}), configured)
+      end
+    end)
+
     it("a typed path resolves $NAME, once, and its row removes it", function()
       local typed = base .. "/$" .. TWICE
       pages.add("p", typed)
@@ -1068,7 +1132,10 @@ describe("a folder called $NAME", function()
 
     it("literal.ex takes the name as it is, whatever is in it", function()
       vim.uv.chdir(base)
-      for _, name in ipairs({ NAME .. "/a.txt", "+quit", "a `b` %|#.txt", "~", "[x]*" }) do
+      local names = { NAME .. "/a.txt", "+quit", "a `b` %#.txt", "~", "[x]" }
+      -- no file on Windows can be called that
+      if vim.fn.has("win32") == 0 then vim.list_extend(names, { "a|b", "*", 'a"b' }) end
+      for _, name in ipairs(names) do
         literal.ex("edit", name)
         assert.equals(base .. "/" .. name, current_file())
       end
