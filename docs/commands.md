@@ -202,7 +202,10 @@ is the same report as a read-only Markdown buffer.
   From `plugins.fetch_confirm` (5) clones on it asks first; `--yes` skips the
   question. `plugins.fetch_jobs` (2) at a time, each killed with its child
   processes after `plugins.fetch_timeout_ms` (60 s); no credential prompt can
-  appear, so a private or vanished repository fails and the others go on. The
+  appear, so a private or vanished repository fails and the others go on. A
+  clone whose own configuration names a program the fetch would start
+  (`core.sshCommand`, a credential helper, `remote.<name>.uploadpack`) is not
+  fetched and counts as failed; your own configuration is used as always. The
   report says how many clones were fetched, and names each failed one (which
   then does not count as fetched) and each skipped one (an `index.lock` is
   held). Refused while lazy.nvim is working on plugins. Without gitsuite:

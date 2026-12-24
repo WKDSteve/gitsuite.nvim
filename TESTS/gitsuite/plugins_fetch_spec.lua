@@ -290,6 +290,7 @@ describe("gitsuite.features.plugins report --fetch", function()
       assert.equals("0", opts.env.GIT_TERMINAL_PROMPT)
       assert.equals("never", opts.env.GCM_INTERACTIVE)
       assert.equals(60000, opts.timeout_ms)
+      assert.is_true(opts.untrusted, "nobody vouched for a plugin's clone")
       assert.is_false(opts.no_lazy_fetch, "the transport is not blocked for the fetch itself")
     end
   end)
@@ -297,7 +298,8 @@ describe("gitsuite.features.plugins report --fetch", function()
   it("kills a hung fetch and its children at the deadline @spawn", function()
     local bare, work = upstream(1)
     clone_of(bare, "fast")
-    local slow = clone_of(bare, "slow")
+    local slow_bare = upstream(1)
+    clone_of(slow_bare, "slow")
     advance(bare, work, "feat: more")
     -- the transport helper sleeps, then leaves a marker: a surviving process tree
     -- would write it after the deadline. The deadline leaves the fast clone's fetch
@@ -305,20 +307,30 @@ describe("gitsuite.features.plugins report --fetch", function()
     local deadline_ms, helper_s = 5000, 12
     local marker = (F.tmpdir("-marker") .. "/survived"):gsub("\\", "/")
     local pid_file = marker .. ".pid"
-    F.git(slow, {
-      "config",
-      "remote.origin.uploadpack",
-      ("echo $$ > '%s'; sleep %d; echo x > '%s'; git-upload-pack"):format(
+    -- the user's own configuration names the helper: a clone that does is not fetched at all
+    local helper = F.tmpdir("-helper"):gsub("\\", "/")
+    F.write(
+      helper .. "/upload-pack.sh",
+      ("case \"$1\" in *'%s'*) echo $$ > '%s'; sleep %d; echo x > '%s' ;; esac\n"):format(
+        vim.fs.basename(slow_bare),
         pid_file,
         helper_s,
         marker
-      ),
-    })
+      ) .. 'exec git upload-pack "$@"\n'
+    )
+    F.write(
+      helper .. "/gitconfig",
+      ("[remote \"origin\"]\n\tuploadpack = sh '%s/upload-pack.sh'\n"):format(helper)
+    )
+    local global = vim.env.GIT_CONFIG_GLOBAL
+    vim.env.GIT_CONFIG_GLOBAL = helper .. "/gitconfig"
     require("gitsuite.config").setup({
       plugins = { roots = { root }, sources = { "clones" }, fetch_timeout_ms = deadline_ms },
     })
     local started = vim.uv.hrtime()
-    local r, err = report({ mode = "pending", fetch = true, yes = true })
+    local ran, r, err = pcall(report, { mode = "pending", fetch = true, yes = true })
+    vim.env.GIT_CONFIG_GLOBAL = global
+    assert.is_true(ran, r)
     local took = (vim.uv.hrtime() - started) / 1e6
     assert.is_nil(err)
     assert.is_not_nil(r and r.fetched, "report has a fetch result (" .. tostring(err) .. ")")
@@ -352,6 +364,29 @@ describe("gitsuite.features.plugins report --fetch", function()
       return vim.fn.has("win32") == 0 and select(3, vim.uv.kill(pid, 0)) == "ESRCH"
     end, 50)
     assert.is_nil(vim.uv.fs_stat(marker), "the helper process was killed with git")
+  end)
+
+  it("does not fetch a clone whose own configuration names a program @spawn", function()
+    if not pcall(require, "lib.nvim.git.safe") then
+      print("n/a  this lib.nvim has no lib.nvim.git.safe")
+      return
+    end
+    local bare, work = upstream(1)
+    clone_of(bare, "plain")
+    local named = clone_of(bare, "named")
+    advance(bare, work, "feat: more")
+    local marker = (F.tmpdir("-marker") .. "/ran"):gsub("\\", "/")
+    F.git(named, {
+      "config",
+      "remote.origin.uploadpack",
+      ("echo x > '%s'; git-upload-pack"):format(marker),
+    })
+    local r, err = report({ mode = "pending", fetch = true, yes = true })
+    assert.is_nil(err)
+    assert.is_nil(vim.uv.fs_stat(marker), "the program of the clone did not run")
+    assert.equals(1, r.fetched.fetched)
+    assert.equals("named", r.fetched.failed[1].name)
+    assert.is_truthy(r.fetched.failed[1].reason:find("remote.origin.uploadpack", 1, true))
   end)
 
   it("stop() during the fetch ends the run without building a report", function()
