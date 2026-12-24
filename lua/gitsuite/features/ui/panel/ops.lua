@@ -151,16 +151,23 @@ function M.continue(root, op, conflicts, on_done)
         )
       end
       local marked = model.marker_files(check.stdout)
-      if #marked == 0 then
+      -- --check answers 0 or 2; anything else (killed, git gone) says nothing about markers.
+      local checked = check.code == 0 or check.code == 2
+      if checked and #marked == 0 then
         go()
         return
       end
       -- Asked, not refused: a file may hold marker-shaped lines on purpose (a test fixture, docs).
       require("ui.kit").confirm({
-        question = ("Conflict markers are left in what is staged:\n%s\nContinue the %s anyway?"):format(
-          listed(marked),
-          op.kind
-        ),
+        question = checked
+            and ("Conflict markers are left in what is staged:\n%s\nContinue the %s anyway?"):format(
+              listed(marked),
+              op.kind
+            )
+          or ("Could not check what is staged for conflict markers:\n  %s\nContinue the %s anyway?"):format(
+            output_of(check, "git diff --check failed"),
+            op.kind
+          ),
         choices = { "Continue anyway", "Cancel" },
         default = 2,
         kind = "warn",

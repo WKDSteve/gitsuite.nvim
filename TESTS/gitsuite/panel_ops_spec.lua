@@ -177,6 +177,32 @@ describe("gitsuite.features.ui.panel: network and stopped operations", function(
       end
     )
 
+    it("asks too when the check for markers itself fails", function()
+      open(merging)
+      F.git(repo, "add", "a.txt") -- the markers are still in it
+      panel.refresh()
+      wait_idle()
+      local asked
+      kit.confirm = function(opts)
+        asked = opts.question
+        opts.on_answer("Cancel")
+      end
+      local git = require("lib.nvim.git")
+      local real = git.run_async
+      git.run_async = function(args, opts, done)
+        if vim.tbl_contains(args, "--check") then
+          return done({ ok = false, code = 137, signal = 9, stdout = "", stderr = "killed" })
+        end
+        return real(args, opts, done)
+      end
+      panel.continue_op()
+      git.run_async = real
+      wait_idle()
+      assert.is_true(in_gitdir("MERGE_HEAD"))
+      assert.truthy((asked or ""):find("Could not check", 1, true), asked)
+      assert.truthy(asked:find("killed", 1, true), asked)
+    end)
+
     it("continues anyway when told so: a file may hold markers on purpose", function()
       open(merging)
       F.git(repo, "add", "a.txt")
