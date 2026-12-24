@@ -128,7 +128,9 @@ local function checkout(choice, current)
 
   -- In the background (it used to block for the whole checkout); git's own
   -- reason on failure comes from stderr.
-  gitq.run({ "checkout", choice }, nil, function(res)
+  -- The `--`: without it a branch deleted since the list was made is taken for the file of that
+  -- name, and git throws its uncommitted changes away.
+  gitq.run({ "checkout", choice, "--" }, nil, function(res)
     if res.code ~= 0 then
       local why = vim.trim(res.stderr or "")
       notify.error(
