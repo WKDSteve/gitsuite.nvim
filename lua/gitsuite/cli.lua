@@ -21,6 +21,7 @@
 --- 3 the environment (no git, a timeout).
 
 local config = require("gitsuite.config")
+local literal = require("gitsuite.util.literal")
 
 ---@class GitSuite.Cli
 local M = {}
@@ -186,13 +187,14 @@ end
 -- Paths and revisions -----------------------------------------------------------
 
 ---An absolute path with forward slashes, symlinks resolved when the path exists (git reports resolved paths: on
----macOS `/var/...` is `/private/var/...`).
+---macOS `/var/...` is `/private/var/...`). A leading `~` is the home folder (a shell leaves the one in `--dir=~/x`
+---alone); `$NAME` is part of the name, the shell has expanded what it should.
 ---@param path string
 ---@return string
 local function canonical(path)
   local abs = vim.fn.fnamemodify(path, ":p")
   local real = vim.uv.fs_realpath(abs)
-  return vim.fs.normalize(real or abs)
+  return literal.path(real or abs)
 end
 
 ---The repository `path` is in (the folder holding `.git`), or nil.
@@ -202,8 +204,7 @@ local function repo_root(path)
   local p = canonical(path)
   local stat = vim.uv.fs_stat(p)
   if not stat then return nil end
-  local root = vim.fs.root(p, ".git")
-  return root and vim.fs.normalize(root) or nil
+  return literal.root(p, ".git")
 end
 
 ---`path` relative to the folder `root` it lies below, or nil when it does not. A root at the top of a drive or of

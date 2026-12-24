@@ -657,4 +657,118 @@ describe("a folder called $NAME", function()
       writes_where_named("Git plugins report")
     end)
   end)
+
+  describe(":Git status todos|lint|spell", function()
+    local G = dofile(dir_of_spec .. "spec_guard.lua")()
+    G.install({
+      { "gitsuite.util.notify", "info", "warn", "error" },
+      { package.loaded, "insights.todos" },
+    })
+    local gates = require("gitsuite.features.status.gates")
+    local ns = vim.api.nvim_create_namespace("gitsuite_literal_names_spec")
+
+    before_each(function()
+      local notify = require("gitsuite.util.notify")
+      notify.info, notify.warn, notify.error = function() end, function() end, function() end
+      vim.fn.setqflist({}, "r", { items = {} })
+      for _, repo in ipairs({ dollar, val }) do
+        vim.fn.writefile({ "speling" }, repo .. "/a.txt")
+      end
+    end)
+
+    after_each(function()
+      vim.fn.setqflist({}, "r", { items = {} })
+    end)
+
+    ---@param run fun()
+    ---@return string[] files named in the quickfix list
+    local function found_by(run)
+      run()
+      assert(vim.wait(20000, require("gitsuite.util.gitq").idle, 10), "git did not answer")
+      return vim.tbl_map(function(item)
+        return F.path(vim.api.nvim_buf_get_name(item.bufnr))
+      end, vim.fn.getqflist())
+    end
+
+    ---@param filename string as insights.nvim reports it
+    local function insights_finds(filename)
+      package.loaded["insights.todos"] = {
+        scan = function()
+          return { { filename = filename, lnum = 1, col = 1, tag = "TODO", text = "x" } }, nil
+        end,
+      }
+    end
+
+    it("@spawn spell reads the changed file of that repository", function()
+      vim.fn.writefile({ "one" }, val .. "/a.txt")
+      assert.same(
+        { dollar .. "/a.txt" },
+        found_by(function()
+          gates.spell(dollar)
+        end)
+      )
+    end)
+
+    it("@spawn todos finds an entry named absolute or relative to the root", function()
+      for _, filename in ipairs({ dollar .. "/a.txt", "a.txt" }) do
+        vim.fn.setqflist({}, "r", { items = {} })
+        insights_finds(filename)
+        assert.same(
+          { dollar .. "/a.txt" },
+          found_by(function()
+            gates.todos(dollar)
+          end),
+          filename
+        )
+      end
+    end)
+
+    it("@spawn lint takes the diagnostics of that repository's buffer", function()
+      for _, repo in ipairs({ dollar, val }) do
+        local bufnr = editor_scope.open_file(repo .. "/a.txt")
+        vim.diagnostic.set(ns, bufnr, { { lnum = 0, col = 0, message = repo } })
+      end
+      assert.same(
+        { dollar .. "/a.txt" },
+        found_by(function()
+          gates.lint(dollar)
+        end)
+      )
+    end)
+  end)
+
+  describe("the command line", function()
+    local script = F.path(vim.fn.fnamemodify(dir_of_spec .. "../../scripts/gitsuite.lua", ":p"))
+    local lib_init = vim.api.nvim_get_runtime_file("lua/lib/nvim/git/init.lua", false)[1]
+    local lib = F.path(vim.fn.fnamemodify(lib_init, ":h:h:h:h:h"))
+
+    ---@param args string[]
+    ---@param dir string where it runs
+    ---@return table result
+    local function cli(args, dir)
+      local argv = { vim.v.progpath, "--headless", "-u", "NONE", "-l", script }
+      vim.list_extend(argv, args)
+      local env = { LIB_NVIM_DIR = lib, [VAR] = "val" }
+      local res = vim.system(argv, { text = true, cwd = dir, env = env }):wait(20000)
+      local ok, json = pcall(vim.json.decode, res.stdout or "", { luanil = { object = true } })
+      assert(ok, (res.stderr or "") .. (res.stdout or ""))
+      return json.result or json
+    end
+
+    it("@spawn status reads that repository, by the cwd and by --dir", function()
+      assert.equals(dollar, cli({ "status" }, dollar).repos[1].path)
+      local paths = vim.tbl_map(function(r)
+        return r.path
+      end, cli({ "status", "--dir=" .. base }, base).repos)
+      table.sort(paths)
+      assert.same({ dollar, val }, paths)
+    end)
+
+    it("@spawn a leading ~ is the home folder, not a folder of that name", function()
+      local name = "~/gitsuite-literal-names-spec-no-such-folder"
+      F.copy(template, base .. "/" .. name)
+      assert.same({}, cli({ "status", name }, base).repos)
+      assert.equals(base .. "/" .. name, cli({ "status", "./" .. name }, base).repos[1].path)
+    end)
+  end)
 end)
