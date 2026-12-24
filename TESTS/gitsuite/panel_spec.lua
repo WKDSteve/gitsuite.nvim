@@ -300,6 +300,27 @@ describe("gitsuite.features.ui.panel", function()
       assert.same({ "Nothing to commit, working tree clean" }, lines())
     end)
 
+    it("a late Discard does not hit the repository the panel shows by then", function()
+      write("a.txt", "changed a")
+      local first = repo
+      local second = F.template_root() .. "/other"
+      F.copy(template, second)
+      vim.fn.writefile({ "work of the other repository" }, second .. "/a.txt")
+      open()
+      local answer
+      kit.confirm = function(opts)
+        answer = opts.on_answer
+      end
+      act("discard", "  M  a.txt")
+      panel.open(second)
+      wait_idle()
+      assert.truthy(vim.endswith(panel.state().root, "/other"), panel.state().root)
+      answer("Discard")
+      wait_idle()
+      assert.same({ "work of the other repository" }, vim.fn.readfile(second .. "/a.txt"))
+      assert.same({ "changed a" }, vim.fn.readfile(first .. "/a.txt"))
+    end)
+
     it("deletes an untracked file and says so in the question", function()
       write("junk.txt", "junk")
       open()
