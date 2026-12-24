@@ -19,6 +19,11 @@ return {
   steps = {
     {
       lua = [[vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
+      -- The status line Neovim 0.11 draws by itself has no [-] for a buffer that cannot be changed; 0.12's default
+      -- 'statusline' has.
+      if vim.fn.has("nvim-0.12") == 0 then
+        vim.o.statusline = "%<%f %h%w%m%r"
+      end
       _G.sheet_said = {}
       if vim.fn.exists("+messagesopt") == 1 then
         vim.o.messagesopt = "wait:0,history:500"
