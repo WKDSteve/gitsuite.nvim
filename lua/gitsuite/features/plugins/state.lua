@@ -16,6 +16,7 @@
 --- Retention is a pair of caps (`keep_reports`, `max_age_days`) plus a byte cap
 --- on the whole file; the newest report is never rotated out.
 
+local literal = require("gitsuite.util.literal")
 local atomic = require("lib.nvim.fs.write.atomic")
 local uv = vim.uv or vim.loop
 
@@ -75,7 +76,7 @@ local function real_path(path)
       if not target:match("^[/\\]") and not target:match("^%a:") then
         target = vim.fs.dirname(path) .. "/" .. target
       end
-      return vim.fs.normalize(target)
+      return literal.path(target)
     end
   end
   return path
