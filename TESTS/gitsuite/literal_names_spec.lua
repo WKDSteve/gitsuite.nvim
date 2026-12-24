@@ -507,4 +507,77 @@ describe("a folder called $NAME", function()
       assert.equals(dollar, shown)
     end)
   end)
+
+  describe("the store of the plugin reports", function()
+    local state = require("gitsuite.features.plugins.state")
+
+    ---@param target string what the link says
+    ---@return boolean linked
+    local function save_through(target)
+      local link = base .. "/store.json"
+      if not vim.uv.fs_symlink(target, link) then
+        print("n/a  symbolic links cannot be made here")
+        return false
+      end
+      local report = { id = "a", at = 1700000000, mode = "updated", plugins = {} }
+      assert.is_true((state.add(report, require("gitsuite.config").get().plugins, link)))
+      assert.equals("link", vim.uv.fs_lstat(link).type)
+      return true
+    end
+
+    it("is created where a dangling link points", function()
+      if not save_through(dollar .. "/store.json") then return end
+      assert.is_true(exists(dollar .. "/store.json"))
+      assert.is_false(exists(val .. "/store.json"))
+    end)
+
+    it("is created where a relative dangling link points", function()
+      if not save_through(NAME .. "/store.json") then return end
+      assert.is_true(exists(dollar .. "/store.json"))
+      assert.is_false(exists(val .. "/store.json"))
+    end)
+  end)
+
+  describe("fetching once per clone", function()
+    local worktrees = require("gitsuite.features.dashboard.worktrees")
+
+    ---@param rows string[]
+    ---@return string[] fetched
+    local function fetched_of(rows)
+      local fetched = {}
+      local fetch = worktrees.share_fetch(function(repo, on_done)
+        fetched[#fetched + 1] = repo
+        on_done(true)
+      end)
+      for _, repo in ipairs(rows) do
+        fetch(repo, function() end)
+      end
+      return fetched
+    end
+
+    it("the clone and the one the variable names are two", function()
+      assert.same({ dollar, val }, fetched_of({ dollar, val }))
+    end)
+
+    it("@spawn their worktrees belong to their own clone", function()
+      -- the same worktree name in both: only the path to the clone tells them apart
+      local one, two = base .. "/one/wt", base .. "/two/wt"
+      F.git(dollar, "worktree", "add", "-q", "-b", "side", one)
+      F.git(val, "worktree", "add", "-q", "-b", "side", two)
+      assert.same({ one, two }, fetched_of({ one, two, dollar, val }))
+    end)
+
+    it("a submodule in it is not the one in the other", function()
+      -- `.git` is a file without a `commondir` behind it; the folder it names is taken as written
+      for _, repo in ipairs({ dollar, val }) do
+        vim.fn.mkdir(repo .. "/sub", "p")
+        vim.fn.mkdir(repo .. "/.git/modules/sub", "p")
+        vim.fn.writefile({ "gitdir: " .. repo .. "/.git/modules/sub" }, repo .. "/sub/.git")
+      end
+      assert.same(
+        { dollar .. "/sub", val .. "/sub" },
+        fetched_of({ dollar .. "/sub", val .. "/sub" })
+      )
+    end)
+  end)
 end)

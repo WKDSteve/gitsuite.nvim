@@ -11,6 +11,8 @@
 --- runs waits for it (it is already running, so no slot can be waiting for a row that never starts),
 --- one that starts after it is through answers at once.
 
+local literal = require("gitsuite.util.literal")
+
 local M = {}
 
 local uv = vim.uv or vim.loop
@@ -22,7 +24,7 @@ local IS_WIN = vim.fn.has("win32") == 1
 local function norm(path)
   -- The real path: git writes it into the `.git` file of a worktree (`/private/tmp/...` on macOS), while
   -- the dashboard may name the clone through a symlink (`/tmp/...`, or a repository linked into place).
-  local p = vim.fs.normalize(uv.fs_realpath(path) or path)
+  local p = literal.path(uv.fs_realpath(path) or path)
   p = p:gsub("/+$", "")
   return IS_WIN and p:lower() or p
 end
@@ -61,10 +63,10 @@ function M.common_dir(repo)
   local line = read_line(dotgit)
   local gitdir = line and line:match("^gitdir:%s*(.+)$")
   if not gitdir then return nil end
-  gitdir = vim.fs.normalize(resolve(repo, vim.trim(gitdir)))
+  gitdir = literal.path(resolve(repo, vim.trim(gitdir)))
   local common = read_line(gitdir .. "/commondir")
   if not common then return norm(gitdir) end
-  return norm(vim.fs.normalize(resolve(gitdir, common)))
+  return norm(literal.path(resolve(gitdir, common)))
 end
 
 ---Wraps `fetch` for ONE batch (one state per call): repositories that share a git directory are
