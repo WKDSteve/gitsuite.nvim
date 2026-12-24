@@ -1658,6 +1658,17 @@ end
 
 ---@private
 ---@internal
+---Why a copy failed, as the end of the message. lib.nvim only answers that no
+---way took the text: neither Neovim's own provider nor a program it knows. Short
+---on purpose: a message wider than the command line asks for a key press.
+---@return string
+local function _clipboard_reason()
+  if vim.fn.has("clipboard") == 0 then return "no clipboard program" end
+  return "it did not take the text"
+end
+
+---@private
+---@internal
 ---`E`: asks which report to export (all with status, dirty, behind, ...), then
 ---where to put it (clipboard, new buffer, file).
 ---@param ctx DashboardRowContext
@@ -1696,7 +1707,7 @@ local function _export(ctx)
               if ok then
                 notify(("Copied %s to the clipboard"):format(rep.label), 2)
               else
-                notify("Failed to copy to the clipboard", 4)
+                notify("Failed to copy to the clipboard: " .. _clipboard_reason(), 4)
               end
             end)
           elseif target.id == "buffer" then
@@ -2853,7 +2864,7 @@ local function show_clipboard(lines)
     if ok then
       notify("Dashboard copied to clipboard", 2)
     else
-      notify("Failed to copy dashboard to clipboard", 4)
+      notify("Failed to copy to the clipboard: " .. _clipboard_reason(), 4)
     end
   end)
 end

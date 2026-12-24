@@ -205,6 +205,39 @@ describe("gitsuite.features.dashboard.view: E exports a report", function()
     assert.is_nil(said("Copied"))
   end)
 
+  it("a failed copy names the reason, from E and from output = clipboard", function()
+    local has = vim.fn.has
+    local provider = 0
+    vim.fn.has = function(feature)
+      if feature == "clipboard" then return provider end
+      return has(feature)
+    end
+    copy_ok = false
+    local ok, err = pcall(function()
+      ---@param reason string
+      local function expect(reason)
+        assert(
+          vim.wait(2000, function()
+            return said(reason) ~= nil
+          end),
+          reason .. " is not named: " .. vim.inspect(messages)
+        )
+        messages = {}
+      end
+      picks = { "Behind", "Clipboard" }
+      press("E")
+      expect("Failed to copy to the clipboard: no clipboard program")
+      view.show({ rec({ name = "gamma" }) }, { output = "clipboard" })
+      expect("Failed to copy to the clipboard: no clipboard program")
+      provider = 1
+      picks = { "Behind", "Clipboard" }
+      press("E")
+      expect("Failed to copy to the clipboard: it did not take the text")
+    end)
+    vim.fn.has = has
+    assert(ok, err)
+  end)
+
   it("output = clipboard copies the table without waiting and says so afterwards", function()
     view.show({ rec({ name = "gamma" }) }, { output = "clipboard" })
     assert.is_truthy(
