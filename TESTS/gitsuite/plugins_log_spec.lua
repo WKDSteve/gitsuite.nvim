@@ -569,9 +569,63 @@ describe("gitsuite :Git plugins log", function()
         warned = msg
       end
       view.open_commit({ name = "x", dir = repo, kind = "path" }, { sha = sha })
+      vim.wait(2000, function()
+        return warned ~= nil
+      end, 10)
       notify.warn = original
       assert.equals(sha, vim.fn.getreg('"'))
       assert.is_truthy(warned and warned:find("copied", 1, true))
+    end)
+  end)
+
+  -- A stand-in for lib.nvim's clipboard, which answers when the case lets it.
+  describe("the clipboard", function()
+    local NAME = "lib.nvim.cross.copy_to_clipboard"
+    local notify = require("gitsuite.util.notify")
+    local saved, answer, said
+    local entry = { sha = ("ab"):rep(20) }
+
+    before_each(function()
+      saved = { lib = package.loaded[NAME], info = notify.info, warn = notify.warn }
+      said, answer = {}, nil
+      package.loaded[NAME] = function(_, on_done)
+        answer = on_done
+      end
+      notify.info = function(msg)
+        said[#said + 1] = "info: " .. msg
+      end
+      notify.warn = function(msg)
+        said[#said + 1] = "warn: " .. msg
+      end
+    end)
+
+    after_each(function()
+      package.loaded[NAME], notify.info, notify.warn = saved.lib, saved.info, saved.warn
+    end)
+
+    it("is said to have the report only after its answer", function()
+      view.show_markdown({ "a", "b" }, "r", "clipboard")
+      assert.same({}, said)
+      answer(true)
+      assert.same({ "info: copied the report (2 lines)" }, said)
+    end)
+
+    it("not taking the text is a warning with the reason, and the register has it", function()
+      view.show_markdown({ "a", "b" }, "r", "clipboard")
+      answer(false, "failed: wl-copy")
+      assert.same({ "warn: not on the clipboard (failed: wl-copy), p puts it" }, said)
+      assert.equals("a\nb\n", vim.fn.getreg('"'))
+    end)
+
+    it("not taking the hash of a commit without a page is said in one message", function()
+      local repo = F.init("-links-no-copy")
+      view.open_commit({ name = "x", dir = repo, kind = "path" }, entry)
+      assert.same({}, said)
+      answer(false, "failed: wl-copy")
+      assert.equals(1, #said)
+      assert.is_truthy(said[1]:find("no 'origin' remote", 1, true), said[1])
+      assert.is_truthy(said[1]:find("abababab not on the clipboard", 1, true), said[1])
+      assert.is_truthy(said[1]:find("failed: wl-copy", 1, true), said[1])
     end)
   end)
 

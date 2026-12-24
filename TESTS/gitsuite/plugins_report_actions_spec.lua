@@ -255,9 +255,9 @@ describe("gitsuite.features.plugins.report_ui opening keys in the tab", function
 
   it("y and Y copy the hash, gy the URL", function()
     local copied = {}
-    with(view, "copy", function(v)
+    with(view, "copy", function(v, on_copied)
       copied[#copied + 1] = v
-      return true
+      assert.equals("function", type(on_copied), "the message waits for the clipboard")
     end, function()
       with(links, "commit_url", function(_, s)
         return "https://forge/" .. s

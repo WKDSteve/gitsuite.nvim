@@ -476,14 +476,18 @@ ACTIONS.copy_url = function()
   local actions = require("gitsuite.features.plugins.report_ui.actions")
   local url, err = actions.url(S.model, item_at_cursor(), false)
   if not url then return notify_info(err or "no URL here") end
-  if require("gitsuite.features.plugins.view").copy(url) then notify_info("copied " .. url) end
+  require("gitsuite.features.plugins.view").copy(url, function()
+    notify_info("copied " .. url)
+  end)
 end
 
 ACTIONS.yank = function(lhs)
   local actions = require("gitsuite.features.plugins.report_ui.actions")
   local h = actions.hash(S.model, item_at_cursor(), lhs == "Y")
   if not h then return notify_info("no commit here") end
-  if require("gitsuite.features.plugins.view").copy(h) then notify_info("copied " .. h) end
+  require("gitsuite.features.plugins.view").copy(h, function()
+    notify_info("copied " .. h)
+  end)
 end
 
 ---The entry of the line under the cursor, or a message.
