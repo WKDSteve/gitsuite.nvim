@@ -201,6 +201,61 @@ describe("gitsuite.features.plugins.report_ui finishing", function()
     assert.truthy(all:find("telescope.nvim is not installed", 1, true), all)
   end)
 
+  it("an AI summary is stored with the report, but not after r changed it for this tab", function()
+    local builder = require("gitsuite.features.plugins.report")
+    local sources = require("gitsuite.features.plugins.sources")
+    local state = require("gitsuite.features.plugins.state")
+    local answer
+    config.setup({
+      plugins = {
+        summarize = function(_, done)
+          answer = done
+        end,
+      },
+    })
+    local stored = 0
+    local function summary()
+      goto_key({ name = "mason.nvim" })
+      answer = nil
+      press("gS")
+      assert.is_function(answer)
+    end
+    local function answered(text)
+      answer(text)
+      assert.is_true(vim.wait(5000, function()
+        for _, e in ipairs(S().model.report.plugins) do
+          if e.ai_summary and e.ai_summary.text == text then return true end
+        end
+        return false
+      end))
+    end
+    with(state, "add", function()
+      stored = stored + 1
+      return true
+    end, function()
+      ui.open(report)
+      summary()
+      answered("first")
+      assert.equals(1, stored)
+      summary() -- asked before r, answered after it
+      with(sources, "list", function()
+        return {
+          { name = "broken.nvim", dir = "/lazy/broken.nvim", managed_by = "lazy", spec = {} },
+        }, {}, {}
+      end, function()
+        with(builder, "build", function(_, cb)
+          cb({ plugins = {} }, {})
+          return { stop = function() end }
+        end, function()
+          goto_key({ name = "broken.nvim" })
+          press("r")
+        end)
+      end)
+      answered("second")
+      assert.equals(1, stored, "shown, not stored")
+    end)
+  end)
+
   it("R builds a new report in the same mode", function()
     local plugins = require("gitsuite.features.plugins")
     local asked
