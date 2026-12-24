@@ -234,6 +234,22 @@ describe("gitsuite plugin sources", function()
       assert.equals(0, calls, "vim.pack.get synchronises the lockfile and must not be called")
     end)
 
+    it("reads a lockfile that is a link into a dotfiles folder", function()
+      local config, data, restore = fake_stdpath()
+      local ok, err = pcall(function()
+        local real = F.tmpdir("-pack-dotfiles") .. "/lock.json"
+        F.write(real, vim.json.encode({ plugins = { ["x.nvim"] = { rev = "abc" } } }))
+        vim.fn.mkdir(data .. "/site/pack/core/opt/x.nvim", "p")
+        local lock = config .. "/nvim-pack-lock.json"
+        -- without symlinks here the plain file has to do (a skip must still assert)
+        if not vim.uv.fs_symlink(real, lock) then assert(vim.uv.fs_copyfile(real, lock)) end
+        local refs = assert(require("gitsuite.adapter.pack").list())
+        assert.equals("x.nvim", refs[1].name)
+      end)
+      restore()
+      assert(ok, err)
+    end)
+
     it("treats an oversized or malformed lockfile as 'not managed'", function()
       local config, _, restore = fake_stdpath()
       local ok, err = pcall(function()
@@ -268,6 +284,27 @@ describe("gitsuite plugin sources", function()
       local roots = clones.roots()
       assert.is_true(#roots >= 1)
       assert.is_truthy(roots[1]:find("lazy", 1, true))
+    end)
+
+    it("looks through a linked folder below site/pack, as Neovim does", function()
+      local data, elsewhere = F.tmpdir("-clones-data"), F.tmpdir("-clones-dotfiles")
+      vim.fn.mkdir(data .. "/site/pack", "p")
+      F.write(data .. "/site/pack/readme.txt", "")
+      vim.fn.mkdir(elsewhere .. "/start/linked.nvim/.git", "p")
+      local original = vim.fn.stdpath
+      if not vim.uv.fs_symlink(elsewhere, data .. "/site/pack/mine", { dir = true }) then
+        -- no symlinks here (a skip must still assert)
+        assert.is_nil(vim.uv.fs_lstat(data .. "/site/pack/mine"))
+        return
+      end
+      vim.fn.stdpath = function(what)
+        return what == "data" and data or original(what)
+      end
+      local ok, refs = pcall(require("gitsuite.adapter.clones").list)
+      vim.fn.stdpath = original
+      assert.is_true(ok, tostring(refs))
+      assert.equals(1, #refs)
+      assert.equals("linked.nvim", refs[1].name)
     end)
   end)
 
