@@ -11,7 +11,7 @@ That one tree drives three things at once, never out of sync with each
 other:
 
 - Dispatch — what actually runs.
-- `<Tab>` completion at every level (`:Git <Tab>` lists the ten scopes,
+- `<Tab>` completion at every level (`:Git <Tab>` lists the eleven scopes,
   `:Git conflict <Tab>` lists its actions).
 - [BINDINGS.md](BINDINGS.md) itself, generated from the same tree rather
   than hand-maintained.
@@ -19,7 +19,7 @@ other:
 A `features.<scope> = false` in `setup()` (see
 [configuration.md](configuration.md)) removes that scope's routes from the
 tree entirely — `<Tab>` no longer offers it, and invoking it fails the same
-way an unrecognized scope would. `dashboard` and `plugins` have no such flag — see
+way an unrecognized scope would. `dashboard`, `plugins` and `hooks` have no such flag — see
 [below](#dashboard-a-multi-repo-scope) for why.
 
 ## `dashboard`, a multi-repo scope
