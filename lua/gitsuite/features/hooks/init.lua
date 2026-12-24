@@ -527,7 +527,12 @@ local function add_to_versioned(info, entry, r, writes)
     local at = #lines + 1
     for i = #lines, 1, -1 do
       if lines[i]:match("%S") then
-        if ends_script(lines[i]) then at = i end
+        -- `exec npx x \` and its options on the lines below: one command, which starts further up
+        local start = i
+        while start > 1 and lines[start - 1]:match("\\\r?$") do
+          start = start - 1
+        end
+        if ends_script(lines[start]) then at = start end
         break
       end
     end
