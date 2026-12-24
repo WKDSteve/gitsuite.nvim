@@ -36,7 +36,9 @@ local function local_branches(done)
     {
       "for-each-ref",
       "--sort=-creatordate",
-      "--format=%(HEAD)%(refname:short)",
+      -- Not `:short`: beside a tag of the same name that is `heads/<name>`, and checking that out
+      -- detaches HEAD.
+      "--format=%(HEAD)%(refname:lstrip=2)",
       "refs/heads/",
     },
     nil,
