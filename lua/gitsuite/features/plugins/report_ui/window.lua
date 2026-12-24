@@ -15,6 +15,7 @@
 --- Rendering is `render.lua`'s; this module only puts its lines, highlights
 --- and the cursor into the windows.
 
+local literal = require("gitsuite.util.literal")
 local keys = require("gitsuite.features.plugins.report_ui.keys")
 local model = require("gitsuite.features.plugins.report_ui.model")
 local render = require("gitsuite.features.plugins.report_ui.render")
@@ -621,9 +622,9 @@ end
 ---@return GitSuite.Plugins.Ref|nil
 local function ref_of(dir)
   local refs = require("gitsuite.features.plugins.sources").list({ include_local = true })
-  local want = vim.fs.normalize(dir)
+  local want = literal.path(dir)
   for _, ref in ipairs(refs or {}) do
-    if vim.fs.normalize(ref.dir) == want then return ref end
+    if literal.path(ref.dir) == want then return ref end
   end
 end
 
@@ -671,10 +672,10 @@ ACTIONS.retry = function()
   }, function(fresh)
     -- Another report is shown by now: this answer is not about it.
     if not S.model or S.model.report ~= shown then return end
-    local want = vim.fs.normalize(dir)
+    local want = literal.path(dir)
     local new_entry
     for _, e in ipairs(fresh and fresh.plugins or {}) do
-      if type(e.dir) == "string" and vim.fs.normalize(e.dir) == want then new_entry = e end
+      if type(e.dir) == "string" and literal.path(e.dir) == want then new_entry = e end
     end
     if new_entry and new_entry.status == "same" then new_entry = nil end
     if new_entry then new_entry.name = name end

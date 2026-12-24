@@ -771,4 +771,200 @@ describe("a folder called $NAME", function()
       assert.equals(base .. "/" .. name, cli({ "status", "./" .. name }, base).repos[1].path)
     end)
   end)
+
+  describe("a row of the report tab", function()
+    local G = dofile(dir_of_spec .. "spec_guard.lua")()
+    G.install({
+      { "gitsuite.util.notify", "info" },
+      { "gitsuite.features.plugins.sources", "list" },
+      { "gitsuite.features.plugins.report", "build" },
+    })
+    local window, said
+
+    before_each(function()
+      for _, mod in ipairs({ "", ".window", ".keys", ".render", ".model", ".seen", ".actions" }) do
+        package.loaded["gitsuite.features.plugins.report_ui" .. mod] = nil
+      end
+      window = require("gitsuite.features.plugins.report_ui.window")
+      window.set_seen_path(base .. "/seen.json")
+      window.set_loader({
+        cached = function()
+          return { counts = false, files = {} }
+        end,
+        request = function() end,
+        stop = function() end,
+      })
+      said = {}
+      require("gitsuite.util.notify").info = function(msg)
+        said[#said + 1] = msg
+      end
+    end)
+
+    after_each(function()
+      window.reset()
+      pcall(vim.cmd, "silent! tabonly")
+    end)
+
+    ---Presses `r` on the row of the clone in `dollar`.
+    ---@param installed string[] folders of the installed plugins
+    ---@param fresh string[] folders of the clones with changes, read again
+    local function read_again(installed, fresh)
+      local report = dofile(dir_of_spec .. "../fixtures/report_ui_report.lua")
+      for _, e in ipairs(report.plugins) do
+        if e.name == "broken.nvim" then e.dir = dollar end
+      end
+      require("gitsuite.features.plugins.sources").list = function()
+        return vim.tbl_map(function(dir)
+          return { name = vim.fs.basename(dir), dir = dir, managed_by = "clones", spec = {} }
+        end, installed),
+          { "clones" },
+          {}
+      end
+      require("gitsuite.features.plugins.report").build = function(_, done)
+        done({
+          plugins = vim.tbl_map(function(dir)
+            return { name = "x", dir = dir, status = "error", reason = "of " .. dir }
+          end, fresh),
+        }, {})
+        return { stop = function() end }
+      end
+      require("gitsuite.features.plugins.report_ui").open(report)
+      local st = window.state()
+      local line = require("gitsuite.features.plugins.report_ui.render").find(
+        st.rendered,
+        { name = "broken.nvim" }
+      )
+      vim.api.nvim_win_set_cursor(st.list_win, { assert(line), 0 })
+      for _, mp in ipairs(vim.api.nvim_buf_get_keymap(st.list_buf, "n")) do
+        if mp.lhs == "r" then return mp.callback() end
+      end
+      error("no mapping r")
+    end
+
+    ---@param text string
+    local function assert_said(text)
+      local all = table.concat(said, "\n")
+      assert.truthy(all:find(text, 1, true), all)
+    end
+
+    it("is not replaced by the other clone", function()
+      read_again({ dollar, val }, { val })
+      assert_said("broken.nvim shows no change now")
+    end)
+
+    it("is replaced by its own", function()
+      read_again({ dollar, val }, { dollar, val })
+      local reason
+      for _, e in ipairs(window.state().model.report.plugins) do
+        if e.name == "broken.nvim" then reason = e.reason end
+      end
+      assert.equals("of " .. dollar, reason)
+    end)
+
+    it("is gone when only the other clone is installed", function()
+      read_again({ val }, { val })
+      assert_said("broken.nvim is not installed")
+    end)
+  end)
+
+  describe("browsing a dashboard row", function()
+    local G = dofile(dir_of_spec .. "spec_guard.lua")()
+    G.install({
+      { "gitsuite.util.notify", "notify" },
+      { "ui.kit", "select" },
+    })
+
+    after_each(function()
+      local buf = vim.fn.bufnr("gitsuite://dashboard")
+      if buf ~= -1 then pcall(vim.api.nvim_buf_delete, buf, { force = true }) end
+    end)
+
+    ---@param repo string
+    ---@return table<string, boolean> names offered
+    local function offered(repo)
+      local names = {}
+      require("gitsuite.util.notify").notify = function() end
+      require("ui.kit").select = function(opts)
+        for _, e in ipairs(opts.items) do
+          names[e.name] = true
+        end
+      end
+      package.loaded["gitsuite.features.dashboard.view"] = nil
+      require("gitsuite.features.dashboard.view").show({
+        {
+          name = "alpha",
+          path = repo,
+          branch = "main",
+          ahead = 0,
+          behind = 0,
+          has_upstream = true,
+          dirty = 0,
+          state = "clean",
+        },
+      }, { output = "buffer" })
+      local buf = vim.fn.bufnr("gitsuite://dashboard")
+      for i, l in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+        if l:find("alpha", 1, true) then vim.api.nvim_win_set_cursor(0, { i, 0 }) end
+      end
+      for _, m in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
+        if m.lhs == "<CR>" then m.callback() end
+      end
+      return names
+    end
+
+    it("offers a link that stays inside, not one into the other repository", function()
+      for _, pair in ipairs({ { dollar, val }, { val, dollar } }) do
+        local repo, other = pair[1], pair[2]
+        if not vim.uv.fs_symlink(repo .. "/a.txt", repo .. "/inside") then
+          print("n/a  symbolic links cannot be made here")
+          return
+        end
+        assert(vim.uv.fs_symlink(other .. "/a.txt", repo .. "/outside"))
+        local names = offered(repo)
+        assert.is_true(names["a.txt"])
+        assert.is_true(names["inside"])
+        assert.is_nil(names["outside"], "a link out of the repository is not followed")
+      end
+    end)
+  end)
+
+  describe("the edited dashboard pages", function()
+    local pages = require("gitsuite.state.dashboard_pages")
+    local stdpath = vim.fn.stdpath
+
+    before_each(function()
+      vim.fn.stdpath = function(what)
+        return what == "data" and base .. "/data" or stdpath(what)
+      end
+    end)
+
+    after_each(function()
+      vim.fn.stdpath = stdpath
+    end)
+
+    it("removing one row keeps the configured other one", function()
+      pages.remove("p", dollar)
+      assert.same({ val }, pages.apply("p", { val }))
+      pages.remove("p", val)
+      assert.same({}, pages.apply("p", { val }), "both are hidden on their own")
+    end)
+
+    it("removing one row keeps the added other one", function()
+      pages.add("p", val)
+      pages.remove("p", dollar)
+      assert.same({ val }, pages.apply("p", {}))
+    end)
+
+    it("a typed path resolves $NAME, once, and its row removes it", function()
+      local typed = base .. "/$" .. TWICE
+      pages.add("p", typed)
+      pages.remove("p", val)
+      assert.same({ typed }, pages.apply("p", {}), "it is not the variable's folder")
+      pages.remove("p", dollar)
+      assert.same({}, pages.apply("p", {}))
+      pages.add("p", base .. "/" .. NAME)
+      pages.remove("p", val)
+      assert.same({}, pages.apply("p", {}))
+    end)
+  end)
 end)
