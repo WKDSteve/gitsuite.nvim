@@ -314,15 +314,19 @@ local function toggle(row)
 end
 
 --- Copy the full sha of the commit under the cursor into the unnamed register
---- and, where there is a clipboard, into `+`.
+--- and onto the clipboard; the message comes once the clipboard has answered.
 function M.copy_sha()
   if not valid() then return end
   local item = item_at_cursor()
   if not item or not item.row then return end
   local sha = item.row.entry.sha
-  vim.fn.setreg('"', sha)
-  pcall(vim.fn.setreg, "+", sha)
-  notify.info("Copied " .. sha:sub(1, 7))
+  require("gitsuite.util.copy").copy(sha, function(ok, failure)
+    if ok then
+      notify.info("Copied " .. sha:sub(1, 7))
+    else
+      notify.warn(sha:sub(1, 7) .. " " .. failure)
+    end
+  end)
 end
 
 --- Show or hide the graph column.
