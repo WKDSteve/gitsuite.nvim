@@ -83,7 +83,7 @@ local copy_to_clipboard = require("lib.nvim.cross.copy_to_clipboard")
 local write_to_file = require("lib.nvim.fs.write.to_file")
 local expand_path = require("lib.nvim.cross.fs.expand_path")
 local repo_actions = require("gitsuite.features.dashboard.actions")
-local repos = require("gitsuite.features.dashboard.repos")
+local comparison_key = require("gitsuite.util.repos").comparison_key
 local dashboard_one = require("gitsuite.features.dashboard.status").dashboard_one
 local repo_state = require("gitsuite.features.dashboard.repo_state")
 local traffic = require("gitsuite.integrations.github_stats")
@@ -666,7 +666,7 @@ local function _list_repo_entries(dir, repo_root)
   -- for ANY symlink this call encounters, so every symlink is excluded
   -- (fail closed) rather than compared against an unreliable raw string.
   local root_real = uv.fs_realpath(repo_root)
-  local root_key = root_real and repos.normalize_path(root_real)
+  local root_key = root_real and comparison_key(root_real)
   local truncated = false
 
   -- Counts every entry the scan LOOKS AT, not just the ones that end up
@@ -699,7 +699,7 @@ local function _list_repo_entries(dir, repo_root)
       local include = true
       if typ == "link" then
         local target_real = root_key and uv.fs_realpath(path)
-        local target_key = target_real and repos.normalize_path(target_real)
+        local target_key = target_real and comparison_key(target_real)
         include = target_key ~= nil
           and (target_key == root_key or target_key:sub(1, #root_key + 1) == root_key .. "/")
         if include then
