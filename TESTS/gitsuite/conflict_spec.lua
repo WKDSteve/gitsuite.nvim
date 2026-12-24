@@ -116,6 +116,36 @@ describe("gitsuite.features.conflict", function()
       "after",
     }
 
+    it("a separator picked after the buffer was closed changes nothing, and says so", function()
+      local real_select, answer = vim.ui.select, nil
+      vim.ui.select = function(_, _, on_choice)
+        answer = on_choice
+      end
+      local buf = vim.api.nvim_create_buf(true, false)
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+        "<<<<<<< HEAD",
+        "Title",
+        "=======",
+        "ours",
+        "=======",
+        "theirs",
+        ">>>>>>> other",
+      })
+      vim.api.nvim_set_current_buf(buf)
+      conflict.choose("ours")
+      vim.ui.select = real_select
+      vim.api.nvim_buf_delete(buf, { force = true })
+      local notify = require("gitsuite.util.notify")
+      local real_warn, said = notify.warn, nil
+      notify.warn = function(msg)
+        said = msg
+      end
+      local ok, err = pcall(answer, 4)
+      notify.warn = real_warn
+      assert(ok, err)
+      assert.truthy(said and said:find("the buffer is gone", 1, true), said)
+    end)
+
     it("is still a conflict: has_conflicts() and next() see it", function()
       set_lines(lines)
       assert.is_true(conflict.has_conflicts(bufnr))
