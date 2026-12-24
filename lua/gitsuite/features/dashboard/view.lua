@@ -1773,12 +1773,15 @@ end
 
 ---@private
 ---@internal
----Shows a repository's full git status and recent commits in a nested popup.
+---Shows a repository's full git status and recent commits in a nested popup --
+---unless the dashboard has left the screen by the time git answers.
 ---@param record RepoDashboardRecord
+---@param bufnr integer The dashboard it was asked from
 ---@return nil
-local function _show_detail(record)
+local function _show_detail(record, bufnr)
   require("gitsuite.features.dashboard.status").dashboard_detail(record.path, function(body)
     vim.schedule(function()
+      if vim.fn.bufwinid(bufnr) == -1 then return end
       local lines = { "", (" %s  (%s)"):format(record.name, record.branch), "" }
       vim.list_extend(lines, body)
       lines[#lines + 1] = ""
@@ -2054,7 +2057,7 @@ local ROW_KEYMAPS = {
     desc = "Show full git status of repository under cursor",
     run = function(ctx)
       local record = _record_at_cursor(ctx.records)
-      if record then _show_detail(record) end
+      if record then _show_detail(record, ctx.bufnr) end
     end,
   },
   {
@@ -2649,8 +2652,8 @@ end
 ---count) is only known once that repository's own read comes back, unlike
 ---the row count itself (already fixed at `M.live_discover`). A no-op once
 ---the popup is gone (the user closed it mid-scan -- the scan itself is not
----cancelled by this, it simply has nowhere left to report into until it
----finishes and `show_popup` opens a fresh window for the final table).
+---cancelled by this, it simply has nowhere left to report into, and the final
+---table is not shown either: see `show_popup`).
 ---@return nil
 local function _live_redraw()
   if not (_live and _live.surf:is_valid()) then return end
@@ -2737,6 +2740,7 @@ end
 ---was never theirs to begin with.
 ---@param mode GitSuiteDashboardOutputMode
 ---@return boolean started
+---@return Lib.UI.Kit.Surface|nil surf The popup: hand it to `M.show` as `live_surf`
 function M.live_begin(mode)
   if mode ~= "popup" then return false end
   local surf = kit.surface.open({
@@ -2753,7 +2757,7 @@ function M.live_begin(mode)
   _live = { surf = surf, order = {}, rows = {} }
   _refit_on_resize(surf.winid)
   _attach_loading_keymaps(surf.bufnr)
-  return true
+  return true, surf
 end
 
 ---Replaces the placeholder line with one row per repository -- called once,
@@ -2805,12 +2809,18 @@ end
 ---Opens the dashboard in a scrollable floating window (default output).
 ---Reuses `M.live_begin`'s window in place when a live scan opened one for
 ---this same `:Git dashboard` invocation, rather than opening a second
----floating window on top of it.
+---floating window on top of it. `live_surf` is the popup this scan reported
+---into: closed by the user meanwhile, the table does not come back by itself.
 ---@param lines string[]
 ---@param hls DashboardHighlight[]
 ---@param records RepoDashboardRecord[]
----@return nil
-local function show_popup(lines, hls, records)
+---@param live_surf Lib.UI.Kit.Surface|nil
+---@return integer|nil winid The dashboard's window, nil when nothing is shown
+local function show_popup(lines, hls, records, live_surf)
+  if live_surf and not live_surf:is_valid() then
+    if _live and _live.surf == live_surf then _live = nil end
+    return nil
+  end
   if _live and _live.surf:is_valid() then
     local surf = _live.surf
     _live = nil
@@ -2821,7 +2831,7 @@ local function show_popup(lines, hls, records)
     _attach_row_keymaps(surf.bufnr, records, function()
       surf:close()
     end)
-    return
+    return surf.winid
   end
   _live = nil
 
@@ -2838,7 +2848,7 @@ local function show_popup(lines, hls, records)
     height = #lines,
     wo = { wrap = false, cursorline = true, winbar = WINBAR },
   })
-  if not surf then return end
+  if not surf then return nil end
   _refit_on_resize(surf.winid)
   -- `make_scratch` sizes by the lines alone; a title wider than them (a long
   -- page name, a running batch's "fetch 1/6") would open cut off.
@@ -2847,6 +2857,7 @@ local function show_popup(lines, hls, records)
   _attach_row_keymaps(surf.bufnr, records, function()
     surf:close()
   end)
+  return surf.winid
 end
 
 ---@private
@@ -2904,12 +2915,15 @@ end
 
 ---@private
 ---@internal
----Replaces the current window's buffer with the (reused) dashboard buffer.
+---Replaces the buffer of `win` with the (reused) dashboard buffer. The scan may
+---have taken a while: `win` is the window `:Git dashboard` was asked in, which
+---need not be the current one any more.
 ---@param lines string[]
 ---@param hls DashboardHighlight[]
 ---@param records RepoDashboardRecord[]
----@return nil
-local function show_buffer(lines, hls, records)
+---@param win integer
+---@return integer winid The dashboard's window
+local function show_buffer(lines, hls, records, win)
   local bufnr = vim.fn.bufnr(SCRATCH_NAME)
   if bufnr == -1 or not vim.api.nvim_buf_is_valid(bufnr) then
     bufnr = vim.api.nvim_create_buf(false, true)
@@ -2922,32 +2936,43 @@ local function show_buffer(lines, hls, records)
 
   _set_table(bufnr, lines, hls)
   vim.bo[bufnr].modifiable = false
-  local before = vim.api.nvim_get_current_buf()
+  local before = vim.api.nvim_win_get_buf(win)
   if before ~= bufnr then
-    vim.w.gitsuite_dashboard_before = before
-    vim.w.gitsuite_dashboard_split = nil
+    vim.w[win].gitsuite_dashboard_before = before
+    vim.w[win].gitsuite_dashboard_split = nil
   end
-  vim.api.nvim_win_set_buf(0, bufnr)
-  vim.api.nvim_set_option_value("winbar", WINBAR, { win = 0 })
-  vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = 0 })
+  vim.api.nvim_win_set_buf(win, bufnr)
+  vim.api.nvim_set_option_value("winbar", WINBAR, { win = win })
+  vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = win })
   _attach_row_keymaps(bufnr, records)
   _attach_quit(bufnr)
+  return win
 end
 
 ---@private
 ---@internal
----Opens (or reuses) a split showing the dashboard buffer.
+---Opens (or reuses) a split showing the dashboard buffer, beside `win`. Someone
+---who left `win` while the scan ran keeps the focus where it is now.
 ---@param lines string[]
 ---@param hls DashboardHighlight[]
 ---@param vertical boolean
 ---@param records RepoDashboardRecord[]
----@return nil
-local function show_split(lines, hls, vertical, records)
+---@param win integer The window `:Git dashboard` was asked in
+---@return integer winid The dashboard's window
+local function show_split(lines, hls, vertical, records, win)
   local windows = #vim.api.nvim_list_wins()
-  local bufnr, winid = open_named_scratch(SCRATCH_NAME, lines, {
-    filetype = "gitsuite-dashboard",
-    split = vertical and "right" or "below",
-  })
+  local bufnr, winid
+  local function open()
+    bufnr, winid = open_named_scratch(SCRATCH_NAME, lines, {
+      filetype = "gitsuite-dashboard",
+      split = vertical and "right" or "below",
+    })
+  end
+  if win == vim.api.nvim_get_current_win() then
+    open()
+  else
+    vim.api.nvim_win_call(win, open)
+  end
   -- A window that already showed the dashboard is taken over as it is.
   if #vim.api.nvim_list_wins() > windows then vim.w[winid].gitsuite_dashboard_split = true end
   _set_table(bufnr, lines, hls)
@@ -2955,6 +2980,7 @@ local function show_split(lines, hls, vertical, records)
   vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = winid })
   _attach_row_keymaps(bufnr, records)
   _attach_quit(bufnr)
+  return winid
 end
 
 ---@private
@@ -3094,14 +3120,18 @@ end
 
 ---Renders `records` and displays them via the requested output backend.
 ---@param records RepoDashboardRecord[]
----@param opts? { output?: GitSuiteDashboardOutputMode, path?: string, dir?: string, pages?: table[], page_index?: integer, on_switch_page?: fun(page: table, on_done: fun(records: RepoDashboardRecord[], errors: string[])), reread_since?: integer, force?: boolean } `force`: replace an existing `path` without asking
+---@param opts? { output?: GitSuiteDashboardOutputMode, path?: string, dir?: string, pages?: table[], page_index?: integer, on_switch_page?: fun(page: table, on_done: fun(records: RepoDashboardRecord[], errors: string[])), reread_since?: integer, force?: boolean, win?: integer, live_surf?: Lib.UI.Kit.Surface } `force`: replace an existing `path` without asking. `win`: the window the dashboard was asked in (default: the current one), `live_surf`: the popup of `M.live_begin`; nothing is shown when the one the output needs is gone
 ---@return nil
 function M.show(records, opts)
   opts = opts or {}
   local mode = opts.output or "popup"
   local force = opts.force
+  local win, live_surf = opts.win or vim.api.nvim_get_current_win(), opts.live_surf
   -- Said for this one call: `reopen()` replays the remembered opts.
-  if force then opts = vim.tbl_extend("force", opts, { force = false }) end
+  if force or opts.win or live_surf then
+    opts = vim.tbl_extend("force", opts, { force = false })
+    opts.win, opts.live_surf = nil, nil
+  end
 
   -- Only reset the sort cycle for a genuinely new scan, so `reopen()` (which
   -- replays the cached records) doesn't silently undo the user's chosen order.
@@ -3121,20 +3151,18 @@ function M.show(records, opts)
   _last_view = { records = records, opts = opts, line = (_last_view or {}).line or 1 }
   local lines, hls = M.render(records)
 
-  -- Only the interactive backends open/focus a dashboard window at all --
-  -- "clipboard"/"path" (and an unrecognized mode) never do, so restoring a
-  -- cursor position afterwards would move it in whatever window/buffer the
-  -- user already had focused (their own file), not the dashboard.
-  local interactive = mode == "popup" or mode == "buffer" or mode == "split" or mode == "vsplit"
+  -- The dashboard's window: nil for "clipboard"/"path", which open none, and
+  -- when the window it belongs in was closed while the repositories were read.
+  ---@type integer|nil
+  local shown
+  local there = vim.api.nvim_win_is_valid(win)
 
   if mode == "popup" then
-    show_popup(lines, hls, records)
+    shown = show_popup(lines, hls, records, live_surf)
   elseif mode == "buffer" then
-    show_buffer(lines, hls, records)
-  elseif mode == "split" then
-    show_split(lines, hls, false, records)
-  elseif mode == "vsplit" then
-    show_split(lines, hls, true, records)
+    shown = there and show_buffer(lines, hls, records, win) or nil
+  elseif mode == "split" or mode == "vsplit" then
+    shown = there and show_split(lines, hls, mode == "vsplit", records, win) or nil
   elseif mode == "clipboard" then
     show_clipboard(lines)
   elseif mode == "path" then
@@ -3143,11 +3171,11 @@ function M.show(records, opts)
     notify("Unknown dashboard output mode: " .. tostring(mode), 4)
   end
 
-  if interactive then
-    -- Restore the row the user was on before the dashboard was last torn down.
-    local win = vim.api.nvim_get_current_win()
-    local count = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
-    pcall(vim.api.nvim_win_set_cursor, win, { math.min(_last_view.line, count), 0 })
+  if shown then
+    -- Restore the row the user was on before the dashboard was last torn down --
+    -- in the dashboard's window: the current one may be another by now.
+    local count = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(shown))
+    pcall(vim.api.nvim_win_set_cursor, shown, { math.min(_last_view.line, count), 0 })
   end
 end
 
