@@ -1744,6 +1744,20 @@ describe("gitsuite.features.dashboard.view: context menu", function()
     }, names)
   end)
 
+  it("Clear marks clears them, also while some rows are unmarked", function()
+    view.show({ rec("r1"), rec("r2"), rec("r3") }, { output = "buffer" })
+    for _, m in ipairs(vim.api.nvim_buf_get_keymap(bufnr(), "n")) do
+      if m.lhs == "m" then
+        vim.api.nvim_win_set_cursor(0, { 2, 0 })
+        m.callback()
+      end
+    end
+    local items = captured_get_items()
+    assert.equals("1 marked repository", items[1].name)
+    find_item(items, "Clear marks").cmd()
+    assert.is_nil(find_item(captured_get_items(), "Clear marks"), "no mark is left")
+  end)
+
   it("M marks every row, the first one included, and clears them all again", function()
     view.show({ rec("r1"), rec("r2"), rec("r3") }, { output = "buffer" })
     local function press_mark_all()

@@ -2410,7 +2410,12 @@ local function _context_menu_items(ctx)
       contextmenu.entry(true, "Push", call("p"), "p"),
       contextmenu.entry(true, "Pull", call("P"), "P"),
       contextmenu.entry(true, "Fetch", call("f"), "f"),
-      contextmenu.entry(true, "Clear marks", call("M"), "M")
+      -- Not `call("M")`: that key marks every row as long as one is unmarked.
+      contextmenu.entry(true, "Clear marks", function()
+        _mark_rows(ctx.records, 1, #ctx.records, false)
+        notify("Cleared all marks", 3)
+        _redraw(ctx.bufnr, ctx.records)
+      end)
     )
   else
     local record = _record_at_cursor(ctx.records)
