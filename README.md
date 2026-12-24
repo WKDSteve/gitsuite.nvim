@@ -61,6 +61,7 @@ question each page answers.
 - [What it does and what not](docs/scope.md)
 - [Why it does it that way](docs/architecture.md)
 - [Health check](docs/health.md) — what `:checkhealth gitsuite` reports, line by line.
+- [Glossary](docs/GLOSSARY.md) — the words this plugin uses, with references.
 - [Cross-platform notes](docs/cross-platform.md)
 - [Contributing](docs/CONTRIBUTING.md)
 - [Feedback](https://github.com/WKDSteve/gitsuite.nvim/issues)
