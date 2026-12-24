@@ -223,11 +223,10 @@ function M.show_markdown(lines, name, out, to, force)
     if copy(body) then notify.info(("copied the report (%d lines)"):format(#lines)) end
     return nil, nil
   elseif out == "path" then
-    -- (`vim.fs.normalize` expands `~` and `$VAR`; `expand()` would also read `*`,
-    -- `[` and a leading `%`/`#` as wildcards.)
+    -- `to` is expanded already (the `PATH` type of `--to`): a second time would name another file.
     local named = to ~= nil and to ~= ""
     local written, failed
-    local outcome = overwrite.guard(named and vim.fs.normalize(to) or M.default_report_path(), {
+    local outcome = overwrite.guard(named and to or M.default_report_path(), {
       what = "plugins report",
       force = force or not named,
       how = "use :Git! plugins report ...",
