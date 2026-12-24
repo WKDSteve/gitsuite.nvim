@@ -300,6 +300,29 @@ describe("gitsuite.features.ui.panel", function()
       assert.same({ "Nothing to commit, working tree clean" }, lines())
     end)
 
+    it("discarding a copy leaves the file it was copied from alone", function()
+      -- Long enough for git to call it a copy; only with status.renames=copies is one reported.
+      local text = {}
+      for i = 1, 20 do
+        text[i] = "line " .. i
+      end
+      vim.fn.writefile(text, repo .. "/a.txt")
+      F.git(repo, "commit", "-q", "-am", "long")
+      F.append_config(repo, "[status]\n\trenames = copies\n")
+      vim.fn.writefile(text, repo .. "/copy.txt")
+      text[21] = "staged work"
+      vim.fn.writefile(text, repo .. "/a.txt")
+      F.git(repo, "add", "-A")
+      text[22] = "unstaged work"
+      vim.fn.writefile(text, repo .. "/a.txt")
+      open()
+      answer_with("Discard")
+      act("discard", "  C  copy.txt ← a.txt")
+      assert.equals("MM a.txt", status())
+      assert.same(text, vim.fn.readfile(repo .. "/a.txt"))
+      assert.is_nil(vim.uv.fs_stat(repo .. "/copy.txt"))
+    end)
+
     it("a late Discard does not hit the repository the panel shows by then", function()
       write("a.txt", "changed a")
       local first = repo
