@@ -435,6 +435,23 @@ local function ends_script(line)
   return l:match("^%s*exec%s") ~= nil or l:match("^%s*exit%s") ~= nil or l:match("^%s*exit$") ~= nil
 end
 
+---Whether a hook text runs in a shell that reads the line of `snippet`. No shebang counts: husky runs such a file
+---with `sh`.
+---@param text string
+---@return boolean
+local function is_shell(text)
+  local bang = text:match("^#!([^\r\n]*)")
+  if not bang then return true end
+  for word in bang:gmatch("[^%s/\\]+") do
+    if
+      vim.tbl_contains({ "sh", "bash", "dash", "ash", "ksh", "zsh" }, (word:gsub("%.exe$", "")))
+    then
+      return true
+    end
+  end
+  return false
+end
+
 ---Add the line of `entry` to the hook file in the versioned folder; before a last `exec` or `exit` line, after
 ---which it would never run. A line of an older install (another path to the script) is replaced.
 ---@param info Gitsuite.Hooks.Inspection
@@ -450,6 +467,11 @@ local function add_to_versioned(info, entry, r, writes)
   end
   local exists = vim.uv.fs_lstat(file) ~= nil
   local text = exists and read(file) or NEW_HOOK
+  if not is_shell(text) then
+    r.status, r.message =
+      "error", file .. " is not a shell script: left alone, the line would break every commit"
+    return
+  end
   local want = snippet(entry)
   local lines = vim.split(text, "\n", { plain = true })
   if lines[#lines] == "" then table.remove(lines) end
