@@ -93,13 +93,8 @@ function M.probe(gitdir)
   end
 end
 
---- For a call whose pathspecs are patterns on purpose: what a shell may have switched off.
-local PATTERNS_ON = {
-  GIT_LITERAL_PATHSPECS = "0",
-  GIT_GLOB_PATHSPECS = "0",
-  GIT_NOGLOB_PATHSPECS = "0",
-  GIT_ICASE_PATHSPECS = "0",
-}
+--- For a call that is given names, not patterns.
+local LITERAL = { GIT_LITERAL_PATHSPECS = "1" }
 
 ---@param paths string[]
 ---@return string
@@ -152,16 +147,27 @@ function M.stage_all(root, on_done)
       seen[path] = true
     end
     if #marked == 0 then return git.stage_async({ "." }, { dir = root }, finish) end
-    -- On stdin: hundreds of names do not fit a Windows command line.
-    local specs = { "." }
-    for _, path in ipairs(marked) do
-      specs[#specs + 1] = ":(top,exclude,literal)" .. path
-    end
+    -- By name, not as "all but these": git 2.53 stages an unmerged file although a pathspec excludes it.
     git.run_async(
-      { "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul" },
-      { dir = root, env = PATTERNS_ON, input = table.concat(specs, "\0") .. "\0" },
-      function(add)
-        if add.ok then
+      { "ls-files", "-m", "-d", "-o", "--exclude-standard", "-z" },
+      { dir = root, read_only = true },
+      function(all)
+        if not all.ok then return finish(false, output_of(all, "git ls-files failed")) end
+        local taken, names = {}, {}
+        for _, path in ipairs(marked) do
+          taken[path] = true
+        end
+        local function take(path)
+          if not taken[path] then names[#names + 1] = path end
+          taken[path] = true
+        end
+        for path in pairs(seen) do
+          take(path)
+        end
+        for path in (all.stdout or ""):gmatch("%Z+") do
+          take(path)
+        end
+        local function left_out()
           notify.warn(
             ("Left out %d file%s with conflict markers (s stages a file anyway):\n%s"):format(
               #marked,
@@ -169,8 +175,18 @@ function M.stage_all(root, on_done)
               listed(marked)
             )
           )
+          finish(true)
         end
-        finish(add.ok == true, output_of(add, "git add failed"))
+        if #names == 0 then return left_out() end
+        -- On stdin: hundreds of names do not fit a Windows command line.
+        git.run_async(
+          { "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul" },
+          { dir = root, env = LITERAL, input = table.concat(names, "\0") .. "\0" },
+          function(add)
+            if add.ok then return left_out() end
+            finish(false, output_of(add, "git add failed"))
+          end
+        )
       end
     )
   end)
