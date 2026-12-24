@@ -294,6 +294,20 @@ check "ignore of a tracked file: no .gitignore entry" test ! -e .gitignore
 check "ignore of a tracked file: the rest is committed" in_head other.txt
 check "ignore of a tracked file: its change is not in the commit" test -z "$(git diff HEAD~1 HEAD --name-only | grep -x t.log)"
 
+# The same for one that is renamed: with the new name taken out alone, the commit deletes the file.
+new_repo ign_renamed
+big_text old.log
+git add old.log && LARGE_FILE_OK=1 git commit -qm base 2>/dev/null
+git mv old.log new.log
+echo x >other.txt
+git add other.txt
+LARGE_FILE_ACTION=ignore git commit -qm second </dev/null 2>/dev/null
+check "ignore of a renamed file: it stays in HEAD under its old name" in_head old.log
+check "ignore of a renamed file: the new name is not committed" not in_head new.log
+check "ignore of a renamed file: no .gitignore entry" test ! -e .gitignore
+check "ignore of a renamed file: the rest is committed" in_head other.txt
+check "ignore of a renamed file: it stays on disk" test -f new.log
+
 new_repo ign_standalone
 big_text st.log
 git add -A
