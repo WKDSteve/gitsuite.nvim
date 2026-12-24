@@ -232,14 +232,25 @@ local function create(root, amend, staged, prefill, on_done, head)
   local c =
     { root = root, amend = amend, bufnr = bufnr, busy = false, on_done = on_done, head = head }
   open_buffers[bufnr] = c
+  name = api.nvim_buf_get_name(bufnr)
   local group = api.nvim_create_augroup(AUGROUP_PREFIX .. bufnr, { clear = true })
   api.nvim_create_autocmd("BufWriteCmd", {
     group = group,
     buffer = bufnr,
     callback = function(ev)
-      -- `:w {file}` lands here too, with the name of the other file.
-      if ev.match ~= api.nvim_buf_get_name(bufnr) then
+      -- `:w {file}` lands here too, with the name of the other file, and `:saveas {file}`, which
+      -- renames the buffer first: its old name (held by a new buffer then) is given back to it.
+      if ev.match ~= name then
         notify.warn("commit: nothing written; :w without a file name commits")
+        vim.schedule(function()
+          if not api.nvim_buf_is_valid(bufnr) or api.nvim_buf_get_name(bufnr) == name then
+            return
+          end
+          for _, b in ipairs(api.nvim_list_bufs()) do
+            if api.nvim_buf_get_name(b) == name then api.nvim_buf_delete(b, { force = true }) end
+          end
+          api.nvim_buf_set_name(bufnr, name)
+        end)
         return
       end
       commit(c)
