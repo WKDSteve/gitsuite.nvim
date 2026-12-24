@@ -205,6 +205,34 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
     end
   )
 
+  it("a split keeps its legend when a statusline plugin writes every window", function()
+    vim.api.nvim_win_close(win, true)
+    local left = vim.api.nvim_get_current_win()
+    local before = vim.wo[left].statusline
+    view.show(records, { output = "split" })
+    local split = vim.fn.bufwinid(bufnr())
+    local ok, err = pcall(function()
+      assert.is_true(split ~= -1 and split ~= left, "a window of its own")
+      local legend = vim.wo[split].statusline
+      assert.truthy(legend:find("legend()", 1, true), legend)
+      for _, w in ipairs({ left, split }) do
+        vim.api.nvim_set_option_value("statusline", "PLUGIN", { win = w })
+      end
+      -- Neovim draws the winbar along with the statusline.
+      vim.api.nvim_eval_statusline(vim.wo[split].winbar, { winid = split, use_winbar = true })
+      assert.is_true(
+        vim.wait(2000, function()
+          return vim.wo[split].statusline == legend
+        end, 5),
+        "the split shows " .. vim.wo[split].statusline
+      )
+      assert.equals("PLUGIN", vim.wo[left].statusline, "the other window keeps the plugin's line")
+    end)
+    pcall(vim.api.nvim_win_close, split, true)
+    vim.api.nvim_set_option_value("statusline", before, { win = left })
+    assert(ok, err)
+  end)
+
   it("in the popup the key legend is the border's footer, fitted to the width", function()
     view.show(records, { output = "popup" })
     local popup = vim.api.nvim_get_current_win()

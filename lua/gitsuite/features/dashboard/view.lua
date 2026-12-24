@@ -2338,6 +2338,27 @@ local function _header_bar(header, win)
   return (" "):rep(textoff) .. ("%%#%s#"):format(HL.header) .. shown:gsub("%%", "%%%%")
 end
 
+---@private
+---@internal
+---Gives a split or buffer dashboard its legend back when something else wrote
+---the window's `statusline`: a statusline plugin that sets the option window by
+---window (on `WinEnter`, on a timer, ...) also writes this window's. Noticed
+---while the winbar is drawn, which Neovim does along with the statusline, so no
+---event has to be guessed; written on a later tick, since a draw must not
+---change options. Every other window keeps what the plugin gave it. A popup is
+---left alone, its legend is the border's footer.
+---@param win integer
+---@return nil
+local function _keep_legend(win)
+  if vim.wo[win].statusline == LEGEND_BAR then return end
+  if vim.api.nvim_win_get_config(win).relative ~= "" then return end
+  local buf = vim.api.nvim_win_get_buf(win)
+  vim.schedule(function()
+    if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= buf then return end
+    vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = win })
+  end)
+end
+
 ---The column header for the window Neovim is currently drawing — the `winbar`
 ---of every interactive dashboard window. A buffer line would scroll away with
 ---the rows; the winbar stays at the top of the window.
@@ -2352,6 +2373,7 @@ function M.header()
   if not (win and vim.api.nvim_win_is_valid(win)) then win = vim.api.nvim_get_current_win() end
   local header = vim.b[vim.api.nvim_win_get_buf(win)].gitsuite_dashboard_header
   if type(header) ~= "string" then return "" end
+  _keep_legend(win)
   return _header_bar(header, win)
 end
 

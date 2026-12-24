@@ -106,7 +106,9 @@ STATE, …), so they stay in view while the rows scroll, also sideways. The key
 legend sits in the popup's bottom border; with `--out=buffer|split|vsplit` it
 is the window's statusline, which Neovim shows with `laststatus=3` only while
 the dashboard is the current window and with `laststatus=0` not at all — `?`
-lists every key either way.
+lists every key either way. A statusline plugin that writes that option
+window by window does not replace the legend: the dashboard puts it back. If it
+flickers, exclude the filetype `gitsuite-dashboard` in the plugin.
 
 | Key | Mode | Action |
 | --- | --- | --- |
