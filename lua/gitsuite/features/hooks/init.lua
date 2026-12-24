@@ -261,7 +261,8 @@ local function build(repo, rp, cfg)
   for _, e in ipairs(CATALOG) do
     local file = result.hooks_dir .. "/" .. e.hook
     local state = "absent"
-    if vim.uv.fs_stat(file) then state = is_ours(e, read(file)) and "ours" or "foreign" end
+    -- lstat: a link whose target is gone is somebody's hook too, and writing would create that target.
+    if vim.uv.fs_lstat(file) then state = is_ours(e, read(file)) and "ours" or "foreign" end
     result.entries[#result.entries + 1] = { id = e.id, hook = e.hook, state = state }
   end
   if result.versioned_dir then
