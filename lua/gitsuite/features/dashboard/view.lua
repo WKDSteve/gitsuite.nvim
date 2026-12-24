@@ -2655,6 +2655,30 @@ end
 
 ---@private
 ---@internal
+---Fits the popup to the editor again whenever the editor's size changes: the
+---window kept the width and place it was opened with, so a narrower editor cut
+---its right side off, the end of the key legend included. Installed by every
+---popup that opens; gone with the popup.
+---@param winid integer
+---@return nil
+local function _refit_on_resize(winid)
+  local group = vim.api.nvim_create_augroup("GitSuiteDashboardResize", { clear = true })
+  vim.api.nvim_create_autocmd("VimResized", {
+    group = group,
+    desc = "GitSuite dashboard: fit the popup to the editor",
+    callback = function()
+      if not vim.api.nvim_win_is_valid(winid) then return true end
+      if _live and _live.surf:is_valid() then
+        _live_redraw()
+      elseif _view and vim.api.nvim_win_get_buf(winid) == _view.bufnr then
+        _draw(_view.bufnr, _view.records)
+      end
+    end,
+  })
+end
+
+---@private
+---@internal
 ---Binds every dashboard key on the live popup to a notice that the page is
 ---still being read. The row keymaps only arrive with the finished table
 ---(`show_popup` overwrites these with `_attach_row_keymaps`); without this,
@@ -2712,6 +2736,7 @@ function M.live_begin(mode)
   })
   if not surf then return false end
   _live = { surf = surf, order = {}, rows = {} }
+  _refit_on_resize(surf.winid)
   _attach_loading_keymaps(surf.bufnr)
   return true
 end
@@ -2799,6 +2824,7 @@ local function show_popup(lines, hls, records)
     wo = { wrap = false, cursorline = true, winbar = WINBAR },
   })
   if not surf then return end
+  _refit_on_resize(surf.winid)
   -- `make_scratch` sizes by the lines alone; a title wider than them (a long
   -- page name, a running batch's "fetch 1/6") would open cut off.
   _resize_float(surf.winid, lines, title)

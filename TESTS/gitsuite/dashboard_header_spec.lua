@@ -257,6 +257,36 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
     assert(ok, err)
   end)
 
+  it("the popup and its key legend follow a change of the editor's width", function()
+    local columns = vim.o.columns
+    vim.o.columns = 120
+    view.show({ record(("long-name-"):rep(8), 60), record("mike", 7200) }, { output = "popup" })
+    local popup = vim.api.nvim_get_current_win()
+    local function width()
+      return vim.api.nvim_win_get_config(popup).width
+    end
+    local ok, err = pcall(function()
+      local wide = width()
+      assert.is_true(wide > 46, "wider than the narrow editor below: " .. wide)
+      vim.o.columns = 50
+      vim.api.nvim_exec_autocmds("VimResized", {})
+      assert.equals(46, width())
+      local footer = {}
+      for _, chunk in ipairs(vim.api.nvim_win_get_config(popup).footer) do
+        footer[#footer + 1] = chunk[1]
+      end
+      local text = table.concat(footer)
+      assert.truthy(text:find("? Keys", 1, true), text)
+      assert.is_true(vim.fn.strdisplaywidth(text) <= 46, text)
+      vim.o.columns = 120
+      vim.api.nvim_exec_autocmds("VimResized", {})
+      assert.equals(wide, width())
+    end)
+    pcall(vim.api.nvim_win_close, popup, true)
+    vim.o.columns = columns
+    assert(ok, err)
+  end)
+
   it("follows a column that appears: the header is rewritten on every redraw", function()
     assert.is_nil(header():find("SYNC", 1, true), header())
     records[2].ahead = 3
