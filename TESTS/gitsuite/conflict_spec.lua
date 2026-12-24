@@ -103,6 +103,34 @@ describe("gitsuite.features.conflict", function()
     assert.is_true(conflict.has_conflicts(bufnr))
   end)
 
+  it("the conflict keys are Vim's own again once the last conflict is resolved", function()
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_set_current_buf(buf)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+      "<<<<<<< HEAD",
+      "one two (three)",
+      "=======",
+      "theirs",
+      ">>>>>>> other",
+    })
+    require("gitsuite.bindings.autocmds").attach_conflict(buf)
+    ---@param keys string typed with the mappings on
+    ---@param col integer 0-based cursor column on line 1
+    local function typed(keys, col)
+      vim.api.nvim_win_set_cursor(0, { 1, col })
+      vim.api.nvim_feedkeys(vim.keycode(keys), "xt", false)
+      return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "|")
+    end
+    assert.equals("one two (three)", typed("co", 0))
+    assert.equals("X(three)", typed("ct(X<Esc>", 0))
+    assert.equals("Ythree)", typed("c0Y<Esc>", 2))
+    assert.equals("Zree)", typed("cbZ<Esc>", 3))
+    vim.cmd("silent normal! uuuu")
+    assert.is_true(conflict.has_conflicts(buf), "undone: the conflict is back")
+    assert.equals("theirs", typed("ct", 0))
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end)
+
   describe("an ambiguous region (a `=======` line that may be text)", function()
     local lines = {
       "before",
