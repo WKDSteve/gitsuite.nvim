@@ -382,6 +382,27 @@ describe("gitsuite.features.ui.panel", function()
     end)
   end)
 
+  it("does not call the tree clean when the status could not be read", function()
+    write("a.txt", "changed a")
+    local index = repo .. "/.git/index"
+    local good = assert(vim.uv.fs_stat(index)) and vim.fn.readblob(index)
+    vim.fn.writefile({ "no index" }, index)
+    local notify = require("gitsuite.util.notify")
+    local real, said = notify.error, nil
+    notify.error = function(msg)
+      said = msg
+    end
+    open()
+    notify.error = real
+    assert.truthy(said, "the failure is said")
+    assert.truthy(lines()[1]:find("Could not read the status", 1, true), lines()[1])
+    assert.truthy(table.concat(lines(), "\n"):find(said, 1, true))
+    vim.fn.writefile(good, index, "b")
+    panel.refresh()
+    wait_idle()
+    assert.same({ "▾ Unstaged (1)", "  M  a.txt" }, lines())
+  end)
+
   it("stages everything with stage_all", function()
     write("a.txt", "changed a")
     os.remove(repo .. "/b.txt")
