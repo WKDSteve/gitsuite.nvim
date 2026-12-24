@@ -275,6 +275,15 @@ describe("gitsuite.features.branch", function()
     assert.equals("refs/heads/other", vim.trim(head.stdout), head.stderr)
   end)
 
+  it("switch() to a branch deleted meanwhile does not restore the file of that name", function()
+    git_in_repo({ "branch", "a.txt" })
+    switch_to("a.txt", function()
+      git_in_repo({ "branch", "-D", "a.txt" })
+      vim.fn.writefile({ "uncommitted work" }, repo .. "/a.txt")
+    end)
+    assert.same({ "uncommitted work" }, vim.fn.readfile(repo .. "/a.txt"))
+  end)
+
   describe("checkout() + sessions.nvim (GS-24, opt-in)", function()
     local config = require("gitsuite.config")
 
