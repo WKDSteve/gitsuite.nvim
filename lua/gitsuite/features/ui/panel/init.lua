@@ -360,6 +360,17 @@ local function discard_question(plans)
   )
 end
 
+--- Whether the panel still shows `root`, for the answer to a question asked
+--- about it: another repository may have been opened while the question stood
+--- (`M.open` waits for git), and the yes was not meant for that one.
+---@param root string
+---@return boolean
+local function still_shows(root)
+  if valid() and S.root == root then return true end
+  notify.warn(("The panel no longer shows %s: nothing done"):format(vim.fs.basename(root)))
+  return false
+end
+
 --- Apply `verb` to the lines `first`..`last`.
 ---@param verb "stage"|"unstage"|"discard"
 ---@param first integer
@@ -381,12 +392,13 @@ function M.act(verb, first, last)
     run_plans(plans, skipped)
     return
   end
+  local root = S.root
   require("ui.kit").confirm({
     question = discard_question(plans),
     choices = { "Discard", "Cancel" },
     default = 2,
     on_answer = function(choice)
-      if choice == "Discard" and valid() then run_plans(plans, skipped) end
+      if choice == "Discard" and still_shows(root) then run_plans(plans, skipped) end
     end,
   })
 end
