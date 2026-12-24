@@ -498,11 +498,14 @@ end
 function M.op_menu()
   local op = stopped_op()
   if not op then return end
+  local root = S.root
   require("ui.kit").confirm({
     question = ("%s: continue or abort?"):format((op.label:gsub("^%l", string.upper))),
     choices = { "Continue", "Abort", "Cancel" },
     default = 1,
     on_answer = function(choice)
+      if choice ~= "Continue" and choice ~= "Abort" then return end
+      if not still_shows(root) then return end
       if choice == "Continue" then
         M.continue_op()
       elseif choice == "Abort" then

@@ -234,6 +234,23 @@ describe("gitsuite.features.ui.panel: network and stopped operations", function(
       assert.is_true(in_gitdir("MERGE_HEAD"), "the merge of the other repository goes on")
     end)
 
+    it("a late Continue does not hit the repository the panel shows by then", function()
+      open(merging)
+      local answer
+      kit.confirm = function(opts)
+        answer = opts.on_answer
+      end
+      panel.op_menu()
+      open(merging)
+      vim.fn.writefile({ "resolved" }, repo .. "/a.txt")
+      F.git(repo, "add", "a.txt")
+      panel.refresh()
+      wait_idle()
+      answer("Continue")
+      wait_idle()
+      assert.is_true(in_gitdir("MERGE_HEAD"), "the other merge is not concluded")
+    end)
+
     it("opens a conflicted file with the conflict keys, on its first conflict", function()
       open(merging)
       -- Loaded before: no BufReadPost fires when the panel opens it.
