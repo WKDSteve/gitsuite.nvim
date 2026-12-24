@@ -51,7 +51,7 @@ return {
       timeout = 20000,
       note = "the page is up with both rows",
     },
-    { settle = 800, note = "time enough for a fetch to start, were there one" },
+    { settle = 20000, note = "time enough for a fetch to start, were there one" },
     {
       expect = [[_G.count("fetch") == 0 and _G.verb() == nil]],
       note = "nothing fetches: the setting is off",
@@ -69,7 +69,7 @@ return {
       timeout = 20000,
       note = "the page is up with both rows",
     },
-    { settle = 800, note = "time enough for a fetch to start, were there one" },
+    { settle = 20000, note = "time enough for a fetch to start, were there one" },
     {
       expect = [[_G.count("fetch") == 0 and _G.verb() == nil]],
       note = "nothing fetches: --no-fetch wins over the setting",

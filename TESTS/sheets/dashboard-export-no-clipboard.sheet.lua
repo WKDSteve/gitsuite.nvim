@@ -77,6 +77,8 @@ return {
       package.loaded["lib.nvim.cross.executable"] = nil
       local system = vim.system
       _G.refused = {}
+      -- lib.nvim tries PowerShell on every Windows, there it is the program that failed
+      _G.reason = vim.fn.has("win32") == 1 and "failed: " or "no clipboard program"
       vim.system = function(argv, ...)
         if vim.fs.basename(argv[1]):find("^git") then return system(argv, ...) end
         table.insert(_G.refused, argv[1])
@@ -106,8 +108,8 @@ return {
       wait = [[_G.shows("Failed to copy to the clipboard")]],
       note = "the message is on the screen",
     },
-    { screen = "message", masks = { "%d+y " } },
-    { expect = [[_G.shows("no clipboard program")]], note = "and names the reason" },
+    { screen = "message", masks = { "%d+y ", "clipboard: .*" } },
+    { expect = [[_G.shows(_G.reason)]], note = "and names the reason" },
     {
       expect = [[_G.gap < 2000]],
       note = "the editor did not stand still (a busy machine alone takes half a second)",
@@ -134,7 +136,7 @@ return {
       note = ":Git dashboard --out=clipboard",
     },
     {
-      wait = [[vim.fn.execute("messages"):find("Failed to copy to the clipboard: no clipboard program", 1, true)]],
+      wait = [[vim.fn.execute("messages"):find("Failed to copy to the clipboard: " .. _G.reason, 1, true)]],
       timeout = 20000,
       note = "the same message",
     },

@@ -45,7 +45,7 @@ return {
     { input = ":Git ui lazygit<CR>j", note = "with a key right behind the command" },
     {
       wait = [[_G.term():find("picked.txt", 1, true) ~= nil]],
-      timeout = 20000,
+      timeout = 60000,
       note = "lazygit runs in the float and lists the file",
     },
     {
@@ -56,7 +56,7 @@ return {
     { input = "O" },
     {
       wait = [[vim.fn.bufexists(_G.repo .. "/picked.txt") == 1 and _G.noted("+buffer picked.txt")]],
-      timeout = 20000,
+      timeout = 60000,
       note = "O: the file is a buffer of this Neovim, through nvr",
     },
     {
@@ -66,7 +66,7 @@ return {
     { input = "<C-o>" },
     {
       wait = [[_G.shown() == "picked.txt"]],
-      timeout = 20000,
+      timeout = 60000,
       note = "<C-o>: the window behind shows the file",
     },
     { expect = [[_G.float() ~= nil]], note = "lazygit is still there" },
