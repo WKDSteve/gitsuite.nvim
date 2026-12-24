@@ -120,6 +120,15 @@ describe("gitsuite.features.plugins.ai_summary", function()
       assert.is_nil(flat:find("/secret/place", 1, true), "no path of this machine")
     end)
 
+    it("a long message is not cut inside a character", function()
+      local body = "BREAKING CHANGE: " .. ("ä"):rep(AI.MAX_BODY)
+      local d = assert(AI.digest(entry({ "feat!: x", "feat!: y" }, { body, "x" .. body })))
+      for _, c in ipairs(d.commits) do
+        assert.is_true(vim.endswith(c.body, "ä…"), c.body:sub(-6))
+        assert.is_true(#c.body <= AI.MAX_BODY + #"…")
+      end
+    end)
+
     it("cleans control characters of commit text", function()
       local e = entry({ "feat!: x\27[31m red" }, { "line\0one\27]0;title\7" })
       local d = assert(AI.digest(e))

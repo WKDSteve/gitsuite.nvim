@@ -62,7 +62,10 @@ end
 local function cut(s, max)
   local lines = text.lines(tostring(s or ""), 40)
   local joined = table.concat(lines, "\n")
-  if #joined > max then joined = joined:sub(1, max) .. "…" end
+  if #joined > max then
+    -- (never inside a character: the hook hands this on as JSON, which has to be UTF-8)
+    joined = joined:sub(1, max + vim.str_utf_start(joined, max + 1)) .. "…"
+  end
   return joined
 end
 
