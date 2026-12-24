@@ -3,7 +3,8 @@
 -- session and the dashboard opens on it (task
 -- gitsuite.nvim/dashboard-leerer-zustand-und-auto-scan-der-repo-wurzel). Two local repositories, no
 -- network. No screen snapshot: the temp paths in the window differ on every run. The built-in
--- places (~/repos, the drive roots) are not searched here; that stays with a person.
+-- places below the home directory are searched in `dashboard-autoscan-home`; the roots of a real
+-- Windows drive stay with a person.
 return {
   id = "gitsuite.dashboard-empty-autoscan",
   feature = "gitsuite.dashboard",
