@@ -137,6 +137,7 @@ end
 ---@field last? boolean                       Show the newest stored report instead of building one.
 ---@field out? "tab"|"buffer"|"clipboard"|"path"  Where the report goes: the report tab (default) or the Markdown forms.
 ---@field to? string                          The file for `out = "path"`.
+---@field force? boolean                      Replace an existing `to` without asking (`:Git! plugins report`).
 ---@field open? boolean                      false = do not open a buffer (default true). An explicit `out = "clipboard"|"path"` is still honoured: copying or writing a file is not opening.
 ---@field quiet? boolean                      No info messages ("reading the clones", the `open = false` summary); warnings and errors still show.
 ---@field accept? fun(report: GitSuite.Plugins.Report): boolean  Called with the built report before it is stored: false = neither store, announce nor show it (`on_done` still gets it). For the `:Lazy sync` hook: a sync that changed nothing.
@@ -157,7 +158,7 @@ local function present(report, opts)
   end
   local markdown = require("gitsuite.features.plugins.markdown")
   local lines = markdown.render(report, nil, ctx)
-  view.show_markdown(lines, report.id, opts.out, opts.to)
+  view.show_markdown(lines, report.id, opts.out, opts.to, opts.force)
 
   -- The report buffer is the current one now: with a `plugins.summarize` hook
   -- it gets the key that asks for the AI summary of the plugin under the cursor.
@@ -186,7 +187,7 @@ end
 
 ---Show a report that was already built (e.g. by the `:Lazy sync` hook).
 ---@param report GitSuite.Plugins.Report
----@param opts? { out?: "tab"|"buffer"|"clipboard"|"path", to?: string }
+---@param opts? { out?: "tab"|"buffer"|"clipboard"|"path", to?: string, force?: boolean }
 ---@return nil
 function M.show(report, opts)
   present(report, opts or {})

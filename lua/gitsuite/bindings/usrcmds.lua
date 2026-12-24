@@ -617,6 +617,7 @@ local function build_routes()
     },
     {
       path = { "plugins", "report" },
+      bang = true,
       flags = {
         {
           name = "mode",
@@ -643,7 +644,7 @@ local function build_routes()
         {
           name = "to",
           type = "PATH",
-          desc = "File that --out=path writes; default: a file in the cache dir",
+          desc = "File that --out=path writes (asks before replacing one, :Git! does not); default: a file in the cache dir",
         },
         {
           name = "all",
@@ -700,6 +701,7 @@ local function build_routes()
           open = ctx.flags["no-open"] ~= true,
           fetch = ctx.flags.fetch == true,
           yes = ctx.flags.yes == true,
+          force = ctx.bang,
         })
       end,
     },

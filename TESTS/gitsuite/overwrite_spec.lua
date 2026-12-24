@@ -1,5 +1,5 @@
 -- TESTS/gitsuite/overwrite_spec.lua -- a file the user names is not replaced without a question:
--- `:Git dashboard --out=path --to=`, the dashboard's `E` -> File.
+-- `:Git dashboard --out=path --to=`, the dashboard's `E` -> File, `:Git plugins report --to=`.
 -- The dialog is answered by a stand-in; every file lives in a temp directory.
 ---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's.
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
@@ -13,6 +13,7 @@ describe("a file the user names is not replaced without a question", function()
     { vim.ui, "input" },
     { vim.api, "nvim_list_uis" },
     { "gitsuite.features.dashboard.status", "scan" },
+    { "gitsuite.features.plugins", "report" },
     { "gitsuite.features.dashboard", "show" },
   })
 
@@ -83,6 +84,20 @@ describe("a file the user names is not replaced without a question", function()
       force = ":Git! dashboard",
       write = function(force)
         require("gitsuite.features.dashboard").show(nil, "path", target, false, force)
+      end,
+    },
+    {
+      name = "plugins report --out=path",
+      needle = "the report",
+      force = ":Git! plugins report",
+      write = function(force)
+        require("gitsuite.features.plugins.view").show_markdown(
+          { "the report" },
+          "r1",
+          "path",
+          target,
+          force
+        )
       end,
     },
     {
@@ -160,6 +175,33 @@ describe("a file the user names is not replaced without a question", function()
     end)
   end
 
+  it("a :cd during the question does not move the target", function()
+    local cwd = vim.fn.getcwd()
+    vim.fn.writefile({ "keep me" }, target)
+    vim.cmd.cd(vim.fn.fnameescape(root))
+    local ok, err = pcall(function()
+      require("gitsuite.features.plugins.view").show_markdown({ "new" }, "r", "path", "mine.txt")
+      vim.cmd.cd(vim.fn.fnameescape(cwd))
+      asked[1].on_answer("Overwrite", 2)
+    end)
+    vim.cmd.cd(vim.fn.fnameescape(cwd))
+    assert.is_true(ok, err)
+    assert.equals("new", content())
+  end)
+
+  it("the report's own default file is replaced without a question", function()
+    local view = require("gitsuite.features.plugins.view")
+    local original = view.default_report_path
+    view.default_report_path = function()
+      return target
+    end
+    vim.fn.writefile({ "last report" }, target)
+    view.show_markdown({ "new" }, "r", "path", nil)
+    view.default_report_path = original
+    assert.equals(0, #asked)
+    assert.equals("new", content())
+  end)
+
   describe("the ! of :Git", function()
     local calls
 
@@ -167,15 +209,20 @@ describe("a file the user names is not replaced without a question", function()
       calls = {}
       require("gitsuite.config").setup({})
       require("gitsuite.bindings.usrcmds").register(require("gitsuite.config").get())
+      require("gitsuite.features.plugins").report = function(opts)
+        calls[#calls + 1] = opts.force
+      end
       require("gitsuite.features.dashboard").show = function(_, _, _, _, force)
         calls[#calls + 1] = force
       end
     end)
 
-    it("reaches dashboard", function()
+    it("reaches dashboard and plugins report", function()
       vim.cmd("Git! dashboard --out=path --to=x.txt")
       vim.cmd("Git dashboard --out=path --to=x.txt")
-      assert.same({ true, false }, calls)
+      vim.cmd("Git! plugins report --to=x.md")
+      vim.cmd("Git plugins report --to=x.md")
+      assert.same({ true, false, true, false }, calls)
     end)
 
     it("is refused where it means nothing", function()

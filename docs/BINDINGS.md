@@ -73,7 +73,7 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `:Git hooks uninstall [--repo=<dir>] [--hook=<no-claude-trailer\|large-files>] [--all] [--into-versioned]` | Remove gitsuite's own hooks; a hook that is not ours is left alone (`--into-versioned`: gitsuite's line out of the hook file of a versioned core.hooksPath) |
 | `:Git plugins` | Open the report tab: the last one shown in this Neovim, else the newest stored report (never a scan; :Git plugins report builds one) |
 | `:Git plugins log [{target:GITSUITE_PLUGIN_OR_REPO}] [{n:INT}] [--out=<picker\|buffer\|clipboard>] [--count=<value>]` | Show the newest commits of an installed plugin (or any clone): picker with preview, --count=<n>, --out=buffer\|clipboard |
-| `:Git plugins report [--mode=<updated\|pending>] [--out=<tab\|buffer\|clipboard\|path>] [--to=<value>] [--all] [--last] [--no-open] [--fetch] [--yes]` | Report what changed in the installed plugins: the last update (--mode=updated) or what is pending (--mode=pending); reads local state only, unless --fetch |
+| `:Git plugins report [--mode=<updated\|pending>] [--out=<tab\|buffer\|clipboard\|path>] [--to=<value>] [--all] [--last] [--no-open] [--fetch] [--yes]` | Report what changed in the installed plugins: the last update (--mode=updated) or what is pending (--mode=pending); reads local state only, unless --fetch (an existing `--to` file is replaced after a question, with `:Git!` without one) |
 | `:Git status lint` | Pre-commit gate: LSP diagnostics for the changed files that already have a loaded buffer |
 | `:Git status quickfix` | Export repo status to the quickfix list |
 | `:Git status relink` | Fix references (Markdown links, etc.) to files git status reports as renamed |
