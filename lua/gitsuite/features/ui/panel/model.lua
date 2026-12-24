@@ -271,6 +271,7 @@ end
 ---@field paths string[]
 ---@field opts table extra options for the call (`staged`, `untracked`)
 ---@field section Gitsuite.Panel.SectionId
+---@field also_unstaged string[] files whose unstaged change a discard of the staged one takes along
 
 --- What each verb does in each section: the `lib.nvim.git` function and its
 --- extra options, or the reason it does nothing there.
@@ -327,9 +328,13 @@ function M.plan(verb, targets)
       local p = per[t.section]
       if not p then
         p = { fn = rule.fn, paths = {}, opts = vim.deepcopy(rule.opts or {}), section = t.section }
+        p.also_unstaged = {}
         per[t.section] = p
       end
       p.paths[#p.paths + 1] = t.entry.path
+      if verb == "discard" and t.section == "staged" and t.entry.code:sub(2, 2) ~= " " then
+        p.also_unstaged[#p.also_unstaged + 1] = t.entry.path
+      end
       -- Not a copy's source: that file is a change of its own (or none), on a line of its own.
       if t.entry.orig_path and t.section == "staged" and t.entry.mark ~= "C" then
         p.paths[#p.paths + 1] = t.entry.orig_path

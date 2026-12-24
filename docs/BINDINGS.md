@@ -198,7 +198,7 @@ which also builds the legend in the bottom border and the `?` list.
 | --- | --- | --- |
 | `s` | n, x | Stage the file under the cursor, every file of a section (cursor on its header, also folded) or the files of a Visual selection. A conflicted file is staged as resolved |
 | `u` | n, x | Unstage the same way (only staged files; the others are named and left alone) |
-| `x` | n, x | Discard the same way, after a confirmation that names the files: an unstaged change goes back to the index, a staged one back to `HEAD` (a newly added file is deleted), an untracked file is deleted. A conflict is not discarded: resolve it with `:Git conflict ours\|theirs\|both` |
+| `x` | n, x | Discard the same way, after a confirmation that names the files: an unstaged change goes back to the index, a staged one back to `HEAD` (a newly added file is deleted; an unstaged change of the same file is lost too, and the question says so), an untracked file is deleted. A conflict is not discarded: resolve it with `:Git conflict ours\|theirs\|both` |
 | `a` | n | Stage every change of the work tree |
 | `c` | n | Commit what is staged: opens the [commit buffer](#commit-buffer) |
 | `A` | n | Amend the last commit: the commit buffer with its message filled in; the staged changes are added to it |
