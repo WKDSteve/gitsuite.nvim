@@ -175,7 +175,8 @@ run_lint = function(paths)
   local diagnostics = {}
   local skipped = 0
   for _, path in ipairs(paths) do
-    local bufnr = vim.fn.bufnr(path)
+    -- bufnr() alone takes the path for a pattern: `Makefile` would find an open `Makefile.am`.
+    local bufnr = vim.fn.bufexists(path) == 1 and vim.fn.bufnr(path) or -1
     if bufnr ~= -1 and vim.api.nvim_buf_is_loaded(bufnr) then
       vim.list_extend(diagnostics, vim.diagnostic.get(bufnr))
     else
