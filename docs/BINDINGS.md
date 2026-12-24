@@ -177,6 +177,28 @@ Skipped:
   scratch: no upstream or detached HEAD
 ```
 
+## Changing the panel and dashboard keys
+
+`panel.keymaps` and `dashboard.keymaps` name an action and give it a key, a
+list of keys (it replaces the default) or `false` (no key); `keymaps = false`
+for the whole table binds none. The footer legend, the `?` list and the
+dashboard's context menu follow. Two actions on one key, and a dashboard action
+on `q` or `<Esc>` (they close the window), are reported when the window opens.
+The top-level `keymaps` table covers the global mappings only.
+
+```lua
+panel = { keymaps = { discard = false, commit = "C", amend = "gA" } },
+dashboard = { keymaps = { push = "gx", sync_all = false } },
+```
+
+| Window | Action = default key |
+| --- | --- |
+| panel | `stage` `s`, `unstage` `u`, `discard` `x`, `stage_all` `a`, `commit` `c`, `amend` `A`, `open` `<CR>`/`<2-LeftMouse>`, `open_keep` `O`, `toggle_section` `<Tab>`, `scroll_down` `<C-d>`, `scroll_up` `<C-u>`, `op_menu` `m`, `pull` `p`, `push` `P`, `fetch` `f`, `log` `l`, `reload` `R`, `close` `q`/`<Esc>`, `help` `?` |
+| dashboard | `open` `<CR>`/`<2-LeftMouse>`, `mark` `m`, `mark_all` `M`, `push` `p`, `pull` `P`, `fetch` `f`, `push_all` `gp`, `pull_all` `gP`, `fetch_all` `gf`, `update_all` `gu`, `sync_pending` `gs`, `sync_all` `gS`, `status` `S`, `lazygit` `L`, `panel` `c`, `sort` `s`, `reread` `r`, `rescan` `R`, `next_page` `<C-l>`/`<Right>`, `prev_page` `<C-h>`/`<Left>`, `add` `a`, `remove` `x`, `export` `E`, `yank` `y`, `reveal` `T`, `help` `?` |
+
+The dashboard's close keys (`q`, the popup also `<Esc>`) and `<RightMouse>`
+(`dashboard.context_menu`) are not among them.
+
 ## Status panel keys (component-local)
 
 `:Git ui panel [dir]` opens two floats: the changed files of one repository

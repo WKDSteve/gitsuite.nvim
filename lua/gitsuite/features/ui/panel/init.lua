@@ -673,6 +673,7 @@ local show_help
 ---@type Gitsuite.Ui.Key[]
 local KEYS = {
   {
+    id = "stage",
     keys = { "s" },
     label = "s Stage",
     desc = "Stage the file, every file of the section, or the selection",
@@ -680,6 +681,7 @@ local KEYS = {
     visual = stage_x,
   },
   {
+    id = "unstage",
     keys = { "u" },
     label = "u Unstage",
     desc = "Unstage the file, the section, or the selection",
@@ -687,6 +689,7 @@ local KEYS = {
     visual = unstage_x,
   },
   {
+    id = "discard",
     keys = { "x" },
     label = "x Discard",
     desc = "Discard the changes of the file, the section, or the selection (asks first)",
@@ -694,12 +697,14 @@ local KEYS = {
     visual = discard_x,
   },
   {
+    id = "stage_all",
     keys = { "a" },
     label = "a Stage all",
     desc = "Stage every change of the work tree, except files with conflict markers left in them",
     run = M.stage_all,
   },
   {
+    id = "commit",
     keys = { "c" },
     label = "c Commit",
     desc = "Commit what is staged: write the message, :w commits, :q! drops it",
@@ -708,6 +713,7 @@ local KEYS = {
     end,
   },
   {
+    id = "amend",
     keys = { "A" },
     desc = "Amend the last commit: its message filled in, the staged changes added",
     run = function()
@@ -715,6 +721,7 @@ local KEYS = {
     end,
   },
   {
+    id = "open",
     keys = { "<CR>", "<2-LeftMouse>" },
     label = "<CR> Open",
     desc = "Open the file in the editor (closes the panel); on a section: fold it",
@@ -723,6 +730,7 @@ local KEYS = {
     end,
   },
   {
+    id = "open_keep",
     keys = { "O" },
     desc = "Add the file to the buffer list and keep the panel open",
     run = function()
@@ -730,6 +738,7 @@ local KEYS = {
     end,
   },
   {
+    id = "toggle_section",
     keys = { "<Tab>" },
     desc = "Fold or unfold the section under the cursor",
     run = function()
@@ -741,6 +750,7 @@ local KEYS = {
     end,
   },
   {
+    id = "scroll_down",
     keys = { "<C-d>" },
     desc = "Scroll the preview down",
     run = function()
@@ -748,6 +758,7 @@ local KEYS = {
     end,
   },
   {
+    id = "scroll_up",
     keys = { "<C-u>" },
     desc = "Scroll the preview up",
     run = function()
@@ -755,6 +766,7 @@ local KEYS = {
     end,
   },
   {
+    id = "op_menu",
     keys = { "m" },
     label = "m Continue/abort",
     when = function()
@@ -764,6 +776,7 @@ local KEYS = {
     run = M.op_menu,
   },
   {
+    id = "pull",
     keys = { "p" },
     desc = "Pull the current branch from its upstream (fast-forward only)",
     run = function()
@@ -771,6 +784,7 @@ local KEYS = {
     end,
   },
   {
+    id = "push",
     keys = { "P" },
     desc = "Push the current branch",
     run = function()
@@ -778,6 +792,7 @@ local KEYS = {
     end,
   },
   {
+    id = "fetch",
     keys = { "f" },
     desc = "Fetch every remote",
     run = function()
@@ -785,6 +800,7 @@ local KEYS = {
     end,
   },
   {
+    id = "log",
     keys = { "l" },
     label = "l Log",
     desc = "Go to the log panel of this repository",
@@ -792,9 +808,16 @@ local KEYS = {
       M.log()
     end,
   },
-  { keys = { "R" }, desc = "Reload", run = M.refresh },
-  { keys = { "q", "<Esc>" }, label = "q Close", desc = "Close the panel", run = M.close },
+  { id = "reload", keys = { "R" }, desc = "Reload", run = M.refresh },
   {
+    id = "close",
+    keys = { "q", "<Esc>" },
+    label = "q Close",
+    desc = "Close the panel",
+    run = M.close,
+  },
+  {
+    id = "help",
     keys = { "?" },
     label = "? Keys",
     desc = "Show every key",
@@ -804,18 +827,24 @@ local KEYS = {
   },
 }
 
+--- `KEYS` with the keys of `panel.keymaps`.
+---@return Gitsuite.Ui.Key[]
+local function panel_keys()
+  return keytable.resolve(KEYS, "panel", require("gitsuite.config").get().panel.keymaps)
+end
+
 show_help = function()
-  keytable.help(KEYS, "Status panel keys", "GitSuite Status Panel Keys")
+  keytable.help(panel_keys(), "Status panel keys", "GitSuite Status Panel Keys")
 end
 
 footer_chunks = function()
-  return keytable.footer(KEYS, "GitsuitePanelKey", "GitsuitePanelMuted")
+  return keytable.footer(panel_keys(), "GitsuitePanelKey", "GitsuitePanelMuted")
 end
 
 --- The key table, for the docs and the tests.
 ---@return { keys: string[], label?: string, desc: string, visual: boolean }[]
 function M.keys()
-  return keytable.list(KEYS)
+  return keytable.list(panel_keys())
 end
 
 -- =========================================================
@@ -878,7 +907,7 @@ local function mount(root, origin_win)
       pcall(api.nvim_del_augroup_by_name, AUGROUP)
     end
   end)
-  keytable.attach(KEYS, files.bufnr)
+  keytable.attach(panel_keys(), files.bufnr)
   put_lines(files, { "", "  Reading the status of " .. root .. " …" })
 
   local group = api.nvim_create_augroup(AUGROUP, { clear = true })

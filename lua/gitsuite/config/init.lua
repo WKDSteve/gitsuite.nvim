@@ -196,6 +196,12 @@ local function is_sources(v)
   return true
 end
 
+---The keys of a panel: a table per action, or `false` for no key at all. What each value may be is read by
+---`lib.nvim.bindings.keymap`, which also names an action that does not exist.
+local function is_keys(v)
+  return v == false or type(v) == "table"
+end
+
 ---Schema for `setup()`'s top-level and one-level-nested keys (ERR-50/ERR-22):
 ---an unknown key or a value that fails its check is dropped before the merge
 ---so the built-in default underneath actually applies, instead of silently
@@ -257,6 +263,7 @@ local KNOWN = {
       expect = "a whole number of seconds from 60 to 86400",
     },
     context_menu = { ok = is_boolean, expect = "a boolean" },
+    keymaps = { ok = is_keys, expect = "a table (action = key, list of keys or false) or false" },
     autoscan = {
       roots = {
         ok = function(v)
@@ -274,6 +281,7 @@ local KNOWN = {
       expect = 'a list of "todos", "lint", "spell" (may be empty)',
     },
     log_graph = { ok = is_boolean, expect = "a boolean" },
+    keymaps = { ok = is_keys, expect = "a table (action = key, list of keys or false) or false" },
   },
   plugins = {
     sources = { ok = is_sources, expect = '"auto" or a list of "lazy", "pack", "clones"' },
