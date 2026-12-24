@@ -31,7 +31,8 @@ local function stock_notify()
   -- (a notifier can be a callable table: `debug.getinfo` only takes a function)
   if type(vim.notify) ~= "function" then return false end
   local info = debug.getinfo(vim.notify, "S")
-  return info ~= nil and info.source:find("vim/_editor.lua", 1, true) ~= nil
+  -- (`vim/_editor.lua` up to Neovim 0.11, `vim/_core/editor.lua` since 0.12)
+  return info ~= nil and info.source:find("vim/_[%w_/]*editor%.lua$") ~= nil
 end
 
 ---"auto" means fidget, else `vim.notify`. With the stock `vim.notify` that is one message per

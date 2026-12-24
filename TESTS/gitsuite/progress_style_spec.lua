@@ -22,12 +22,14 @@ describe("gitsuite.util.progress.resolve_style", function()
   end)
 
   it("turns auto into echo with the stock vim.notify and no fidget", function()
-    -- a function that reads as Neovim's own: its chunk is runtime/lua/vim/_editor.lua
-    vim.notify = load("return function() end", "@/rt/lua/vim/_editor.lua")()
     package.preload.fidget = function()
       error("no fidget")
     end
-    assert.equals("echo", progress.resolve_style("auto"))
+    -- a function that reads as Neovim's own: the chunk it has up to 0.11, and since 0.12
+    for _, chunk in ipairs({ "@/rt/lua/vim/_editor.lua", "@vim/_core/editor.lua" }) do
+      vim.notify = load("return function() end", chunk)()
+      assert.equals("echo", progress.resolve_style("auto"), chunk)
+    end
   end)
 
   it("leaves auto alone when a notifier plugin replaced vim.notify", function()
