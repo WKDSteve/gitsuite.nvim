@@ -632,12 +632,10 @@ local function apply_install(info, ids, opts, writes)
         r.message = "already installed"
       else
         vim.fn.mkdir(info.hooks_dir, "p")
-        local f, err = io.open(file, "wb")
-        if not f then
-          r.status, r.message = "error", "cannot write " .. file .. ": " .. tostring(err)
+        local err = write(file, wrapper(e))
+        if err then
+          r.status, r.message = "error", err
         else
-          f:write(wrapper(e))
-          f:close()
           pcall(vim.uv.fs_chmod, file, tonumber("755", 8))
           r.status = "installed"
           r.message = (

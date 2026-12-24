@@ -156,6 +156,28 @@ describe("gitsuite.features.hooks", function()
     assert.is_nil(vim.uv.fs_stat(base .. "/gone"))
   end)
 
+  it("@spawn a wrapper that cannot be written is an error and leaves no file", function()
+    if vim.fn.has("win32") == 1 then
+      print("n/a  no file size limit to run out of on Windows")
+      return
+    end
+    local repo = new_repo("full")
+    local child = base .. "/child.lua"
+    local f = assert(io.open(child, "wb"))
+    f:write(([[
+vim.o.runtimepath = %q
+io.stdout:write(require("gitsuite.features.hooks").install(%q, { "large-files" })[1].status)
+]]):format(vim.o.runtimepath, repo))
+    f:close()
+    -- No file may grow in this process, as on a disk that is full.
+    local argv = { "bash", "-c", 'trap "" XFSZ; ulimit -f 0; exec "$@"', "bash", vim.v.progpath }
+    vim.list_extend(argv, { "-n", "-i", "NONE", "--headless", "-u", "NONE", "-l", child })
+    local out = vim.system(argv, { text = true }):wait(20000)
+    assert.equals("error", out.stdout, out.stderr)
+    local hook = hooks.inspect(repo).hooks_dir .. "/pre-commit"
+    assert.is_nil(vim.uv.fs_stat(hook), "an empty hook would let every commit through")
+  end)
+
   it("installs only the hook asked for", function()
     local repo = new_repo("c")
     local res = hooks.install(repo, { "large-files" })
