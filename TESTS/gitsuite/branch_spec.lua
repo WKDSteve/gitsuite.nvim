@@ -284,6 +284,26 @@ describe("gitsuite.features.branch", function()
     assert.same({ "uncommitted work" }, vim.fn.readfile(repo .. "/a.txt"))
   end)
 
+  it("switch() checks out in the repository it listed, not in a later cwd", function()
+    local second = repo .. "-second"
+    vim.fn.mkdir(second, "p")
+    local first = repo
+    repo = second
+    git_in_repo({ "init", "-q", "-b", "main" })
+    git_in_repo({ "commit", "-q", "--allow-empty", "-m", "init" })
+    git_in_repo({ "branch", "other" })
+    repo = first
+    switch_to("other", function()
+      vim.api.nvim_set_current_dir(second)
+    end)
+    local git = require("lib.nvim.git")
+    local in_first = git.current_branch({ dir = first })
+    local in_second = git.current_branch({ dir = second })
+    vim.api.nvim_set_current_dir(first)
+    vim.fn.delete(second, "rf")
+    assert.same({ "other", "main" }, { in_first, in_second })
+  end)
+
   describe("checkout() + sessions.nvim (GS-24, opt-in)", function()
     local config = require("gitsuite.config")
 

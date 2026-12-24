@@ -30,38 +30,35 @@ local M = {}
 ---The local branches, newest first, and which one HEAD is on (nil when detached), from
 ---one `for-each-ref` in the background: `%(HEAD)` marks the current branch with `*`.
 ---It used to be `for-each-ref` plus `symbolic-ref`, both synchronous.
+---@param dir string|nil the repository (default: cwd)
 ---@param done fun(branches: string[], current: string|nil, res: Lib.Git.RunResult)
-local function local_branches(done)
-  gitq.run(
-    {
-      "for-each-ref",
-      "--sort=-creatordate",
-      -- Not `:short`: beside a tag of the same name that is `heads/<name>`, and checking that out
-      -- detaches HEAD.
-      "--format=%(HEAD)%(refname:lstrip=2)",
-      "refs/heads/",
-    },
-    nil,
-    function(res)
-      local branches, current = {}, nil
-      if res.code == 0 then
-        for line in (res.stdout or ""):gmatch("[^\r\n]+") do
-          local mark, name = line:sub(1, 1), line:sub(2)
-          if name ~= "" then
-            branches[#branches + 1] = name
-            if mark == "*" then current = name end
-          end
+local function local_branches(dir, done)
+  gitq.run({
+    "for-each-ref",
+    "--sort=-creatordate",
+    -- Not `:short`: beside a tag of the same name that is `heads/<name>`, and checking that out
+    -- detaches HEAD.
+    "--format=%(HEAD)%(refname:lstrip=2)",
+    "refs/heads/",
+  }, { dir = dir }, function(res)
+    local branches, current = {}, nil
+    if res.code == 0 then
+      for line in (res.stdout or ""):gmatch("[^\r\n]+") do
+        local mark, name = line:sub(1, 1), line:sub(2)
+        if name ~= "" then
+          branches[#branches + 1] = name
+          if mark == "*" then current = name end
         end
       end
-      done(branches, current, res)
     end
-  )
+    done(branches, current, res)
+  end)
 end
 
 ---List local branches.
 ---@return nil
 function M.list()
-  local_branches(function(branches)
+  local_branches(nil, function(branches)
     if #branches == 0 then
       notify.info("branch: no local branches (not a repo, git not on $PATH, or no commits yet)")
       return
@@ -108,7 +105,8 @@ end
 ---@internal
 ---@param choice string|nil
 ---@param current string|nil
-local function checkout(choice, current)
+---@param dir string the repository the branches were listed in
+local function checkout(choice, current, dir)
   if not choice or choice == current then return end
 
   -- GS-24, opt-in (cfg.branch.sessions, default false): save the CURRENT
@@ -130,7 +128,7 @@ local function checkout(choice, current)
   -- reason on failure comes from stderr.
   -- The `--`: without it a branch deleted since the list was made is taken for the file of that
   -- name, and git throws its uncommitted changes away.
-  gitq.run({ "checkout", choice, "--" }, nil, function(res)
+  gitq.run({ "checkout", choice, "--" }, { dir = dir }, function(res)
     if res.code ~= 0 then
       local why = vim.trim(res.stderr or "")
       notify.error(
@@ -143,9 +141,9 @@ local function checkout(choice, current)
     end
     notify.info("branch: switched to " .. choice)
 
-    gitq.run({ "rev-parse", "--show-toplevel" }, nil, function(top)
-      local dir = gitq.line(top)
-      if dir then require("gitsuite.events").branch_switched(dir, choice) end
+    gitq.run({ "rev-parse", "--show-toplevel" }, { dir = dir }, function(top)
+      local root = gitq.line(top)
+      if root then require("gitsuite.events").branch_switched(root, choice) end
 
       -- ...then load the TARGET branch's layout, now that HEAD has actually
       -- moved and sessions.nvim's own resolve_name() sees the new branch.
@@ -167,9 +165,11 @@ function M.switch()
   -- picker opens once it answers. A newer :Git branch switch wins: the answer of an
   -- older one opens nothing.
   local valid = gitq.ticket("branch.switch")
-  local_branches(function(branches, current)
+  -- The cwd may be another repository's by the time a branch is chosen.
+  local dir = vim.fn.getcwd()
+  local_branches(dir, function(branches, current)
     if not valid() then return end
-    M._offer(branches, current)
+    M._offer(branches, current, dir)
   end)
 end
 
@@ -177,7 +177,9 @@ end
 ---Offer `branches` for a switch away from `current` (the picker, else vim.ui.select).
 ---@param branches string[]
 ---@param current string|nil
-function M._offer(branches, current)
+---@param dir string|nil the repository they are of (default: cwd)
+function M._offer(branches, current, dir)
+  dir = dir or vim.fn.getcwd()
   if #branches == 0 then
     notify.error("branch: no local branches to switch to")
     return
@@ -204,7 +206,7 @@ function M._offer(branches, current)
         )
         return
       end
-      checkout(choice, current)
+      checkout(choice, current, dir)
     end)
     if started then return end
   end
@@ -212,7 +214,7 @@ function M._offer(branches, current)
   vim.ui.select(branches, {
     prompt = "Switch branch" .. (current and (" (current: " .. current .. ")") or ""),
   }, function(choice)
-    checkout(choice, current)
+    checkout(choice, current, dir)
   end)
 end
 
