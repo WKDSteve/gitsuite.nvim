@@ -24,6 +24,7 @@
 
 local git = require("lib.nvim.git")
 local gitq = require("gitsuite.util.gitq")
+local literal = require("gitsuite.util.literal")
 local notify = require("gitsuite.util.notify")
 
 local M = {}
@@ -61,7 +62,7 @@ local function changed_files(name, dir, done)
     local paths = {}
     for path, entry in pairs(status) do
       if entry.code:sub(1, 1) ~= "D" and entry.code:sub(2, 2) ~= "D" then
-        paths[#paths + 1] = vim.fs.normalize(vim.fs.joinpath(root, path))
+        paths[#paths + 1] = literal.path(vim.fs.joinpath(root, path))
       end
     end
     table.sort(paths)
@@ -125,13 +126,13 @@ run_todos = function(paths, root)
 
   local items = {}
   for _, e in ipairs(entries) do
-    local abs = vim.fs.normalize(e.filename)
+    local abs = vim.fs.normalize(e.filename, { expand_env = false })
     if not wanted[abs] then
       -- insights.todos.scan() reports paths as ripgrep echoed them back for
       -- the given search root; fall back to joining onto the repo root in
       -- case a future insights.nvim version starts reporting root-relative
       -- paths instead of the absolute ones the current one does.
-      abs = vim.fs.normalize(vim.fs.joinpath(root, e.filename))
+      abs = literal.path(vim.fs.joinpath(root, e.filename))
     end
     if wanted[abs] then
       items[#items + 1] = {
