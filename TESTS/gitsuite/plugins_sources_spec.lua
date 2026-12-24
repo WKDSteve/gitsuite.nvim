@@ -518,6 +518,41 @@ describe("gitsuite plugin sources", function()
         assert.is_false(sources.offer("alph", { "alpha.nvim" }))
       end)
 
+      it("does not offer a name with a control character, and keeps the ordinary ones", function()
+        local names =
+          { "alph\nx", "alph\rx", "alph\tx", "alph\27x", "alph one", "alph-ü", "alph~|%#$X" }
+        sources.list = function()
+          return vim.tbl_map(function(name)
+            return { name = name, dir = root .. "/alpha.nvim" }
+          end, names)
+        end
+        local ordinary = vim.list_slice(names, 5)
+        assert.same(ordinary, sources.candidates("alph"))
+        assert.same(ordinary, sources.complete("alph"))
+        local _, err = sources.resolve("alph")
+        assert.is_truthy(err:find("did you mean " .. table.concat(ordinary, ", ") .. "?", 1, true))
+        -- the exact name still means the plugin
+        assert.equals(names[1], sources.resolve(names[1]).name)
+      end)
+
+      it("does not complete a folder with a control character", function()
+        if vim.fn.has("win32") == 1 then
+          pending("n/a on Windows: no such names there")
+          return
+        end
+        local dir = F.tmpdir("-names")
+        vim.fn.mkdir(dir .. "/sub\nx", "p")
+        vim.fn.mkdir(dir .. "/sub y", "p")
+        local got = sources.complete(dir .. "/sub")
+        assert.equals(1, #got)
+        assert.is_truthy(got[1]:find("sub", 1, true) and got[1]:find("y/$"))
+      end)
+
+      it("does not run a typed line again that holds a line break", function()
+        vim.fn.histadd(":", "Git plugins log alph\nx")
+        assert.is_false(sources.offer("alph", { "alpha.nvim" }))
+      end)
+
       it("offers nothing for a command that has no typed line, or no candidates", function()
         vim.fn.histadd(":", "Git plugins log something-else")
         assert.is_false(sources.offer("alph", { "alpha.nvim" }), "the line does not hold the word")

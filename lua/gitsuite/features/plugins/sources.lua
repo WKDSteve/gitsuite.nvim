@@ -117,6 +117,14 @@ function M.list(opts)
   return refs, used, errors
 end
 
+---Whether a name can stand in a command line: one with a control character (a line break, a tab) cannot, so it is
+---never offered. Such a plugin is still listed and reported on.
+---@param name string
+---@return boolean
+local function offerable(name)
+  return not name:find("%c")
+end
+
 ---Up to three installed plugin names that contain `needle` (case-insensitive),
 ---for a "did you mean" in an error.
 ---@param refs GitSuite.Plugins.Ref[]
@@ -126,7 +134,7 @@ local function suggestions(refs, needle)
   local out = {}
   needle = needle:lower()
   for _, ref in ipairs(refs) do
-    if ref.name:lower():find(needle, 1, true) then
+    if offerable(ref.name) and ref.name:lower():find(needle, 1, true) then
       out[#out + 1] = ref.name
       if #out == 3 then break end
     end
@@ -161,6 +169,8 @@ M.rerun = nil
 function M.offer(raw, candidates)
   if #candidates == 0 then return false end
   local line = vim.fn.histget(":", -1)
+  -- Only a single line is run again.
+  if line:find("[\r\n]") then return false end
   -- The word as an argument of its own: the LAST whitespace-delimited token that is exactly `raw`. A plain substring
   -- search would find `s` inside `plugins` and run a different command.
   local from, to
@@ -314,7 +324,7 @@ function M.complete(lead)
   local out, seen = {}, {}
   ---@param candidate string
   local function add(candidate)
-    if not seen[candidate] then
+    if not seen[candidate] and offerable(candidate) then
       seen[candidate] = true
       out[#out + 1] = candidate
     end
