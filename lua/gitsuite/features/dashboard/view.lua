@@ -1940,10 +1940,10 @@ local ROW_KEYMAPS = {
       -- something is still unmarked, and once everything is marked the only
       -- remaining use for the key is to undo that.
       if total > 0 and marked == total then
-        _mark_rows(ctx.records, 2, total + 1, false)
+        _mark_rows(ctx.records, 1, total, false)
         notify("Cleared all marks", 3)
       else
-        _mark_rows(ctx.records, 2, total + 1, true)
+        _mark_rows(ctx.records, 1, total, true)
         notify(("Marked %d repositor%s"):format(total, total == 1 and "y" or "ies"), 3)
       end
       _redraw(ctx.bufnr, ctx.records)

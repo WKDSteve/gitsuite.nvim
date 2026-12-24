@@ -1744,6 +1744,19 @@ describe("gitsuite.features.dashboard.view: context menu", function()
     }, names)
   end)
 
+  it("M marks every row, the first one included, and clears them all again", function()
+    view.show({ rec("r1"), rec("r2"), rec("r3") }, { output = "buffer" })
+    local function press_mark_all()
+      for _, m in ipairs(vim.api.nvim_buf_get_keymap(bufnr(), "n")) do
+        if m.lhs == "M" then m.callback() end
+      end
+    end
+    press_mark_all()
+    assert.equals("3 marked repositories", captured_get_items()[1].name)
+    press_mark_all()
+    assert.is_nil(find_item(captured_get_items(), "Clear marks"), "no mark is left")
+  end)
+
   it("a Visual selection at click time is converted to marks first", function()
     view.show({ rec("r1"), rec("r2"), rec("r3") }, { output = "buffer" })
     vim.fn.mode = function()
