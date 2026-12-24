@@ -1,6 +1,8 @@
 ---@module 'gitsuite.bindings.hooks_cmd'
 ---@brief The `:Git hooks ...` handlers: resolve the repositories, call `features.hooks`, show the report.
 
+local literal = require("gitsuite.util.literal")
+
 local M = {}
 
 ---The repository a command without `--repo` means: the buffer's, else the cwd's.
@@ -8,11 +10,10 @@ local M = {}
 local function current_repo()
   local name = vim.api.nvim_buf_get_name(0)
   local from = name ~= "" and vim.fs.dirname(name) or vim.fn.getcwd()
-  local root = vim.fs.root(from, ".git")
-  return vim.fs.normalize(root or vim.fn.getcwd())
+  return literal.root(from, ".git") or literal.path(vim.fn.getcwd())
 end
 
----@param flags table<string, any>
+---@param flags table<string, any> `repo` as the `DIR` type hands it over: `~` and `$VAR` are expanded already
 ---@return string[] repos
 local function repos_for(flags)
   if flags.all then
@@ -21,7 +22,7 @@ local function repos_for(flags)
     if not base then return {} end
     return repos.collect_repos(base)
   end
-  return { flags.repo and vim.fs.normalize(vim.fn.fnamemodify(flags.repo, ":p")) or current_repo() }
+  return { flags.repo and literal.path(flags.repo) or current_repo() }
 end
 
 ---@param text string
@@ -55,9 +56,9 @@ function M.run(action, flags)
   end)
 end
 
----@param repo string|nil
+---@param repo string|nil expanded already, like `flags.repo`
 function M.list(repo)
-  local path = repo and vim.fs.normalize(vim.fn.fnamemodify(repo, ":p")) or current_repo()
+  local path = repo and literal.path(repo) or current_repo()
   require("gitsuite.features.hooks").inspect_async(path, function(info)
     local lines, err = M.lines_of(path, info)
     if not lines then
