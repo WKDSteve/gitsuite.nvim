@@ -486,6 +486,78 @@ describe("gitsuite.features.ui.panel", function()
     assert.equals("M  a.txt|D  b.txt|A  new.txt", status())
   end)
 
+  it("stage_all leaves out conflicted files with markers in them, and says how many", function()
+    -- [1] and a leading colon mean something in a git pattern; Windows has no colon in a name.
+    local colon = vim.fn.has("win32") == 0 and ":(top)m.txt" or "m.txt"
+    local marked, rest = { "f[1].txt", colon }, { "done.txt", "gone.txt", "raw.bin" }
+    local function put(path, bytes)
+      local fd = assert(io.open(repo .. "/" .. path, "wb"))
+      fd:write(bytes)
+      fd:close()
+    end
+    local function side(text, message)
+      for _, path in ipairs({ marked[1], marked[2], "done.txt", "gone.txt" }) do
+        put(path, text .. "\n")
+      end
+      put("raw.bin", "\0" .. text)
+      F.git(repo, "add", "-A")
+      F.git(repo, "commit", "-q", "-m", message)
+    end
+    side("base", "base")
+    F.git(repo, "checkout", "-q", "-b", "feat")
+    side("theirs", "theirs")
+    F.git(repo, "checkout", "-q", "main")
+    side("ours", "ours")
+    F.git(repo, "rm", "-q", "gone.txt")
+    F.git(repo, "commit", "-q", "--amend", "-m", "ours")
+    local merge = vim
+      .system({ "git", "-C", repo, "merge", "feat" }, { text = true, env = F.ENV })
+      :wait()
+    assert.equals(1, merge.code, merge.stderr)
+    put("done.txt", "A heading\n=======\nboth\n")
+    -- Neighbours a pattern would take for the files left out, and the usual changes.
+    put("f1.txt", "new")
+    write("a.txt", "changed a")
+    os.remove(repo .. "/b.txt")
+    open()
+    local notify = require("gitsuite.util.notify")
+    local real, said = notify.warn, nil
+    notify.warn = function(msg)
+      said = msg
+    end
+    panel.stage_all()
+    wait_idle()
+    notify.warn = real
+    local unmerged = {}
+    for _, e in ipairs(panel.state().by.conflicts) do
+      unmerged[#unmerged + 1] = e.path
+    end
+    table.sort(marked)
+    assert.same(marked, unmerged)
+    assert.truthy(said and said:find("Left out 2 files with conflict markers", 1, true), said)
+    assert.same({}, panel.state().by.unstaged)
+    assert.same({}, panel.state().by.untracked)
+    local index = F.git(repo, "ls-files", "-s")
+    for _, path in ipairs(vim.list_extend({ "a.txt", "f1.txt" }, rest)) do
+      assert.truthy(index:find(" 0\t" .. path, 1, true), path .. " is not staged:\n" .. index)
+    end
+    assert.is_nil(index:find("\tb.txt", 1, true), "the deletion is staged")
+
+    -- Resolved: staged like everything else, and nothing is said.
+    said = nil
+    for _, path in ipairs(marked) do
+      put(path, "both\n")
+    end
+    notify.warn = function(msg)
+      said = msg
+    end
+    panel.stage_all()
+    wait_idle()
+    notify.warn = real
+    assert.same({}, panel.state().by.conflicts)
+    assert.is_nil(said)
+  end)
+
   it("folds a section and keeps the cursor on the same file across a reload", function()
     write("a.txt", "changed a")
     write("b.txt", "changed b")

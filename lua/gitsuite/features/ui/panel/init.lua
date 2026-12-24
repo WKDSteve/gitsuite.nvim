@@ -422,17 +422,6 @@ function M.act(verb, first, last)
   })
 end
 
---- Stage everything: every change, deletion and untracked file of the work tree.
-function M.stage_all()
-  if not valid() or S.busy then return end
-  local by = S.by
-  if #by.unstaged + #by.untracked + #by.conflicts == 0 then
-    notify.info("Nothing to stage")
-    return
-  end
-  run_plans({ { fn = "stage_async", paths = { "." }, opts = {}, section = "unstaged" } }, {})
-end
-
 --- Open the commit buffer for what is staged (`amend`: replace the last
 --- commit, its message filled in). The panel reloads after the commit.
 ---@param amend boolean
@@ -462,6 +451,18 @@ local function run_op(start)
       M.refresh()
     end
   end)
+end
+
+--- Stage everything: every change, deletion and untracked file of the work tree. A conflicted file
+--- that still holds conflict markers is left out and named.
+function M.stage_all()
+  if not valid() or S.busy then return end
+  local by = S.by
+  if #by.unstaged + #by.untracked + #by.conflicts == 0 then
+    notify.info("Nothing to stage")
+    return
+  end
+  run_op(ops.stage_all)
 end
 
 --- Push, pull (fast-forward only) or fetch the panel's repository.
@@ -672,7 +673,7 @@ local KEYS = {
   {
     keys = { "a" },
     label = "a Stage all",
-    desc = "Stage every change of the work tree",
+    desc = "Stage every change of the work tree, except files with conflict markers left in them",
     run = M.stage_all,
   },
   {
