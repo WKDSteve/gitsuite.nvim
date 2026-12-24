@@ -47,7 +47,7 @@ opening and whatever [`dashboard.fetch_on_open`](configuration.md#dashboard) say
 after a question (Cancel is the default); `:Git! dashboard ...` replaces it without
 asking. Without a UI (headless) nothing can be asked: the existing file is kept and the
 message names it. The file typed after `E` is asked about the same way. `!` means
-something only here; every other `:Git!` is refused.
+something only here and for `:Git! plugins report`; every other `:Git!` is refused.
 
 `:Git dashboard update` is the headless counterpart: fetch + fast-forward
 pull over every repository in `dir`/`dashboard.base_dir`, no UI, one
@@ -210,7 +210,9 @@ is the same report as a read-only Markdown buffer.
 - `--all` also takes `dir`-mode plugins (usually your own repositories;
   `plugins.include_local`). `--last` shows the newest stored report without
   scanning. `--out=path` writes the Markdown to `--to` (default a file in
-  `stdpath("cache")/gitsuite/`); `--to=<file>` alone implies `--out=path`, and
+  `stdpath("cache")/gitsuite/`; a `--to` file that already exists is replaced only
+  after a question, `:Git! plugins report ...` does not ask, and without a UI it is
+  kept); `--to=<file>` alone implies `--out=path`, and
   with another `--out` it is ignored with a warning. Only one report runs at a
   time; a second `:Git plugins report` meanwhile says `already running` (the
   `:Lazy sync` hook instead waits and builds afterwards). The picker of

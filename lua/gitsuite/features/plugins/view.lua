@@ -9,6 +9,8 @@
 local text = require("gitsuite.features.plugins.text")
 local links = require("gitsuite.features.plugins.links")
 local notify = require("gitsuite.util.notify")
+local overwrite = require("gitsuite.util.overwrite")
+local atomic = require("lib.nvim.fs.write.atomic")
 
 local M = {}
 
@@ -202,14 +204,16 @@ function M.default_report_path()
 end
 
 ---Show report lines the way `out` asks for: a Markdown scratch buffer, the
----clipboard, or a file (written atomically; `to` or the cache folder).
+---clipboard, or a file (written atomically; `to` or the cache folder). An existing `to` is replaced
+---only after a question (then nothing is returned) or with `force`.
 ---@param lines string[]
 ---@param name string       Buffer name / label.
 ---@param out? "buffer"|"clipboard"|"path"
 ---@param to? string
+---@param force? boolean
 ---@return string|nil written  The path written, for `out = "path"`.
 ---@return string|nil err
-function M.show_markdown(lines, name, out, to)
+function M.show_markdown(lines, name, out, to, force)
   out = out or "buffer"
   local body = table.concat(lines, "\n") .. "\n"
   if out == "buffer" then
@@ -221,14 +225,25 @@ function M.show_markdown(lines, name, out, to)
   elseif out == "path" then
     -- (`vim.fs.normalize` expands `~` and `$VAR`; `expand()` would also read `*`,
     -- `[` and a leading `%`/`#` as wildcards.)
-    local path = (to and to ~= "") and vim.fs.normalize(to) or M.default_report_path()
-    local ok, err = require("lib.nvim.fs.write.atomic")(path, body, { mkdirp = true })
-    if not ok then
-      notify.error("plugins report: " .. text.one_line(err))
-      return nil, err
-    end
-    notify.info("wrote the report to " .. path)
-    return path, nil
+    local named = to ~= nil and to ~= ""
+    local written, failed
+    local outcome = overwrite.guard(named and vim.fs.normalize(to) or M.default_report_path(), {
+      what = "plugins report",
+      force = force or not named,
+      how = "use :Git! plugins report ...",
+      unprompted = true,
+    }, function(path)
+      local ok, err = atomic(path, body, { mkdirp = true })
+      if not ok then
+        notify.error("plugins report: " .. text.one_line(err))
+        failed = err
+        return
+      end
+      notify.info("wrote the report to " .. path)
+      written = path
+    end)
+    if outcome == "refused" then return nil, "the file exists" end
+    return written, failed
   end
   notify.error(
     ("plugins report: unknown output '%s' (buffer, clipboard or path)"):format(text.one_line(out))
