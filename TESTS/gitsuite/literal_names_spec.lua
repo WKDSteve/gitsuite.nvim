@@ -748,7 +748,7 @@ describe("a folder called $NAME", function()
     local function cli(args, dir)
       local argv = { vim.v.progpath, "--headless", "-u", "NONE", "-l", script }
       vim.list_extend(argv, args)
-      local env = { LIB_NVIM_DIR = lib, [VAR] = "val" }
+      local env = { LIB_NVIM_DIR = lib, [VAR] = "val", [TWICE] = NAME }
       local res = vim.system(argv, { text = true, cwd = dir, env = env }):wait(20000)
       local ok, json = pcall(vim.json.decode, res.stdout or "", { luanil = { object = true } })
       assert(ok, (res.stderr or "") .. (res.stdout or ""))
@@ -762,6 +762,41 @@ describe("a folder called $NAME", function()
       end, cli({ "status", "--dir=" .. base }, base).repos)
       table.sort(paths)
       assert.same({ dollar, val }, paths)
+    end)
+
+    ---The path of the one repository `status` finds, given as `--dir` and as an argument.
+    ---@param typed string
+    ---@return string
+    local function repo_of(typed)
+      local by_dir = cli({ "status", "--dir=" .. typed }, base).repos
+      assert.equals(1, #(by_dir or {}), "--dir=" .. typed)
+      local by_path = cli({ "status", typed }, base).repos
+      assert.equals(1, #by_path, typed)
+      assert.equals(by_dir[1].path, by_path[1].path)
+      return by_dir[1].path
+    end
+
+    it("@spawn a typed $NAME the shell left alone: the folder of that name wins", function()
+      assert.equals(dollar, repo_of(NAME))
+      assert.equals(dollar, repo_of(base .. "/" .. NAME))
+    end)
+
+    it("@spawn a typed $NAME is resolved when no folder has that name", function()
+      vim.fn.delete(dollar, "rf")
+      assert.equals(val, repo_of(NAME))
+      assert.equals(val, repo_of(base .. "/" .. NAME))
+      assert.equals(val, cli({ "log", NAME }, base).repo)
+      assert.equals(val, cli({ "breaking", NAME, "--from=HEAD" }, base).repo)
+      assert.equals("a.txt", cli({ "blame", NAME .. "/a.txt" }, base).file)
+    end)
+
+    it("@spawn a typed $NAME is resolved once", function()
+      assert.equals(dollar, repo_of("$" .. TWICE))
+    end)
+
+    it("@spawn a file missing in $NAME is not looked up in the other folder", function()
+      vim.fn.writefile({ "x" }, val .. "/only-here.txt")
+      assert.is_nil(cli({ "blame", "only-here.txt" }, dollar).file)
     end)
 
     it("@spawn a leading ~ is the home folder, not a folder of that name", function()

@@ -13,7 +13,10 @@ nvim --headless -u NONE -l scripts/gitsuite.lua breaking --from=v1.2.0       # v
 ```
 
 Give the script's full path when you run it from elsewhere; paths and the repository are taken relative to the
-current directory. It needs `git` and `lib.nvim`, which it finds through `$LIB_NVIM_DIR`, `$LIB_NVIM_PATH`,
+current directory. A `$NAME` the shell left alone (single quotes, `cmd.exe`) in `--dir`, `<path>` or `<file>` is resolved
+once, unless a folder or file of that very name exists: then that one is meant.
+
+It needs `git` and `lib.nvim`, which it finds through `$LIB_NVIM_DIR`, `$LIB_NVIM_PATH`,
 `$REPOS_DIR/lib.nvim`, `.deps/lib.nvim`, a checkout next to the plugin, or lazy.nvim's data folder (the wrapper is a
 copy of lib.nvim's `templates/cli_script.lua`).
 

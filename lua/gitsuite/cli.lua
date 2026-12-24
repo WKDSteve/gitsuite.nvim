@@ -188,13 +188,22 @@ end
 
 ---An absolute path with forward slashes, symlinks resolved when the path exists (git reports resolved paths: on
 ---macOS `/var/...` is `/private/var/...`). A leading `~` is the home folder (a shell leaves the one in `--dir=~/x`
----alone); `$NAME` is part of the name, the shell has expanded what it should.
+---alone); `$NAME` is part of the name (`typed` resolves the one in an argument).
 ---@param path string
 ---@return string
 local function canonical(path)
   local abs = vim.fn.fnamemodify(path, ":p")
   local real = vim.uv.fs_realpath(abs)
   return literal.path(real or abs)
+end
+
+---A path from the command line. What exists under the very name wins; else a `$NAME`, which single quotes or
+---cmd.exe leave alone, is resolved, once. Only the argument itself, never the current directory it is relative to.
+---@param arg string
+---@return string
+local function typed(arg)
+  if vim.uv.fs_stat(canonical(arg)) then return arg end
+  return literal.path(vim.fs.normalize(arg))
 end
 
 ---The repository `path` is in (the folder holding `.git`), or nil.
@@ -266,7 +275,7 @@ local function cmd_status(args)
 
   local dir = string_option(args, "dir")
   if dir then
-    local base = canonical(dir)
+    local base = canonical(typed(dir))
     local stat = vim.uv.fs_stat(base)
     if not stat or stat.type ~= "directory" then
       usage_error("--dir is not a directory: " .. dir)
@@ -279,7 +288,7 @@ local function cmd_status(args)
   local paths = args.positional
   if not dir and #paths == 0 then paths = { "." } end
   for _, path in ipairs(paths) do
-    local root = repo_root(path)
+    local root = repo_root(typed(path))
     if root then
       targets[#targets + 1] = root
     else
@@ -349,7 +358,7 @@ local function cmd_log(args)
   if args.opts.files ~= nil and not with_files then usage_error("--files takes no value") end
   local rev = string_option(args, "rev") or "HEAD"
   local target = args.positional[1] or "."
-  local root = repo_root(target)
+  local root = repo_root(typed(target))
   if not root then
     return { result = vim.NIL, errors = { { target = target, message = "not a git repository" } } }
   end
@@ -397,7 +406,7 @@ local function cmd_blame(args)
     first, last = a, b
   end
 
-  local path = canonical(file)
+  local path = canonical(typed(file))
   local stat = vim.uv.fs_stat(path)
   if not stat or stat.type ~= "file" then
     return { result = vim.NIL, errors = { { target = file, message = "no such file" } } }
@@ -457,7 +466,7 @@ local function cmd_breaking(args)
   local to_rev = string_option(args, "to") or "HEAD"
   local max = int_option(args, "max", BREAKING_MAX, BREAKING_LIMIT)
   local target = args.positional[1] or "."
-  local root = repo_root(target)
+  local root = repo_root(typed(target))
   if not root then
     return { result = vim.NIL, errors = { { target = target, message = "not a git repository" } } }
   end
