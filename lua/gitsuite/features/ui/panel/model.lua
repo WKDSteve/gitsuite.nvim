@@ -302,12 +302,14 @@ local VERBS = {
 --- `discard` of a staged rename).
 ---@param verb "stage"|"unstage"|"discard"
 ---@param targets { section: Gitsuite.Panel.SectionId, entry: Gitsuite.Panel.Entry }[]
+---@param in_the_way? fun(path: string, new_path: string|nil): boolean whether a file that is not in the index lies at `path`
 ---@return Gitsuite.Panel.Plan[] plans
 ---@return string[] skipped reasons, one per section that was skipped
-function M.plan(verb, targets)
+function M.plan(verb, targets, in_the_way)
   local rules = VERBS[verb]
   assert(rules, "unknown verb " .. tostring(verb))
   local per, skipped = {}, {}
+  local kept = {}
   -- Discarding the staged change of a file takes its unstaged one along, and a newly added file is
   -- gone then: git refuses the whole second call (every other file in it too) for that one path.
   local gone = {}
@@ -322,6 +324,19 @@ function M.plan(verb, targets)
       -- `git add -N`: the index has the name only, and going back to the index empties the file.
       rule =
         "a file added with git add -N has no content to go back to: stage it (s), then discard it"
+    end
+    if verb == "discard" and t.section == "staged" and in_the_way then
+      -- The staged change took this name out of the index; going back to HEAD would write over the
+      -- file that lies there now (a new one, or the one `git rm --cached` left).
+      local old = t.entry.mark == "D" and t.entry.path
+        or t.entry.mark == "R" and t.entry.orig_path
+        or nil
+      if old and in_the_way(old, t.entry.mark == "R" and t.entry.path or nil) then
+        kept[#kept + 1] = old
+        rule = ("not discarded, git does not track the file that is there now and would write over it: %s"):format(
+          table.concat(kept, ", ")
+        )
+      end
     end
     if type(rule) == "string" then skipped[t.section] = rule end
     if type(rule) == "table" then
