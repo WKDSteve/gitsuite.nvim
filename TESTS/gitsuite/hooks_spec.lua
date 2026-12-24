@@ -417,6 +417,18 @@ describe("gitsuite.features.hooks", function()
       assert.equals("unchanged", again["no-claude-trailer"].status)
     end)
 
+    it("leaves a hook in another language alone: the shell line would break it", function()
+      local repo = husky_repo("v14")
+      local python = "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n"
+      write_file(repo .. "/.husky/commit-msg", python)
+      write_file(repo .. "/.husky/pre-commit", "#!/usr/bin/env -S bash -e\necho x\n")
+      local res = by_id(hooks.install(repo, nil, { into_versioned = true }))
+      assert.equals("error", res["no-claude-trailer"].status)
+      assert.truthy(res["no-claude-trailer"].message:find("not a shell script", 1, true))
+      assert.equals(python, read(repo .. "/.husky/commit-msg"))
+      assert.equals("installed", res["large-files"].status, "bash with options is a shell")
+    end)
+
     it("never writes through a symlinked hook file", function()
       local repo = husky_repo("v10")
       local target = base .. "/outside-rc"
