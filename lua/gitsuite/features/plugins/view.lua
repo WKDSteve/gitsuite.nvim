@@ -226,21 +226,25 @@ function M.show_markdown(lines, name, out, to, force)
     -- `to` is expanded already (the `PATH` type of `--to`): a second time would name another file.
     local named = to ~= nil and to ~= ""
     local written, failed
-    local outcome = overwrite.guard(named and to or M.default_report_path(), {
-      what = "plugins report",
-      force = force or not named,
-      how = "use :Git! plugins report ...",
-      unprompted = true,
-    }, function(path)
-      local ok, err = atomic(path, body, { mkdirp = true })
-      if not ok then
-        notify.error("plugins report: " .. text.one_line(err))
-        failed = err
-        return
+    local outcome = overwrite.guard(
+      named and vim.fs.normalize(to, { expand_env = false }) or M.default_report_path(),
+      {
+        what = "plugins report",
+        force = force or not named,
+        how = "use :Git! plugins report ...",
+        unprompted = true,
+      },
+      function(path)
+        local ok, err = atomic(path, body, { mkdirp = true })
+        if not ok then
+          notify.error("plugins report: " .. text.one_line(err))
+          failed = err
+          return
+        end
+        notify.info("wrote the report to " .. path)
+        written = path
       end
-      notify.info("wrote the report to " .. path)
-      written = path
-    end)
+    )
     if outcome == "refused" then return nil, "the file exists" end
     return written, failed
   end

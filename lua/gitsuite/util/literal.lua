@@ -7,12 +7,23 @@
 
 local M = {}
 
+local IS_WIN = vim.fn.has("win32") == 1
+
+---Whether `path` is left to `vim.fs.normalize` alone: absolute, or on Windows any path that names a drive (`E:`, the
+---top of one as lib.nvim spells it) or starts at a root (UNC, `\\x`).
+---@param path string
+---@return boolean
+local function rooted(path)
+  if IS_WIN then return path:match("^[/\\]") ~= nil or path:match("^%a:") ~= nil end
+  return path:sub(1, 1) == "/"
+end
+
 ---`path` as an absolute path with forward slashes, `.`/`..` resolved and without a trailing slash. `$NAME` and a
 ---leading `~` are part of the name.
 ---@param path string
 ---@return string
 function M.path(path)
-  if not (path:match("^%a:[/\\]") or path:match("^[/\\][/\\]")) then
+  if not rooted(path) then
     -- `fnamemodify` resolves a leading `~`, also without a slash behind it
     path = vim.fn.fnamemodify(path:sub(1, 1) == "~" and "./" .. path or path, ":p")
   end

@@ -667,7 +667,8 @@ local function _list_repo_entries(dir, repo_root)
   -- for ANY symlink this call encounters, so every symlink is excluded
   -- (fail closed) rather than compared against an unreliable raw string.
   local root_real = uv.fs_realpath(repo_root)
-  local root_key = root_real and comparison_key(root_real)
+  -- (the top of a drive ends in a slash, `E:/`; the prefix test below adds its own)
+  local root_key = root_real and comparison_key(root_real):gsub("/+$", "")
   local truncated = false
 
   -- Counts every entry the scan LOOKS AT, not just the ones that end up
