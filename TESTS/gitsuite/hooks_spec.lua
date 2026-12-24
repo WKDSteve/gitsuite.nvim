@@ -143,6 +143,19 @@ describe("gitsuite.features.hooks", function()
     end
   )
 
+  it("a hook that is a link to a missing file is foreign: nothing is created there", function()
+    local repo = new_repo("dangling")
+    local dir = hooks.inspect(repo).hooks_dir
+    vim.fn.mkdir(dir, "p")
+    if not vim.uv.fs_symlink(base .. "/gone", dir .. "/commit-msg") then
+      print("n/a  no symlinks here (Windows without the right to create them)")
+      return
+    end
+    local res = by_id(hooks.install(repo, { "no-claude-trailer" }))
+    assert.equals("foreign", res["no-claude-trailer"].status)
+    assert.is_nil(vim.uv.fs_stat(base .. "/gone"))
+  end)
+
   it("installs only the hook asked for", function()
     local repo = new_repo("c")
     local res = hooks.install(repo, { "large-files" })
