@@ -81,7 +81,9 @@ end
 function M.show(dir, output, out_path, fetch, force)
   local pages = build_pages()
   local view = require("gitsuite.features.dashboard.view")
-  local live = view.live_begin(output or "popup")
+  -- Reading the repositories takes a while; the answer belongs in the window it was asked in.
+  local asked_in = vim.api.nvim_get_current_win()
+  local live, live_surf = view.live_begin(output or "popup")
   -- A batch still running from a dashboard closed meanwhile re-reads rows
   -- while this scan runs; those re-reads are newer than what it reads.
   local reread_since = view.reread_mark()
@@ -145,7 +147,12 @@ function M.show(dir, output, out_path, fetch, force)
         on_switch_page = function(page, on_switched)
           scan_page(page, dir, on_switched)
         end,
+        win = asked_in,
+        live_surf = live_surf,
       })
+    elseif live_surf and not live_surf:is_valid() then
+      view.live_abort() -- closed meanwhile: nothing pops up
+      return
     elseif interactive then
       -- Nothing to show: say why in the dashboard's own window instead of
       -- closing it with a notification (features/dashboard/empty.lua).
