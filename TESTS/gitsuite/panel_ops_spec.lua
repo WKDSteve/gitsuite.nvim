@@ -221,6 +221,19 @@ describe("gitsuite.features.ui.panel: network and stopped operations", function(
       assert.same({ "ours" }, vim.fn.readfile(repo .. "/a.txt"))
     end)
 
+    it("a late Abort does not hit the repository the panel shows by then", function()
+      open(merging)
+      local answer
+      kit.confirm = function(opts)
+        answer = opts.on_answer
+      end
+      panel.abort_op()
+      open(merging)
+      answer("Abort merge")
+      wait_idle()
+      assert.is_true(in_gitdir("MERGE_HEAD"), "the merge of the other repository goes on")
+    end)
+
     it("opens a conflicted file with the conflict keys, on its first conflict", function()
       open(merging)
       -- Loaded before: no BufReadPost fires when the panel opens it.

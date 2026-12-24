@@ -475,6 +475,7 @@ function M.abort_op()
   local op = stopped_op()
   if not op then return end
   local label = "Abort " .. op.kind
+  local root = S.root
   require("ui.kit").confirm({
     question = ("Abort the %s? The work tree and the index go back to where it started; "):format(
       op.kind
@@ -483,9 +484,10 @@ function M.abort_op()
     default = 2,
     kind = "danger",
     on_answer = function(choice)
-      if choice == label and valid() and S.op and S.op.kind == op.kind then
-        run_op(function(root, done)
-          ops.abort(root, op, done)
+      if choice ~= label or not still_shows(root) then return end
+      if S.op and S.op.kind == op.kind then
+        run_op(function(dir, done)
+          ops.abort(dir, op, done)
         end)
       end
     end,
