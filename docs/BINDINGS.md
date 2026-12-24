@@ -53,7 +53,7 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `:Git conflict prev` | Jump to the previous conflict marker in this buffer |
 | `:Git conflict refresh` | Re-scan the current buffer for conflict markers |
 | `:Git conflict theirs` | Resolve the conflict under the cursor: keep theirs |
-| `:Git dashboard [{dir:GITSUITE_DASHBOARD_DIR}] [--out=<popup\|buffer\|split\|vsplit\|clipboard\|path>] [--to=<value>] [--fetch] [--no-fetch]` | Show the git dashboard of every repository in dir/$REPOS_DIR (or one repository); <C-l>/<C-h> flip through dashboard.groups (`--fetch` / `--no-fetch`: fetch the page while it opens or not, whatever dashboard.fetch_on_open says) |
+| `:Git dashboard [{dir:GITSUITE_DASHBOARD_DIR}] [--out=<popup\|buffer\|split\|vsplit\|clipboard\|path>] [--to=<value>] [--fetch] [--no-fetch]` | Show the git dashboard of every repository in dir/$REPOS_DIR (or one repository); <C-l>/<C-h> flip through dashboard.groups (`--fetch` / `--no-fetch`: fetch the page while it opens or not, whatever dashboard.fetch_on_open says; an existing `--to` file is replaced after a question, with `:Git!` without one) |
 | `:Git dashboard update [{dir:GITSUITE_DASHBOARD_DIR}]` | Update (fetch + ff-only pull) every repository in dir/$REPOS_DIR, headless |
 | `:Git diff close` | Close every open diff view and leave diff mode (diff.nvim :DiffClear) |
 | `:Git diff head` | Diff the current file against HEAD |
@@ -127,7 +127,7 @@ lists every key either way.
 | `<C-l>`, `<Right>` / `<C-h>`, `<Left>` | n | Switch to the next / previous configured `dashboard.groups` page (see [configuration.md](configuration.md#dashboard)) |
 | `a` | n | Add a repository or directory path to the current page (`vim.ui.input`), persisted outside `setup()` |
 | `x` | n | Remove the repository under the cursor from the current page — never touches disk |
-| `E` | n | Export a report of the page: pick what (all with status, not clean, dirty, behind with the count, ahead, diverged; each with its repository count), then where (clipboard, new buffer, file) |
+| `E` | n | Export a report of the page: pick what (all with status, not clean, dirty, behind with the count, ahead, diverged; each with its repository count), then where (clipboard, new buffer, file; asks before replacing an existing file) |
 | `y` | n | Yank the repository's path |
 | `T` | n | Show the repository in [filetree.nvim](https://github.com/WKDSteve/filetree.nvim) (optional; without it `T` says so and the context menu leaves the entry out) |
 | `?` | n | List every one of these keys |

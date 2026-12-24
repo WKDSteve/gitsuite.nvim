@@ -389,6 +389,7 @@ local function build_routes()
     -- tooling belongs here, not in a repository-discovery plugin.
     {
       path = { "dashboard" },
+      bang = true,
       args = {
         {
           name = "dir",
@@ -416,7 +417,7 @@ local function build_routes()
         {
           name = "to",
           type = "PATH",
-          desc = "File that --out=path writes; default: a file in the cache dir",
+          desc = "File that --out=path writes (asks before replacing one, :Git! does not); default: a file in the cache dir",
         },
         {
           name = "fetch",
@@ -446,7 +447,8 @@ local function build_routes()
           ctx.args.dir,
           ctx.flags.out,
           ctx.flags.to,
-          fetch
+          fetch,
+          ctx.bang
         )
       end,
     },
@@ -769,6 +771,29 @@ local function register_plugin_target_type()
   })
 end
 
+---`!` is one switch for the whole command, but only the routes with `bang = true` know what it means (replace
+---the file `--to` names without asking). The others refuse it, as Neovim does for a command without `!`.
+---@param routes table[]
+---@param name string The command's name, for the message
+---@return table[] routes
+local function refuse_stray_bang(routes, name)
+  for _, route in ipairs(routes) do
+    if not route.bang then
+      local run = route.run
+      route.run = function(ctx)
+        if ctx.bang then
+          require("gitsuite.util.notify").error(
+            ("no ! allowed: :%s %s"):format(name, table.concat(route.path, " "))
+          )
+          return
+        end
+        return run(ctx)
+      end
+    end
+  end
+  return routes
+end
+
 ---Register `:Git` (or the configured command name) with the full route tree.
 ---Idempotent at the nvim level (re-creates cleanly).
 ---@param cfg GitSuite.Config
@@ -777,7 +802,7 @@ function M.register(cfg)
   register_plugin_target_type()
   composer.verb(cfg.commands.git, {
     desc = "[gitsuite.nvim] :" .. cfg.commands.git .. " <scope> <action> -- see docs/BINDINGS.md",
-    routes = build_routes(),
+    routes = refuse_stray_bang(build_routes(), cfg.commands.git),
   })
 end
 

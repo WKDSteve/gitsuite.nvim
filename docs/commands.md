@@ -42,6 +42,13 @@ for `dashboard.base_dir`/`extra_paths`/`groups`.
 opening and whatever [`dashboard.fetch_on_open`](configuration.md#dashboard) says
 (both together are refused; only an interactive `--out` fetches).
 
+`--out=path` writes the table to `--to` (default a file in
+`stdpath("cache")/gitsuite/`). A `--to` file that already exists is replaced only
+after a question (Cancel is the default); `:Git! dashboard ...` replaces it without
+asking. Without a UI (headless) nothing can be asked: the existing file is kept and the
+message names it. The file typed after `E` is asked about the same way. `!` means
+something only here; every other `:Git!` is refused.
+
 `:Git dashboard update` is the headless counterpart: fetch + fast-forward
 pull over every repository in `dir`/`dashboard.base_dir`, no UI, one
 summary notification when it's done — the same pair the dashboard's own

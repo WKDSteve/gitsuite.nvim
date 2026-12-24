@@ -76,8 +76,9 @@ end
 ---@param output GitSuiteDashboardOutputMode|nil
 ---@param out_path string|nil
 ---@param fetch boolean|nil `:Git dashboard --fetch` / `--no-fetch`
+---@param force boolean|nil Replace an existing `out_path` without asking (`:Git! dashboard`)
 ---@return nil
-function M.show(dir, output, out_path, fetch)
+function M.show(dir, output, out_path, fetch, force)
   local pages = build_pages()
   local view = require("gitsuite.features.dashboard.view")
   local live = view.live_begin(output or "popup")
@@ -136,6 +137,7 @@ function M.show(dir, output, out_path, fetch)
       view.show(records, {
         output = output,
         path = out_path,
+        force = force,
         dir = dir,
         reread_since = reread_since,
         pages = pages,
