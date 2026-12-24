@@ -59,6 +59,30 @@ describe("a folder called $NAME", function()
     require("gitsuite.bindings.usrcmds").register(require("gitsuite.config").get())
   end
 
+  ---On Windows `fnameescape` leaves `$` as it is, and `:edit` then expands it. From here on the escape does the
+  ---same (the spec guards `fnameescape`).
+  local function escape_like_windows()
+    local escape = vim.fn.fnameescape
+    vim.fn.fnameescape = function(path)
+      return (escape(path):gsub("\\%$", "$"))
+    end
+  end
+
+  ---The file shown in the current window.
+  ---@return string
+  local function current_file()
+    return F.path(vim.api.nvim_buf_get_name(0))
+  end
+
+  ---@param bufnr integer
+  ---@param lhs string
+  local function press(bufnr, lhs)
+    for _, mp in ipairs(vim.api.nvim_buf_get_keymap(bufnr, "n")) do
+      if mp.lhs == lhs then return mp.callback() end
+    end
+    error("no mapping " .. lhs)
+  end
+
   ---@param path string
   ---@return boolean
   local function exists(path)
@@ -810,6 +834,7 @@ describe("a folder called $NAME", function()
   describe("a row of the report tab", function()
     local G = dofile(dir_of_spec .. "spec_guard.lua")()
     G.install({
+      { vim.fn, "fnameescape" },
       { "gitsuite.util.notify", "info" },
       { "gitsuite.features.plugins.sources", "list" },
       { "gitsuite.features.plugins.report", "build" },
@@ -840,10 +865,11 @@ describe("a folder called $NAME", function()
       pcall(vim.cmd, "silent! tabonly")
     end)
 
-    ---Presses `r` on the row of the clone in `dollar`.
+    ---Presses `lhs` on the row of the clone in `dollar`.
+    ---@param lhs string
     ---@param installed string[] folders of the installed plugins
     ---@param fresh string[] folders of the clones with changes, read again
-    local function read_again(installed, fresh)
+    local function press_on_row(lhs, installed, fresh)
       local report = dofile(dir_of_spec .. "../fixtures/report_ui_report.lua")
       for _, e in ipairs(report.plugins) do
         if e.name == "broken.nvim" then e.dir = dollar end
@@ -870,10 +896,7 @@ describe("a folder called $NAME", function()
         { name = "broken.nvim" }
       )
       vim.api.nvim_win_set_cursor(st.list_win, { assert(line), 0 })
-      for _, mp in ipairs(vim.api.nvim_buf_get_keymap(st.list_buf, "n")) do
-        if mp.lhs == "r" then return mp.callback() end
-      end
-      error("no mapping r")
+      press(st.list_buf, lhs)
     end
 
     ---@param text string
@@ -883,12 +906,12 @@ describe("a folder called $NAME", function()
     end
 
     it("is not replaced by the other clone", function()
-      read_again({ dollar, val }, { val })
+      press_on_row("r", { dollar, val }, { val })
       assert_said("broken.nvim shows no change now")
     end)
 
     it("is replaced by its own", function()
-      read_again({ dollar, val }, { dollar, val })
+      press_on_row("r", { dollar, val }, { dollar, val })
       local reason
       for _, e in ipairs(window.state().model.report.plugins) do
         if e.name == "broken.nvim" then reason = e.reason end
@@ -896,8 +919,24 @@ describe("a folder called $NAME", function()
       assert.equals("of " .. dollar, reason)
     end)
 
+    it("opens its own CHANGELOG", function()
+      escape_like_windows()
+      editor_scope.open_file(base .. "/start.txt")
+      vim.fn.writefile({ "mine" }, dollar .. "/CHANGELOG.md")
+      vim.fn.writefile({ "other" }, val .. "/CHANGELOG.md")
+      vim.fn.writefile({ "other" }, val .. "/NEWS")
+      press_on_row("C", { dollar }, {})
+      assert.equals(dollar .. "/CHANGELOG.md", current_file())
+    end)
+
+    it("does not find the CHANGELOG of the other clone", function()
+      vim.fn.writefile({ "other" }, val .. "/CHANGELOG.md")
+      press_on_row("C", { dollar }, {})
+      assert_said("no CHANGELOG at the top of broken.nvim")
+    end)
+
     it("is gone when only the other clone is installed", function()
-      read_again({ val }, { val })
+      press_on_row("r", { val }, { val })
       assert_said("broken.nvim is not installed")
     end)
   end)
@@ -905,6 +944,7 @@ describe("a folder called $NAME", function()
   describe("browsing a dashboard row", function()
     local G = dofile(dir_of_spec .. "spec_guard.lua")()
     G.install({
+      { vim.fn, "fnameescape" },
       { "gitsuite.util.notify", "notify" },
       { "ui.kit", "select" },
     })
@@ -915,13 +955,15 @@ describe("a folder called $NAME", function()
     end)
 
     ---@param repo string
+    ---@param pick? string the entry that is picked
     ---@return table<string, boolean> names offered
-    local function offered(repo)
+    local function offered(repo, pick)
       local names = {}
       require("gitsuite.util.notify").notify = function() end
       require("ui.kit").select = function(opts)
         for _, e in ipairs(opts.items) do
           names[e.name] = true
+          if e.name == pick then opts.on_select(e) end
         end
       end
       package.loaded["gitsuite.features.dashboard.view"] = nil
@@ -946,6 +988,12 @@ describe("a folder called $NAME", function()
       end
       return names
     end
+
+    it("opens the picked file of that repository", function()
+      escape_like_windows()
+      offered(dollar, "a.txt")
+      assert.equals(dollar .. "/a.txt", current_file())
+    end)
 
     it("offers a link that stays inside, not one into the other repository", function()
       for _, pair in ipairs({ { dollar, val }, { val, dollar } }) do
@@ -1000,6 +1048,82 @@ describe("a folder called $NAME", function()
       pages.add("p", base .. "/" .. NAME)
       pages.remove("p", val)
       assert.same({}, pages.apply("p", {}))
+    end)
+  end)
+
+  describe("opening a file", function()
+    local G = dofile(dir_of_spec .. "spec_guard.lua")()
+    G.install({
+      { vim.fn, "fnameescape" },
+      { "gitsuite.util.notify", "notify", "info", "warn" },
+    })
+    local literal = require("gitsuite.util.literal")
+
+    before_each(function()
+      escape_like_windows()
+      local notify = require("gitsuite.util.notify")
+      notify.notify, notify.info, notify.warn = function() end, function() end, function() end
+      editor_scope.open_file(base .. "/start.txt")
+    end)
+
+    it("literal.ex takes the name as it is, whatever is in it", function()
+      vim.uv.chdir(base)
+      for _, name in ipairs({ NAME .. "/a.txt", "+quit", "a `b` %|#.txt", "~", "[x]*" }) do
+        literal.ex("edit", name)
+        assert.equals(base .. "/" .. name, current_file())
+      end
+    end)
+
+    ---Opens the panel on `dollar` and presses `lhs` on its changed a.txt.
+    ---@param lhs string
+    ---@param no_window? boolean there is no ordinary window to open it in
+    local function press_in_panel(lhs, no_window)
+      package.loaded["gitsuite.features.ui.panel"] = nil
+      local panel = require("gitsuite.features.ui.panel")
+      if no_window then panel._editor_window = function() end end
+      vim.fn.writefile({ "changed" }, dollar .. "/a.txt")
+      panel.open(dollar)
+      assert(
+        vim.wait(20000, function()
+          return panel.state() ~= nil and panel.idle()
+        end, 10),
+        "the panel did not settle"
+      )
+      local files = panel.state().files
+      for i, l in ipairs(vim.api.nvim_buf_get_lines(files.bufnr, 0, -1, false)) do
+        if l == "  M  a.txt" then vim.api.nvim_win_set_cursor(files.winid, { i, 0 }) end
+      end
+      press(files.bufnr, lhs)
+      if panel.state() then panel.close() end
+      package.loaded["gitsuite.features.ui.panel"] = nil
+    end
+
+    it("@spawn the panel opens the file of that repository", function()
+      press_in_panel("<CR>")
+      assert.equals(dollar .. "/a.txt", current_file())
+    end)
+
+    it("@spawn also in a window of its own", function()
+      local before = #vim.api.nvim_tabpage_list_wins(0)
+      press_in_panel("<CR>", true)
+      assert.equals(dollar .. "/a.txt", current_file())
+      assert.equals(before + 1, #vim.api.nvim_tabpage_list_wins(0))
+    end)
+
+    it("@spawn also when it only adds it to the buffer list", function()
+      press_in_panel("O")
+      local listed = {}
+      for _, b in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.bo[b].buflisted then listed[F.path(vim.api.nvim_buf_get_name(b))] = true end
+      end
+      assert.is_true(listed[dollar .. "/a.txt"])
+      assert.is_nil(listed[val .. "/a.txt"])
+    end)
+
+    it("lazygit's replace opens the file of that repository", function()
+      editor_scope.open_file(val .. "/.git/HEAD")
+      assert.is_true(require("gitsuite.features.ui.lazygit.replace").run(dollar .. "/a.txt"))
+      assert.equals(dollar .. "/a.txt", current_file())
     end)
   end)
 end)

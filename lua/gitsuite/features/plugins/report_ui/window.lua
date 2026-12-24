@@ -527,7 +527,7 @@ ACTIONS.changelog = function()
   local path = require("gitsuite.features.plugins.report_ui.actions").changelog(entry.dir)
   if not path then return notify_info("no CHANGELOG at the top of " .. entry.name) end
   in_origin(function()
-    vim.cmd("edit " .. vim.fn.fnameescape(path))
+    literal.ex("edit", path)
     -- Somebody else's file: read only, so a stray key cannot change the clone.
     vim.bo.readonly = true
     vim.bo.modifiable = false

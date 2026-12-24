@@ -5,9 +5,8 @@
 --- config's `lua/config/lazygit/actions/replace.lua`, which pre-existed
 --- this plugin.
 ---
---- Focus-safe: the edit runs via `nvim_win_call` (inside
---- `lib.nvim.buf_win_tab.normal_buffer.edit_in_window`), so the focused
---- lazygit terminal float is never disturbed.
+--- Focus-safe: the edit runs via `nvim_win_call`, so the focused lazygit
+--- terminal float is never disturbed.
 ---
 --- Why no save prompt here (unlike a file-explorer's equivalent): when this
 --- runs, the lazygit float owns the screen, so a blocking `vim.fn.confirm`
@@ -15,6 +14,7 @@
 --- target buffer has unsaved changes, this never clobbers it -- it falls
 --- back to a plain badd so nothing is lost.
 
+local literal = require("gitsuite.util.literal")
 local notify = require("gitsuite.util.notify")
 local normal = require("lib.nvim.buf_win_tab.normal_buffer")
 local badd = require("gitsuite.features.ui.lazygit.badd")
@@ -51,7 +51,9 @@ function M.run(raw)
     return badd.run(raw)
   end
 
-  local ok, err = normal.edit_in_window(target_win, path)
+  local ok, err = pcall(vim.api.nvim_win_call, target_win, function()
+    literal.ex("edit", path)
+  end)
   if not ok then
     notify.warn(("lazygit replace failed: %s"):format(err or "?"))
     return false
