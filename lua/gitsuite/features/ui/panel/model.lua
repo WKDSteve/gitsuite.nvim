@@ -317,9 +317,12 @@ function M.plan(verb, targets)
     local rule = rules[t.section]
     if t.section == "unstaged" and gone[t.entry.path] then
       rule = nil
-    elseif type(rule) == "string" then
-      skipped[t.section] = rule
+    elseif verb == "discard" and t.section == "unstaged" and t.entry.mark:match("^[ARC]$") then
+      -- `git add -N`: the index has the name only, and going back to the index empties the file.
+      rule =
+        "a file added with git add -N has no content to go back to: stage it (s), then discard it"
     end
+    if type(rule) == "string" then skipped[t.section] = rule end
     if type(rule) == "table" then
       local p = per[t.section]
       if not p then
