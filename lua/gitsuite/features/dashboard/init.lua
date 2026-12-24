@@ -151,12 +151,12 @@ function M.show(dir, output, out_path, fetch, force)
         live_surf = live_surf,
       })
     elseif live_surf and not live_surf:is_valid() then
-      view.live_abort() -- closed meanwhile: nothing pops up
+      view.live_abort(live_surf) -- closed meanwhile: nothing pops up
       return
     elseif interactive then
       -- Nothing to show: say why in the dashboard's own window instead of
       -- closing it with a notification (features/dashboard/empty.lua).
-      if live then view.live_abort() end
+      if live_surf then view.live_abort(live_surf) end
       local diag = repos_util.diagnose(dir)
       if diag then
         -- The window says it: the refusal `status.scan` reported is the same news.

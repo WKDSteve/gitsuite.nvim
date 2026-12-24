@@ -127,6 +127,22 @@ describe("gitsuite.features.dashboard: the user is elsewhere when the scan is th
     assert.truthy(text[1]:find("b", 1, true), text[1])
   end)
 
+  it(
+    "popup: a closed scan that finds nothing leaves the dashboard opened after it alone",
+    function()
+      dashboard.show("/fake", "popup")
+      local first = answer
+      vim.api.nvim_win_close(windows()[1], true)
+      dashboard.show("/fake", "popup")
+      local second = windows()
+      first({}, { "No git repositories found in /fake" })
+      assert.equals(1, #second)
+      assert.same(second, windows())
+      answer({ rec("b") }, {})
+      assert.same(second, windows())
+    end
+  )
+
   it("buffer: the window it was asked in shows it", function()
     dashboard.show("/fake", "buffer")
     work_elsewhere()

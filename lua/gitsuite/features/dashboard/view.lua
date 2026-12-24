@@ -2798,10 +2798,12 @@ end
 ---came back with nothing to show at all (an inaccessible directory, an empty
 ---one), so `features.dashboard.init` reports that by notification instead,
 ---exactly as it did before the live popup existed.
+---@param surf? Lib.UI.Kit.Surface The popup of `M.live_begin`, the one of a later dashboard stays open (default: the one shown now)
 ---@return nil
-function M.live_abort()
-  if _live then _live.surf:close() end
-  _live = nil
+function M.live_abort(surf)
+  surf = surf or (_live and _live.surf)
+  if surf and surf:is_valid() then surf:close() end
+  if _live and _live.surf == surf then _live = nil end
 end
 
 ---@private
