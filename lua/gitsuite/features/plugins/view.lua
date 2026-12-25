@@ -179,39 +179,70 @@ function M.open_commit(target, entry)
   end
 end
 
----Remember the window and the buffer something is asked in. git answers later: a split or a picker that opened
----wherever the user went meanwhile would take the focus from there. The listing or picker of an earlier answer takes
----the focus itself: being in one is no moving on, as long as the window beside it still shows its buffer.
----@return fun(what: string): boolean still_here  Is the user still there? Says that `what` is not shown if not.
+---Where something was asked for.
+---@class GitSuite.Plugins.Place
+---@field win integer
+---@field buf integer What `win` showed then
+
+---Remember the window and the buffer something is asked in: git answers later, and what opened in whatever window is
+---current then would take the focus from there.
+---@return GitSuite.Plugins.Place
 function M.asked_here()
-  local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
-  return function(what)
-    if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
-      if vim.api.nvim_get_current_win() == win then return true end
-      local same_tab = vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage()
-      if same_tab and vim.b.gitsuite_plugins_output == true then return true end
-    end
-    notify.info(("%s: not shown since you moved on"):format(what))
-    return false
+  return { win = vim.api.nvim_get_current_win(), buf = vim.api.nvim_get_current_buf() }
+end
+
+---@param place GitSuite.Plugins.Place
+---@return boolean
+local function shows_the_same(place)
+  return vim.api.nvim_win_is_valid(place.win) and vim.api.nvim_win_get_buf(place.win) == place.buf
+end
+
+---Is the user still at `place`? The listing or picker of an earlier answer takes the focus itself: being in one is no
+---moving on, as long as the window beside it still shows its buffer.
+---@param place GitSuite.Plugins.Place
+---@return boolean
+local function still_at(place)
+  if not shows_the_same(place) then return false end
+  if vim.api.nvim_get_current_win() == place.win then return true end
+  local same_tab = vim.api.nvim_win_get_tabpage(place.win) == vim.api.nvim_get_current_tabpage()
+  return same_tab and vim.b.gitsuite_plugins_output == true
+end
+
+---A new, empty buffer in a split. For a user who went on from `place` it opens below that window, or at the bottom of
+---the current tab page when that one is closed or shows another buffer, and does not take the focus.
+---@param place? GitSuite.Plugins.Place  Default: opened as asked now.
+---@return integer bufnr
+local function new_split(place)
+  if place == nil or still_at(place) then
+    vim.cmd("botright new")
+    return vim.api.nvim_get_current_buf()
   end
+  local buf = vim.api.nvim_create_buf(true, false)
+  -- Splitting raises when the window is too low for it.
+  local opened = shows_the_same(place)
+    and pcall(vim.api.nvim_open_win, buf, false, { split = "below", win = place.win })
+  if not opened then vim.api.nvim_open_win(buf, false, { split = "below", win = -1 }) end
+  return buf
 end
 
 ---@param lines string[]
 ---@param name string
 ---@param filetype? string  Default "gitsuite-plugins-log".
 ---@param kind? string      Default "plugins-log": the middle part of the buffer name.
-local function open_buffer(lines, name, filetype, kind)
-  vim.cmd("botright new")
-  local buf = vim.api.nvim_get_current_buf()
+---@param place? GitSuite.Plugins.Place  See `new_split`.
+---@return integer bufnr
+local function open_buffer(lines, name, filetype, kind, place)
+  local buf = new_split(place)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].buftype = "nofile"
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].swapfile = false
-  vim.b[buf].gitsuite_plugins_output = true -- see `M.asked_here`
+  vim.b[buf].gitsuite_plugins_output = true -- see `still_at`
   vim.bo[buf].modifiable = false
   vim.bo[buf].filetype = filetype or "gitsuite-plugins-log"
   pcall(vim.api.nvim_buf_set_name, buf, ("gitsuite://%s/%s"):format(kind or "plugins-log", name))
   vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, nowait = true, desc = "Close" })
+  return buf
 end
 
 ---Where `:Git plugins report` writes with `--out=path` when `--to` is not given.
@@ -228,14 +259,15 @@ end
 ---@param out? "buffer"|"clipboard"|"path"
 ---@param to? string
 ---@param force? boolean
+---@param place? GitSuite.Plugins.Place  Where it was asked for, for `out = "buffer"`.
 ---@return string|nil written  The path written, for `out = "path"`.
 ---@return string|nil err
-function M.show_markdown(lines, name, out, to, force)
+---@return integer|nil bufnr  The buffer, for `out = "buffer"`.
+function M.show_markdown(lines, name, out, to, force, place)
   out = out or "buffer"
   local body = table.concat(lines, "\n") .. "\n"
   if out == "buffer" then
-    open_buffer(lines, name, "markdown", "plugins-report")
-    return nil, nil
+    return nil, nil, open_buffer(lines, name, "markdown", "plugins-report", place)
   elseif out == "clipboard" then
     copy(body, function()
       notify.info(("copied the report (%d lines)"):format(#lines))
@@ -352,7 +384,7 @@ local function open_picker(target, entries)
       if entry then M.open_commit(target, entry) end
     end,
   })
-  -- The prompt has the focus now (see `M.asked_here`).
+  -- The prompt has the focus now (see `still_at`).
   if vim.api.nvim_get_current_win() ~= before then vim.b.gitsuite_plugins_output = true end
   return handle
 end
@@ -361,8 +393,10 @@ end
 ---@param target GitSuite.Plugins.Target
 ---@param entries Lib.Git.LogEntry[]
 ---@param out? "picker"|"buffer"|"clipboard"
+---@param place? GitSuite.Plugins.Place  Where it was asked for. A picker cannot open without the focus: once the user
+---  went on it stays closed, and a message says so.
 ---@return table|nil handle The picker handle, for `out = "picker"`.
-function M.show(target, entries, out)
+function M.show(target, entries, out, place)
   out = out or "picker"
   if out ~= "picker" and out ~= "buffer" and out ~= "clipboard" then
     notify.error(
@@ -371,7 +405,7 @@ function M.show(target, entries, out)
     return nil
   end
   if out == "buffer" then
-    open_buffer(M.rows(target, entries), text.one_line(target.name))
+    open_buffer(M.rows(target, entries), text.one_line(target.name), nil, nil, place)
   elseif out == "clipboard" then
     local lines = M.rows(target, entries)
     copy(table.concat(lines, "\n") .. "\n", function()
@@ -383,6 +417,10 @@ function M.show(target, entries, out)
         )
       )
     end)
+  elseif place and not still_at(place) then
+    notify.info(
+      ("plugins log: %s: not shown since you moved on"):format(text.one_line(target.name))
+    )
   else
     return open_picker(target, entries)
   end
