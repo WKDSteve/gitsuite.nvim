@@ -92,8 +92,12 @@ end
 ---@param suffix string
 ---@return string|nil moved_to
 local function move_aside(path, suffix)
-  local target = path .. suffix
-  if uv.fs_stat(target) then target = ("%s%s.%d"):format(path, suffix, os.time()) end
+  local target, n = path .. suffix, 0
+  -- a free name, also for the third one within a second (lstat: a dangling link takes its name as well)
+  while uv.fs_lstat(target) do
+    n = n + 1
+    target = ("%s%s.%d.%d"):format(path, suffix, os.time(), n)
+  end
   if uv.fs_rename(path, target) then return target end
   return nil
 end

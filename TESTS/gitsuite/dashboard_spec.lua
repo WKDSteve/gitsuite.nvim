@@ -718,5 +718,70 @@ describe("gitsuite.features.dashboard", function()
         )
       end
     )
+
+    describe("with a file it cannot use", function()
+      local path
+
+      ---@param text string
+      local function put(text)
+        local f = assert(io.open(path, "wb"))
+        f:write(text)
+        f:close()
+      end
+      ---@param file string
+      ---@return string
+      local function bytes(file)
+        local f = assert(io.open(file, "rb"))
+        local text = f:read("*a")
+        f:close()
+        return text
+      end
+
+      before_each(function()
+        path = vim.fs.joinpath(fake_data_dir, "gitsuite", "dashboard_pages.json")
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+      end)
+
+      it("keeps every broken version before a change replaces it", function()
+        put("{ first")
+        local ok, _, backup = dashboard_pages.add("p", "/tmp/one")
+        assert.is_true(ok)
+        assert.equals(path .. ".corrupt", backup)
+        put('{"p": "no page"}')
+        ok, _, backup = dashboard_pages.remove("p", "/tmp/two")
+        assert.is_true(ok)
+        assert.equals(path .. ".corrupt.2", backup)
+        assert.equals("{ first", bytes(path .. ".corrupt"))
+        assert.equals('{"p": "no page"}', bytes(path .. ".corrupt.2"))
+        assert.same({}, dashboard_pages.apply("p", { "/tmp/two" }), "the change is saved")
+      end)
+
+      it("refuses the change when the file cannot be copied", function()
+        local saved = package.loaded["lib.nvim.fs.quarantine"]
+        package.loaded["lib.nvim.fs.quarantine"] = function(p)
+          return p .. ".corrupt", false, "ENOSPC"
+        end
+        put("{ no room for a copy")
+        local ok, err = dashboard_pages.add("p", "/tmp/one")
+        package.loaded["lib.nvim.fs.quarantine"] = saved
+        assert.is_false(ok)
+        assert.truthy(err:find("ENOSPC", 1, true), err)
+        assert.equals("{ no room for a copy", bytes(path))
+      end)
+
+      it("does not take a file it cannot read for a missing one", function()
+        dashboard_pages.add("p", "/tmp/one")
+        local before = bytes(path)
+        local saved = package.loaded["lib.nvim.fs.read"]
+        package.loaded["lib.nvim.fs.read"] = function()
+          return nil, "open failed: Permission denied"
+        end
+        local ok, err = dashboard_pages.add("p", "/tmp/two")
+        package.loaded["lib.nvim.fs.read"] = saved
+        assert.is_false(ok)
+        assert.truthy(err:find("Permission denied", 1, true), err)
+        assert.equals(before, bytes(path))
+      end)
+    end)
   end)
 end)

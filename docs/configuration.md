@@ -202,7 +202,11 @@ or a directory whose immediate git-repository children are all included —
 unlike `extra_paths`, which never scans a plain directory. The `a`/`x` keys
 inside the dashboard add/remove paths per page at runtime, layered on top
 of this config without ever rewriting it — see
-[BINDINGS.md](BINDINGS.md#dashboard-keys-component-local).
+[BINDINGS.md](BINDINGS.md#dashboard-keys-component-local). They are kept in
+`stdpath("data")/gitsuite/dashboard_pages.json`; a broken file is copied to
+`dashboard_pages.json.corrupt` (then `.corrupt.2`, ...) before the next change
+replaces it, and one that cannot be read or copied is left as it is. Both are
+said.
 
 `pull_scope` decides which button `gP` (pull the whole page) focuses first.
 `gP` always asks "Only behind (N)" or "All (M)"; "behind" counts the

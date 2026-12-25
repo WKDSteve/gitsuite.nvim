@@ -1859,6 +1859,19 @@ local function _current_page()
   return pages[view_state.opts.page_index or 1]
 end
 
+---Say what kept a change of a page (`a`/`x`) from being saved, or where a
+---broken file with the earlier changes went.
+---@param ok boolean
+---@param err string|nil
+---@param backup string|nil
+---@return nil
+local function _tell_saved(ok, err, backup)
+  if backup then
+    notify("The file with the dashboard paths was broken, original kept at " .. backup, 3)
+  end
+  if not ok then notify("The change is not saved: " .. tostring(err), 4) end
+end
+
 ---@private
 ---@internal
 ---Re-reads the page currently open (`delta = 0`), or switches to the
@@ -2215,7 +2228,7 @@ local ROW_KEYMAPS = {
         { prompt = ("Add path to %s: "):format(page and page.name or "the default page") },
         function(input)
           if not input or input == "" then return end
-          require("gitsuite.state.dashboard_pages").add(key, input)
+          _tell_saved(require("gitsuite.state.dashboard_pages").add(key, input))
           _switch_page(ctx, 0)
         end
       )
@@ -2237,7 +2250,7 @@ local ROW_KEYMAPS = {
         ),
         on_answer = function(yes)
           if not yes then return end
-          require("gitsuite.state.dashboard_pages").remove(key, record.path)
+          _tell_saved(require("gitsuite.state.dashboard_pages").remove(key, record.path))
           _switch_page(ctx, 0)
         end,
       })
