@@ -272,6 +272,40 @@ describe("gitsuite.features.hunk", function()
       end
     )
 
+    -- Without a callback gitsigns raises the error of its async task: a traceback on the screen and a
+    -- hit-enter prompt, whenever the buffer got shorter while the preview waited for the hunks.
+    it("inline() reports a preview that failed late as one short line", function()
+      local cb
+      package.loaded["gitsigns"] = {
+        toggle_word_diff = function() end,
+        toggle_linehl = function() end,
+        preview_hunk_inline = function(callback)
+          cb = callback
+        end,
+      }
+      local notify = require("gitsuite.util.notify")
+      local warn, said = notify.warn, {}
+      notify.warn = function(msg)
+        said[#said + 1] = msg
+      end
+
+      hunk.inline()
+      local given = type(cb)
+      if cb then
+        cb(nil)
+        cb(
+          "/x/gitsigns/hunk_preview.lua:383: Invalid 'end_row': out of range\nstack traceback:\n\t[C]: in ?"
+        )
+        vim.wait(2000, function()
+          return #said > 0
+        end, 5)
+      end
+      notify.warn = warn
+
+      assert.equals("function", given)
+      assert.same({ "hunk inline: no preview, Invalid 'end_row': out of range" }, said)
+    end)
+
     it("inline() falls back to preview_hunk when preview_hunk_inline is unavailable", function()
       local calls = {}
       package.loaded["gitsigns"] = {

@@ -128,6 +128,18 @@ function M.toggle_deleted()
   require("gitsuite.adapter.gitsigns").toggle_deleted()
 end
 
+---@internal
+--- The callback of the inline preview: a failure is one short line. gitsigns'
+--- own report is a stack traceback, which stops the editor at a hit-enter
+--- prompt, possibly long after the command.
+---@param err? any
+---@return nil
+local function on_inline_preview(err)
+  if not err then return end
+  local reason = tostring(err):match("^[^\r\n]*"):gsub("^.-%.lua:%d+:%s*", "")
+  notify.warn("hunk inline: no preview, " .. vim.fn.strcharpart(reason, 0, 50))
+end
+
 ---Toggle inline diff: invert word_diff & linehl, preview the hunk under the
 ---cursor inline. A display toggle, not a git write -- unlike stage/reset,
 ---does not fire `GitsuiteStatusChanged`.
@@ -137,7 +149,7 @@ function M.inline()
     unavailable("inline")
     return
   end
-  require("gitsuite.adapter.gitsigns").toggle_inline_diff()
+  require("gitsuite.adapter.gitsigns").toggle_inline_diff(vim.schedule_wrap(on_inline_preview))
 end
 
 return M
