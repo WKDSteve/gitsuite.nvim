@@ -248,6 +248,66 @@ describe("gitsuite.integrations.menu", function()
     end)
   end)
 
+  describe("with a family switched off", function()
+    local ENTRIES = {
+      hunk = {
+        "Stage Hunk",
+        "Reset Hunk",
+        "Stage Buffer",
+        "Reset Buffer",
+        "Preview Hunk",
+        "Toggle Deleted",
+      },
+      blame = { "Blame Line", "Toggle Current Line Blame" },
+      diff = { "Diff Against HEAD", "Diff Last Commit" },
+      browse = { "Open File on Web", "Open Repository on Web" },
+      conflict = { "Keep Ours", "Keep Theirs", "Keep Both", "Keep None", "Next Conflict" },
+    }
+    local saved_open, buf
+
+    before_each(function()
+      saved_open = package.loaded["open.registry"]
+      package.loaded["open.registry"] = { dispatch = function() end }
+      package.loaded["gitsigns"] = {}
+      buf = vim.api.nvim_create_buf(false, true)
+      vim.api.nvim_buf_set_lines(
+        buf,
+        0,
+        -1,
+        false,
+        { "<<<<<<< HEAD", "ours", "=======", "theirs", ">>>>>>> feature" }
+      )
+    end)
+
+    after_each(function()
+      package.loaded["open.registry"] = saved_open
+      vim.api.nvim_buf_delete(buf, { force = true })
+      require("gitsuite.config").setup({})
+    end)
+
+    for off in pairs(ENTRIES) do
+      it("features." .. off .. " = false leaves out exactly its entries", function()
+        require("gitsuite.config").setup({ features = { [off] = false } })
+        local items = menu.items(buf)
+        for family, names in pairs(ENTRIES) do
+          for _, name in ipairs(names) do
+            assert.equals(family ~= off, find(items, name) ~= nil, name)
+          end
+        end
+      end)
+    end
+
+    it("all of them off: no item and no submenu", function()
+      local features = {}
+      for family in pairs(ENTRIES) do
+        features[family] = false
+      end
+      require("gitsuite.config").setup({ features = features })
+      assert.same({}, menu.items(buf))
+      assert.is_nil(menu.submenu())
+    end)
+  end)
+
   it("submenu() wraps items() as one 'Git' fly-out entry", function()
     local sub = menu.submenu()
     assert.is_not_nil(sub)

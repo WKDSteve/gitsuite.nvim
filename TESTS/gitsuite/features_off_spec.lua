@@ -48,4 +48,20 @@ describe("gitsuite.bindings.usrcmds with features switched off", function()
       end
     end
   end)
+
+  it("a second registration of the same command replaces the routes of the first", function()
+    local usrcmds = require("gitsuite.bindings.usrcmds")
+    ---@param features table<string, boolean>
+    ---@return boolean
+    local function hunk_offered(features)
+      local config = require("gitsuite.config")
+      usrcmds.register(
+        config.setup({ commands = { git = "GitFeaturesAgain" }, features = features })
+      )
+      return vim.tbl_contains(vim.fn.getcompletion("GitFeaturesAgain ", "cmdline"), "hunk")
+    end
+    local first, second, third = hunk_offered({}), hunk_offered({ hunk = false }), hunk_offered({})
+    vim.api.nvim_del_user_command("GitFeaturesAgain")
+    assert.same({ true, false, true }, { first, second, third })
+  end)
 end)
