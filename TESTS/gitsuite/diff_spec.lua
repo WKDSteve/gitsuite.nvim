@@ -45,9 +45,10 @@ describe("gitsuite.features.diff", function()
 
   -- diff.nvim opens its split once the async `git show` returns.
   local function wait_for_split()
-    vim.wait(5000, function()
+    local opened = vim.wait(5000, function()
       return #vim.api.nvim_list_wins() > 1
     end, 10)
+    assert.is_true(opened, "the split of the diff did not open")
   end
 
   after_each(function()
