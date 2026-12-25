@@ -115,7 +115,11 @@ return {
       note = "the editor did not stand still (a busy machine alone takes half a second)",
     },
     { lua = "_G.timer:close()" },
-    { expect = [[vim.api.nvim_get_mode().blocking == false]], note = "no prompt to press away" },
+    {
+      -- since Neovim 0.13 the hit-enter prompt ("r") is not reported as blocking
+      expect = [[vim.api.nvim_get_mode().blocking == false and vim.api.nvim_get_mode().mode:sub(1, 1) ~= "r"]],
+      note = "no prompt to press away",
+    },
     { input = "j", note = "the next key goes to the dashboard" },
     { wait = [[vim.api.nvim_get_current_win() == _G.dwin() and vim.fn.line(".") == 2]] },
     { keys = "E" },
