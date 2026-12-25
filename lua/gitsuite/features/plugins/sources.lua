@@ -200,8 +200,9 @@ function M.offer(raw, candidates)
 end
 
 ---A typed path as an absolute one, expanded once (`~`, `$VAR`). A UNC path
----(server/share, wsl$/distro) keeps its leading double separator on Windows:
----`to_absolute` would collapse it to the current drive's root.
+---(server/share, wsl$/distro) keeps its server and share on Windows with every
+---lib.nvim: `to_absolute` keeps them since lib.nvim@507d2541, an older one
+---makes it a path on the current drive, and gitsuite names no minimum version.
 ---@param raw string
 ---@return string
 function M.absolute(raw)
