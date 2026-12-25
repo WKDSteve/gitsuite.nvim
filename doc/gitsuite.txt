@@ -357,6 +357,8 @@ full wiring (heirline, the native statusline) and why the cache is keyed by
 `:checkhealth gitsuite` reports:
   - lib.nvim / diff.nvim / ui.nvim presence (hard dependencies -- error if missing)
   - `git` on `$PATH`
+  - the optional plugins (color_my_ascii.nvim, insights.nvim, github_stats,
+    filetree.nvim, fidget.nvim, a picker provider, terminal.nvim; info only)
   - each adapter's availability (info, not warn/error -- see |gitsuite-adapters|)
   - the plugin sources `:Git plugins` reads (lazy, pack, clones)
   - the stored `:Git plugins report` reports (readable? from this machine?)
