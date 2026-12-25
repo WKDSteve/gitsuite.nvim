@@ -2,7 +2,7 @@
 ---@brief Single-repository git push/pull/fetch/update for the dashboard.
 ---@description
 --- Thin adapters over `lib.nvim.git`'s write primitives (`push_async`,
---- `pull_async`, `fetch_async`, `update_async`), reshaped from
+--- `pull_async`, `fetch_async`), reshaped from
 --- `(opts, on_done, git_cmd)` to `(repo, on_done)` -- the shape
 --- `gitsuite.features.dashboard.view`'s row/bulk actions already call,
 --- ported unchanged from reposcope.nvim's own `utils.repo_actions`.
@@ -61,17 +61,6 @@ function M.fetch(repo, on_done)
   git.fetch_async({ dir = repo }, by_changed(on_done, "fetched new refs"))
 end
 
----Fetches every remote of `repo` and then fast-forwards the current branch
------ the same pair `:Git dashboard update` runs across a whole page,
----expressed for a single repository so the bulk queue and a lone `gu` keymap
----agree on exactly what "update" means.
----@param repo string Absolute path to the repository
----@param on_done GitSuiteDashboardActionDone
----@return nil
-function M.update(repo, on_done)
-  git.update_async({ dir = repo }, by_changed(on_done, "fast-forwarded"))
-end
-
 ---How far the current branch of `repo` is from its upstream, as the last fetch left it.
 ---
 ---`on_done(ahead, behind)` with the two commit counts; `on_done(nil, nil, nil)` for a repository with nothing
@@ -106,6 +95,39 @@ local function ahead_behind(repo, on_done)
       end
     end
   )
+end
+
+---Fetches every remote of `repo` and then fast-forwards the current branch
+----- the same pair `:Git dashboard update` runs across a whole page,
+---expressed for a single repository so the bulk queue and a lone `gu` keymap
+---agree on exactly what "update" means.
+---
+---A branch that diverged cannot be fast-forwarded. That is told by the counts after the fetch, not by git's
+---message, which is a block of hints and may be translated. Every other failure keeps git's own message; the
+---fetch and the pull are two calls here so that a failed fetch is never judged by the counts of an earlier one.
+---@param repo string Absolute path to the repository
+---@param on_done GitSuiteDashboardActionDone
+---@return nil
+function M.update(repo, on_done)
+  git.fetch_async({ dir = repo }, function(fetched, ferr)
+    if not fetched then
+      on_done(false, ferr)
+      return
+    end
+    local report = by_changed(on_done, "fast-forwarded")
+    git.pull_async({ dir = repo }, function(ok, err, changed)
+      if ok then
+        report(ok, err, changed)
+        return
+      end
+      ahead_behind(repo, function(ahead, behind)
+        if (ahead or 0) > 0 and (behind or 0) > 0 then
+          err = ("diverged: %d ahead, %d behind - not fast-forwarded"):format(ahead, behind)
+        end
+        on_done(false, err)
+      end)
+    end)
+  end)
 end
 
 ---The remote-tracking refs of `repo` and where they point, `nil` when git could not list them.

@@ -28,7 +28,11 @@ return {
       timeout = 30000,
       note = "one went well, one did not",
     },
-    { expect = [[_G.said("bravo")]], note = "it is named" },
+    {
+      expect = [[_G.said("bravo: diverged: 1 ahead, 1 behind - not fast-forwarded")]],
+      note = "it is named, with how far it is off",
+    },
+    { expect = [[not _G.said("hint:")]], note = "without git's hints" },
     { expect = [[_G.subject(_G.clone("alpha")) == "second"]], note = "alpha has the new commit" },
     { expect = [[_G.subject(_G.clone("bravo")) == "local"]], note = "bravo stands where it stood" },
     {

@@ -52,7 +52,9 @@ something only here and for `:Git! plugins report`; every other `:Git!` is refus
 `:Git dashboard update` is the headless counterpart: fetch + fast-forward
 pull over every repository in `dir`/`dashboard.base_dir`, no UI, one
 summary notification when it's done — the same pair the dashboard's own
-`gu` key runs without leaving the panel.
+`gu` key runs without leaving the panel. A repository that diverged cannot be
+fast-forwarded; it is named with its counts (`beta: diverged: 1 ahead, 2 behind -
+not fast-forwarded`), any other failure with git's own message.
 
 Every closing message says how long the run took: the summary of `gf`, `f` on
 marked rows, `gp`, `gP`, `gS`/`gs` and fetch on open ends its first line with
