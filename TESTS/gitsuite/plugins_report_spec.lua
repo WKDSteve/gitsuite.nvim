@@ -81,6 +81,30 @@ describe("gitsuite.features.plugins.state (the report store)", function()
     f:close()
   end)
 
+  it("keeps every unreadable file, also three within one second", function()
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local real_time = os.time
+    ---@diagnostic disable-next-line: duplicate-set-field
+    os.time = function(...)
+      return select("#", ...) > 0 and real_time(...) or NOW
+    end
+    local kept = {}
+    local ok, err = pcall(function()
+      for i, text in ipairs({ "{ first", "{ second", "{ third" }) do
+        F.write(path, text)
+        local _, info = state.load(path)
+        kept[i] = info.recovered
+      end
+    end)
+    os.time = real_time
+    assert.is_true(ok, tostring(err))
+    for i, text in ipairs({ "{ first", "{ second", "{ third" }) do
+      local f = assert(io.open(kept[i], "rb"))
+      assert.equals(text, f:read("*a"))
+      f:close()
+    end
+  end)
+
   it("treats valid JSON of the wrong shape as unreadable too", function()
     vim.fn.mkdir(vim.fs.dirname(path), "p")
     F.write(path, '{"hello":"world"}')
