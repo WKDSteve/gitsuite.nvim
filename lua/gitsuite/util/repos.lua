@@ -177,9 +177,9 @@ function M.normalize_path(path)
   return key
 end
 
----The key `normalize_path` gives, for a path that is a real name: the same spelling (a UNC path loses a leading
----slash there, so the two sides must agree), but nothing in it is expanded. Use it where a real path is compared
----with a configured one.
+---The key `normalize_path` gives, for a path that is a real name: the same spelling (on Windows a UNC path
+---keeps its server and share in both), but nothing in it is expanded. Use it where a real path is compared with a
+---configured one.
 ---@param path string Absolute
 ---@return string
 function M.literal_key(path)
