@@ -66,9 +66,9 @@ local function debounce_handle()
   if not debounced or debounced_ms ~= M.DELAY_MS then
     if debounced then debounced.cancel() end
     debounced_ms = M.DELAY_MS
-    debounced = require("lib.nvim.debounce").new(function(mode, baseline)
+    debounced = require("lib.nvim.debounce").new(function(mode, baseline, place)
       started_at = nil
-      M.run(mode, baseline)
+      M.run(mode, baseline, place)
     end, M.DELAY_MS)
   end
   return debounced
@@ -195,8 +195,9 @@ end
 ---says the sync updated nothing.
 ---@param mode "toast"|"open"
 ---@param baseline GitSuite.LazySync.Baseline
+---@param place? GitSuite.Asked  Where the user was when the sync ended: who has moved on since keeps the focus.
 ---@return nil
-function M.run(mode, baseline)
+function M.run(mode, baseline, place)
   if not has_ui() then return end
   local fresh = false
   require("gitsuite.features.plugins").report({
@@ -214,7 +215,9 @@ function M.run(mode, baseline)
         source = "gitsuite",
         title = "[gitsuite] :Lazy sync",
       })
-      if mode == "open" and fresh then require("gitsuite.features.plugins").show(report) end
+      if mode == "open" and fresh then
+        require("gitsuite.features.plugins").show(report, { place = place })
+      end
     end,
   })
 end
@@ -228,7 +231,8 @@ function M.on_sync(mode)
   local baseline = { since = started_at }
   -- (read now, while lazy.nvim's record is the one of this sync)
   if not baseline.since then baseline.moved = M.lazy_moved() end
-  debounce_handle().call(mode, baseline)
+  -- (the report is built later, and by then the user may be somewhere else)
+  debounce_handle().call(mode, baseline, require("gitsuite.util.asked").here())
 end
 
 ---Whether this code runs inside a `User LazySync` autocmd -- e.g. lazy.nvim
