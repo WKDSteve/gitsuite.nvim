@@ -18,6 +18,16 @@ local UNSET = {
   "RULES_VAULT",
   "TASKS_VAULT",
   "TASKS_MARKER_DOCS",
+  -- git's own pointers (a run from a git hook has them): a fixture's `git commit` would go to the real repository
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_COMMON_DIR",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_NAMESPACE",
+  "GIT_CONFIG",
+  "GIT_CONFIG_COUNT",
+  "GIT_CONFIG_PARAMETERS",
   -- what testing.nvim carries on for a child that runs on the user's config
   "TESTING_OUTER_REPOS_DIR",
   "TESTING_OUTER_NVIM_CONFIG_DIR",
@@ -35,9 +45,12 @@ local STATE = {
 local machine = {}
 local repos = vim.env.REPOS_DIR
 for _, name in ipairs(UNSET) do
-  machine[name] = vim.env[name]
+  -- git's pointers are never given back: no sheet means "commit into the repository of the hook"
+  if name:sub(1, 4) ~= "GIT_" then machine[name] = vim.env[name] end
   vim.env[name] = nil
 end
+-- the global config is off in TESTS/minimal_init.lua; this keeps the system one out as well
+vim.env.GIT_CONFIG_NOSYSTEM = "1"
 
 -- a script a spec starts finds lib.nvim through `$REPOS_DIR` too: name the checkout itself instead
 if repos and repos ~= "" and (vim.env.LIB_NVIM_DIR or "") == "" then
@@ -46,8 +59,9 @@ if repos and repos ~= "" and (vim.env.LIB_NVIM_DIR or "") == "" then
 end
 
 local env = vim.fn.environ()
--- (testing.nvim takes `$TESTING_CHILD_JOB` away before this runs; these two stay)
-if env.TESTING_OUTER_XDG_STATE_HOME == nil and env.TESTING_QUEUE ~= "off" then
+-- A child of testing.nvim has `$TESTING_OUTER_XDG_STATE_HOME` (empty when the parent had none). Not `$TESTING_QUEUE`:
+-- the in-process runner of testing.nvim switches it off too, and that editor has the folders of the machine.
+if env.TESTING_OUTER_XDG_STATE_HOME == nil then
   local sandbox = vim.fs.normalize(vim.fn.tempname()) .. "-sandbox"
   for name, folder in pairs(STATE) do
     vim.fn.mkdir(sandbox .. "/" .. folder, "p")

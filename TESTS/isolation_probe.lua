@@ -81,10 +81,11 @@ if in_decoy(base) then out.paths[#out.paths + 1] = "resolve_base_dir" end
 local folder = vim.fn.tempname()
 vim.fn.mkdir(folder, "p")
 local git = vim
-  .system({ "git", "config", "--get", "user.name" }, { cwd = folder, text = true })
+  .system({ "git", "config", "--get-regexp", "^user[.]" }, { cwd = folder, text = true })
   :wait()
 out.git_user = vim.trim(git.stdout or "")
 
+out.nosystem = vim.env.GIT_CONFIG_NOSYSTEM
 out.touched = touched
 local file = assert(io.open(result, "wb"))
 file:write(vim.json.encode(out))
