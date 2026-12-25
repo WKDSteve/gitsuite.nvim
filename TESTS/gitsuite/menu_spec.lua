@@ -281,7 +281,8 @@ describe("gitsuite.integrations.menu", function()
 
     after_each(function()
       package.loaded["open.registry"] = saved_open
-      vim.api.nvim_buf_delete(buf, { force = true })
+      -- the buffer can be gone by now
+      if vim.api.nvim_buf_is_valid(buf) then vim.api.nvim_buf_delete(buf, { force = true }) end
       require("gitsuite.config").setup({})
     end)
 
