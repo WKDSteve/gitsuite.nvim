@@ -11,6 +11,9 @@ describe("gitsuite plugin sources", function()
     { io, "open" },
     { package.loaded, "lazy.core.config" },
     { package.preload, "lazy" },
+    { vim.fn, "fnamemodify" },
+    { vim.fs, "normalize" },
+    { package.loaded, "lib.nvim.cross.platform.is_windows", "lib.nvim.cross.fs.to_absolute" },
   })
 
   local F = dofile(dir_of_spec .. "plugins_fixture.lua")()
@@ -734,6 +737,47 @@ describe("gitsuite plugin sources", function()
       assert.is_not_nil(target, err)
       assert.equals("path", target.kind)
       assert.is_truthy(target.dir:find("^//localhost/"))
+    end)
+
+    ---`sources` as it loads on the given system, with a lib.nvim that keeps no share (before 507d2541).
+    ---@param win boolean
+    local function with_old_lib(win)
+      local normalize, modify = vim.fs.normalize, vim.fn.fnamemodify
+      vim.fs.normalize = function(path, opts)
+        return normalize(path, vim.tbl_extend("force", opts or {}, { win = win }))
+      end
+      -- Linux does not know `\\server` as absolute and would put the working directory in front
+      vim.fn.fnamemodify = function(path, mods)
+        if win and mods == ":p" and path:match("^[/\\][/\\]") then return path end
+        return modify(path, mods)
+      end
+      package.loaded["lib.nvim.cross.platform.is_windows"] = function()
+        return win
+      end
+      package.loaded["lib.nvim.cross.fs.to_absolute"] = function(path)
+        return (path:gsub("[/\\]+", "/"))
+      end
+      return dofile(debug.getinfo(sources.absolute, "S").source:sub(2))
+    end
+
+    it("on Windows keeps the server and the share, whichever lib.nvim is installed", function()
+      local windows = with_old_lib(true)
+      for path, want in pairs({
+        ["//server/share"] = "//server/share",
+        ["//server/share/x/"] = "//server/share/x",
+        ["\\\\server\\share\\x\\"] = "//server/share/x",
+        ["//wsl.localhost/Distro/home"] = "//wsl.localhost/Distro/home",
+        ["\\\\wsl$\\Distro\\home"] = "//wsl$/Distro/home",
+        ["//server/share/a/../b"] = "//server/share/b",
+        ["//server/share/../../x"] = "//server/share/x",
+        ["C:/x"] = "C:/x",
+      }) do
+        assert.equals(want, windows.absolute(path), path)
+      end
+    end)
+
+    it("elsewhere leaves a path with two slashes in front to lib.nvim", function()
+      assert.equals("/server/share/x", with_old_lib(false).absolute("//server/share/x"))
     end)
 
     it("completes names without reading any clone's configuration", function()
