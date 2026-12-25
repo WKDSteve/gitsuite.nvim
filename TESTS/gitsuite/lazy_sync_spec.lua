@@ -75,12 +75,12 @@ describe("gitsuite.integrations.lazy", function()
   local plugins = require("gitsuite.features.plugins")
   local popup = require("lib.nvim.notify").popup
   local saved = {}
-  local builds, toasts, shown, uis, accepted
+  local builds, toasts, shown, places, uis, accepted
   ---The report the stubbed builder hands back next.
   local next_report
 
   before_each(function()
-    builds, toasts, shown, uis, accepted = {}, {}, {}, { {} }, {}
+    builds, toasts, shown, places, uis, accepted = {}, {}, {}, {}, { {} }, {}
     next_report = function()
       return fake_report(nil, run_ago(0))
     end
@@ -101,8 +101,9 @@ describe("gitsuite.integrations.lazy", function()
         opts.on_done(report)
       end)
     end
-    plugins.show = function(report)
+    plugins.show = function(report, opts)
       shown[#shown + 1] = report
+      places[#shown] = opts and opts.place
     end
     popup.deliver = function(msg, level, opts)
       toasts[#toasts + 1] = { msg = msg, level = level, opts = opts }
@@ -203,6 +204,27 @@ describe("gitsuite.integrations.lazy", function()
     assert.equals(1, #builds)
     assert.equals(1, #toasts)
     assert.equals(1, #shown)
+  end)
+
+  it("'open' tells the report where the user was when the sync ended", function()
+    local view = require("gitsuite.features.plugins.view")
+    lazy.setup(config.setup({ plugins = { after_sync = "open" } }))
+    local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+    fire(1, "LazySyncPre")
+    fire(1)
+    vim.cmd("new")
+    local other = vim.api.nvim_get_current_win()
+    settle()
+    local place = places[1]
+    local moved_on = place and not view.still_at(place)
+    vim.api.nvim_win_close(other, true)
+    vim.api.nvim_set_current_win(win)
+    assert.equals(1, #shown)
+    assert.is_truthy(place, "the report is not told")
+    assert.equals(win, place.win)
+    assert.equals(buf, place.buf)
+    assert.is_true(moved_on, "in another window the user has moved on")
+    assert.is_true(view.still_at(place), "back there nobody has")
   end)
 
   it("does nothing headless (no UI attached)", function()
