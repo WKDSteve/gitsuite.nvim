@@ -131,7 +131,8 @@ web host (or copies the hash when the host is not recognised), `<M-o>` does the
 same without closing the list, `<M-y>` copies the hash. There is deliberately no
 lazygit key: lazygit can change a clone, this feature never does — use
 `:Git ui lazygit <dir>` for that. `--out=buffer` keeps a read-only listing,
-`--out=clipboard` copies it.
+`--out=clipboard` copies it. If you are in another window or buffer when git
+answers, neither the picker nor the listing opens; a message says so.
 
 It only **reads**: one `git log` process per call, never a fetch, never a write
 to the clone, and no patch or file-content output (so neither a missing blob in a
@@ -178,7 +179,9 @@ stores a new report. While a report is built, its progress goes through
 as it was, cursor included: `:Git plugins` opens it again, or after a restart
 the newest stored report, without a scan. Its keys are in
 [BINDINGS.md](BINDINGS.md#plugins-report-keys-component-local). `--out=buffer`
-is the same report as a read-only Markdown buffer.
+is the same report as a read-only Markdown buffer; it does not open when you are
+in another window or buffer by the time the report is built (a message says so,
+`--last --out=buffer` shows it).
 
 - `--mode=updated` (default, `plugins.mode`): what the **last update** changed.
   The state before the update comes from each clone's own HEAD reflog, which
