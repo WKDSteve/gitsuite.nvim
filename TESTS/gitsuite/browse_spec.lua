@@ -143,5 +143,19 @@ describe("gitsuite.features.browse", function()
       -- /src/branch/<hash> is a 404 there
       assert.equals("https://codeberg.org/o/r/src/commit/" .. short .. "/a.md", (file()))
     end)
+
+    it("a remote URL that cannot be read is named without its credentials", function()
+      for _, url in ipairs({
+        "https://me:s3cret@example.org/only-a-name",
+        "https://me:s3c@ret@example.org/only-a-name",
+        "https://example.org/only-a-name?private_token=s3cret",
+      }) do
+        F.git(dir, "config", "remote.origin.url", url)
+        opened, errors = nil, {}
+        local url_opened, err = file()
+        assert.is_nil(url_opened)
+        assert.equals("browse: could not parse remote URL: https://example.org/only-a-name", err)
+      end
+    end)
   end)
 end)

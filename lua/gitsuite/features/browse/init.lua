@@ -32,6 +32,18 @@ local function file_location(bufnr)
 end
 
 ---@internal
+--- A remote URL as a message may show it: without user, password or token, and
+--- without a query (`?private_token=...`). A password can hold an `@` of its
+--- own, so everything up to the last one goes.
+---@param remote_url string
+---@return string
+local function without_credentials(remote_url)
+  local scheme, rest = remote_url:match("^(%w[%w+.-]*://)(.*)$")
+  if not scheme then return remote_url end
+  return scheme .. rest:gsub("^.*@", ""):gsub("[?#].*$", "")
+end
+
+---@internal
 --- Resolve remote/host/branch/relative-path for the current buffer.
 --- Every failure reason is distinct (ERR-10/11) so the caller can say
 --- exactly what went wrong instead of one generic "browse failed".
@@ -62,7 +74,9 @@ local function resolve(bufnr, done)
     local remote_url = gitq.line(res[1])
     if not remote_url then return done(nil, "no 'origin' remote") end
     local remote = url.parse_remote(remote_url)
-    if not remote then return done(nil, "could not parse remote URL: " .. remote_url) end
+    if not remote then
+      return done(nil, "could not parse remote URL: " .. without_credentials(remote_url))
+    end
 
     local kind = url.host_kind(remote.host, cfg.browse.hosts)
     if not kind then
