@@ -720,16 +720,69 @@ local function _list_repo_entries(dir, repo_root)
   return entries, truncated
 end
 
+---Where a file or a report of the dashboard is to open.
+---@class DashboardPlace
+---@field win integer
+---@field buf integer What `win` shows
+
+---@private
+---@internal
+---The window something opens in when it is asked for now: the dashboard's own, or the one below its popup, which is
+---closed for it. The lists stay open while another window is entered, so this is remembered when the first one opens;
+---the row of the dashboard with it, for `q`.
+---@return DashboardPlace
+local function _place()
+  local win = vim.api.nvim_get_current_win()
+  if _last_view then _last_view.line = vim.api.nvim_win_get_cursor(win)[1] end
+  local function floats(w)
+    return vim.api.nvim_win_get_config(w).relative ~= ""
+  end
+  if floats(win) then
+    local below = vim.fn.win_getid(vim.fn.winnr("#"))
+    if below == 0 or floats(below) then
+      below = vim.iter(vim.api.nvim_tabpage_list_wins(0)):find(function(w)
+        return not floats(w)
+      end)
+    end
+    win = below
+  end
+  return { win = win, buf = vim.api.nvim_win_get_buf(win) }
+end
+
+---@private
+---@internal
+---Goes to `place`. When its window is closed or shows another buffer it is said, and nothing changes.
+---@param place DashboardPlace
+---@param what string What was to be opened
+---@param before_open? fun(): nil Called right before (e.g. to close a popup)
+---@return boolean there
+local function _go_to_place(place, what, before_open)
+  local win = place.win
+  if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= place.buf then
+    notify(
+      ("Not opened, the window it was asked for in is closed or shows another buffer: %s"):format(
+        what
+      ),
+      3
+    )
+    return false
+  end
+  if before_open then before_open() end
+  vim.api.nvim_set_current_win(win)
+  return true
+end
+
 ---@private
 ---@internal
 ---Opens `path` (`:edit`) and, on an interactive dashboard, binds `q` to wipe
 ---it and return to the dashboard. Shared by the README shortcut and the
 ---file browser below.
 ---@param path string
+---@param place DashboardPlace
 ---@param before_open? fun(): nil Called right before the file is opened (e.g. to close a popup)
 ---@return nil
-local function _open_repo_path(path, before_open)
-  if before_open then before_open() end
+local function _open_repo_path(path, place, before_open)
+  if not _go_to_place(place, path, before_open) then return end
   literal.ex("edit", path)
 
   -- Bound explicitly rather than via a BufWinLeave autocmd: navigating away
@@ -764,8 +817,9 @@ end
 ---@param before_open? fun(): nil
 ---@param dir? string Absolute path to browse; defaults to `record.path`
 ---@param label? string Short display name for `dir`; defaults to `record.name`
+---@param place? DashboardPlace From the list or question before this one; default: as asked now
 ---@return nil
-local function _browse_repo(record, before_open, dir, label)
+local function _browse_repo(record, before_open, dir, label, place)
   local base_dir = dir or record.path
   local entries, truncated = _list_repo_entries(base_dir, record.path)
   local at_root = base_dir == record.path
@@ -794,9 +848,7 @@ local function _browse_repo(record, before_open, dir, label)
     end
   end
 
-  -- Remember where we were before the popup is torn down, so `q` can put the
-  -- dashboard back on the same row.
-  if _last_view then _last_view.line = vim.api.nvim_win_get_cursor(0)[1] end
+  place = place or _place()
 
   kit.select({
     items = entries,
@@ -811,14 +863,14 @@ local function _browse_repo(record, before_open, dir, label)
         local parent = vim.fn.fnamemodify(base_dir, ":h")
         local parent_label = parent == record.path and record.name
           or vim.fn.fnamemodify(parent, ":t")
-        _browse_repo(record, before_open, parent, parent_label)
+        _browse_repo(record, before_open, parent, parent_label, place)
         return
       end
       local path = base_dir .. "/" .. entry.name
       if entry.is_dir then
-        _browse_repo(record, before_open, path, entry.name)
+        _browse_repo(record, before_open, path, entry.name, place)
       else
-        _open_repo_path(path, before_open)
+        _open_repo_path(path, place, before_open)
       end
     end,
   })
@@ -840,9 +892,7 @@ local function _open_readme(record, before_open)
     return
   end
 
-  -- Remember where we were before the popup is torn down, so `q` can put the
-  -- dashboard back on the same row.
-  if _last_view then _last_view.line = vim.api.nvim_win_get_cursor(0)[1] end
+  local place = _place()
 
   kit.confirm({
     question = ('Open README.md of "%s"?'):format(record.name),
@@ -850,9 +900,9 @@ local function _open_readme(record, before_open)
     default = 1,
     on_answer = function(choice)
       if choice == "Open README.md" then
-        _open_repo_path(readme_path, before_open)
+        _open_repo_path(readme_path, place, before_open)
       elseif choice == "Browse files…" then
-        _browse_repo(record, before_open)
+        _browse_repo(record, before_open, nil, nil, place)
       end
     end,
   })
@@ -1597,12 +1647,11 @@ local EXPORT_TARGETS = {
 ---Opens `lines` in a fresh scratch buffer; `q` wipes it and returns to the dashboard.
 ---@param lines string[]
 ---@param id string Report id, for the buffer's name
+---@param place DashboardPlace
 ---@param before_open? fun(): nil Closes a popup dashboard first
 ---@return nil
-local function _export_to_buffer(lines, id, before_open)
-  -- So that `q` puts the dashboard back on the row the user was on.
-  if _last_view then _last_view.line = vim.api.nvim_win_get_cursor(0)[1] end
-  if before_open then before_open() end
+local function _export_to_buffer(lines, id, place, before_open)
+  if not _go_to_place(place, "the export", before_open) then return end
   vim.cmd.enew()
   local buf = vim.api.nvim_get_current_buf()
   vim.bo[buf].buftype = "nofile"
@@ -1674,6 +1723,7 @@ local function _export(ctx)
     return
   end
   local reports = export.reports(ctx.records)
+  local place = _place()
   kit.select({
     items = reports,
     title = "Export which repositories?",
@@ -1705,7 +1755,7 @@ local function _export(ctx)
               end
             end)
           elseif target.id == "buffer" then
-            _export_to_buffer(lines, rep.id, ctx.before_open)
+            _export_to_buffer(lines, rep.id, place, ctx.before_open)
           else
             _export_to_file(lines, rep.id)
           end
