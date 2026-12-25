@@ -157,5 +157,122 @@ describe("gitsuite.features.browse", function()
         assert.equals("browse: could not parse remote URL: https://example.org/only-a-name", err)
       end
     end)
+
+    describe("without an origin", function()
+      local function remote(name, url)
+        F.git(dir, "remote", "add", name, url)
+      end
+      local function upstream(name)
+        F.git(dir, "config", "branch.main.remote", name)
+        F.git(dir, "config", "branch.main.merge", "refs/heads/main")
+      end
+
+      it("the remote of the branch's upstream is used, whatever else there is", function()
+        remote("fork", "https://github.com/me/r.git")
+        remote("up.stream", "https://gitlab.com/o/r.git")
+        upstream("up.stream")
+        assert.equals("https://gitlab.com/o/r/-/blob/main/a.md", (file()))
+      end)
+
+      it("origin still wins over the upstream", function()
+        remote("origin", "https://github.com/me/r.git")
+        remote("upstream", "https://gitlab.com/o/r.git")
+        upstream("upstream")
+        assert.equals("https://github.com/me/r/blob/main/a.md", (file()))
+      end)
+
+      it("the only remote is used when the branch has no upstream", function()
+        remote("forge", "https://github.com/o/r.git")
+        assert.equals("https://github.com/o/r/blob/main/a.md", (file()))
+      end)
+
+      it("several remotes and no upstream: nothing opens, they are named", function()
+        remote("one", "https://me:s3cret@github.com/o/r.git")
+        remote("two", "https://gitlab.com/o/r.git")
+        local url, err = file()
+        assert.is_nil(url)
+        assert.equals(
+          "browse: no 'origin' remote, and no upstream to choose one of these by: one, two",
+          err
+        )
+      end)
+
+      it("a detached HEAD has no upstream: the only remote, or the names of several", function()
+        local short = vim.trim(F.git(dir, "rev-parse", "--short", "HEAD"))
+        remote("one", "https://github.com/o/r.git")
+        upstream("one")
+        F.git(dir, "checkout", "-q", "--detach")
+        assert.equals("https://github.com/o/r/blob/" .. short .. "/a.md", (file()))
+        remote("two", "https://gitlab.com/o/r.git")
+        opened = nil
+        local url, err = file()
+        assert.is_nil(url)
+        assert.truthy(err:find("one, two", 1, true), err)
+      end)
+
+      it("an upstream that is a local branch ('.') is no remote", function()
+        remote("one", "https://github.com/o/r.git")
+        upstream(".")
+        assert.equals("https://github.com/o/r/blob/main/a.md", (file()))
+        remote("two", "https://gitlab.com/o/r.git")
+        opened = nil
+        local url, err = file()
+        assert.is_nil(url)
+        assert.truthy(err:find("one, two", 1, true), err)
+      end)
+
+      it("an upstream whose remote is gone counts as none", function()
+        remote("one", "https://github.com/o/r.git")
+        upstream("gone")
+        assert.equals("https://github.com/o/r/blob/main/a.md", (file()))
+      end)
+
+      it("a remote that is no web host opens nothing", function()
+        remote("share", "x")
+        for _, url in ipairs({
+          "/srv/git/o/r.git",
+          "file:///srv/git/o/r.git",
+          "//server/share/o/r.git",
+          [[\\server\share\o\r.git]],
+          [[C:\git\o\r.git]],
+        }) do
+          F.git(dir, "config", "remote.share.url", url)
+          opened, errors = nil, {}
+          local web, err = file()
+          assert.is_nil(web, url)
+          assert.equals("browse: could not parse remote URL: " .. url, err)
+        end
+        for _, login in ipairs({ "me:s3cret", "me:s3c@ret", "s3cret" }) do
+          F.git(dir, "config", "remote.share.url", "https://" .. login .. "@example.org/o/r.git")
+          opened, errors = nil, {}
+          local web, err = file()
+          assert.is_nil(web)
+          -- a raw '@' in the password is no valid URL: that one is reported as unreadable
+          assert.truthy(err:find("example.org", 1, true), err)
+          assert.is_nil(err:find("s3c", 1, true), err)
+        end
+      end)
+
+      it("the credentials of the chosen remote are not in the URL", function()
+        remote("forge", "https://me:s3cret@github.com/o/r.git")
+        assert.equals("https://github.com/o/r/blob/main/a.md", (file()))
+      end)
+
+      it("an upstream given as a URL is not used and not shown", function()
+        remote("one", "https://github.com/o/r.git")
+        remote("two", "https://gitlab.com/o/r.git")
+        upstream("https://me:s3cret@github.com/o/r.git")
+        local url, err = file()
+        assert.is_nil(url)
+        assert.truthy(err:find("one, two", 1, true), err)
+        assert.is_nil(err:find("s3cret", 1, true), err)
+      end)
+
+      it("no remote at all is told as before", function()
+        local url, err = file()
+        assert.is_nil(url)
+        assert.equals("browse: no 'origin' remote", err)
+      end)
+    end)
   end)
 end)
