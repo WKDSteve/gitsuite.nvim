@@ -27,6 +27,9 @@
 --- diff.nvim, gitsuite's other hard dependency, so both stay offered either
 --- way -- the point of GS-09 (previously the entire section, blame and
 --- diff included, vanished the moment gitsigns wasn't loaded).
+---
+--- A family switched off (`features.<scope> = false`) has no `:Git` route, so
+--- its entries are left out as well.
 
 local contextmenu = require("lib.nvim.contextmenu")
 local nerd = require("lib.nvim.ui.nerd_font")
@@ -68,13 +71,14 @@ local function route(args)
 end
 
 ---The git actions, as a flat item list a host composes into its own menu.
----Never empty: Blame and Diff always contribute at least one entry.
+---Empty only when every family it draws from is switched off in `features`.
 ---@param bufnr? integer  Buffer the menu acts on (default: the current one);
 ---  only the Conflict group depends on it.
 ---@return Lib.ContextMenu.Item[]
 function M.items(bufnr)
   local out = {}
-  local gitsigns = has_gitsigns()
+  local on = require("gitsuite.config").get().features
+  local gitsigns = on.hunk and has_gitsigns()
 
   contextmenu.group(
     out,
@@ -107,9 +111,9 @@ function M.items(bufnr)
       "rb",
       { icon = icon("F021", "-") }
     ),
-    -- Falls back to :Git diff head (diff.nvim) without gitsigns -- always offered.
+    -- Falls back to :Git diff head (diff.nvim) without gitsigns, so not gated on it.
     contextmenu.entry(
-      true,
+      on.hunk,
       "Preview Hunk",
       route("hunk preview"),
       "hp",
@@ -121,9 +125,15 @@ function M.items(bufnr)
   contextmenu.group(
     out,
     contextmenu.heading("Blame"),
-    contextmenu.entry(true, "Blame Line", route("blame line"), "b", { icon = icon("F007", "b") }),
     contextmenu.entry(
-      true,
+      on.blame,
+      "Blame Line",
+      route("blame line"),
+      "b",
+      { icon = icon("F007", "b") }
+    ),
+    contextmenu.entry(
+      on.blame,
       "Toggle Current Line Blame",
       route("blame toggle"),
       "tb",
@@ -144,14 +154,14 @@ function M.items(bufnr)
     out,
     contextmenu.heading("Diff"),
     contextmenu.entry(
-      true,
+      on.diff,
       "Diff Against HEAD",
       route("diff head"),
       nil,
       { icon = icon("F0EC", "d") }
     ),
     contextmenu.entry(
-      true,
+      on.diff,
       "Diff Last Commit",
       route("diff last"),
       nil,
@@ -168,7 +178,7 @@ function M.items(bufnr)
 
   -- `:Git browse` through open.nvim (an optional dependency of the browse
   -- feature only): without open.nvim the whole group is left out.
-  local browse = has_open()
+  local browse = on.browse and has_open()
   contextmenu.group(
     out,
     contextmenu.heading("Browse"),
@@ -194,7 +204,8 @@ function M.items(bufnr)
   -- conflict scan binds (`bindings/autocmds.lua`), shown only where they
   -- are really set.
   local buf = bufnr or vim.api.nvim_get_current_buf()
-  local conflicted = vim.api.nvim_buf_is_valid(buf)
+  local conflicted = on.conflict
+    and vim.api.nvim_buf_is_valid(buf)
     and require("gitsuite.features.conflict").has_conflicts(buf)
   local keys = conflicted and vim.b[buf].gitsuite_conflict_mappings_set == true
   ---@param key string
