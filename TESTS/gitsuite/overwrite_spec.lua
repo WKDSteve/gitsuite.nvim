@@ -226,19 +226,21 @@ describe("a file the user names is not replaced without a question", function()
     end)
 
     it("is refused where it means nothing", function()
-      -- said by gitsuite, or by the composer of lib.nvim, which says it with the next tick
+      -- said by the composer of lib.nvim, with the next tick; gitsuite itself says nothing
       local notify = vim.notify
+      local heard = {}
       vim.notify = function(msg)
-        messages[#messages + 1] = msg
+        heard[#heard + 1] = msg
       end
       vim.cmd("Git! conflict ours")
       vim.wait(1000, function()
-        return #messages > 0
+        return #heard > 0
       end, 5)
       vim.wait(20)
       vim.notify = notify
-      assert.equals(1, #messages)
-      assert.is_true(said("no ! allowed: :Git conflict ours"))
+      assert.equals(1, #heard)
+      assert.is_truthy(heard[1]:find("no ! allowed: :Git conflict ours", 1, true))
+      assert.same({}, messages)
     end)
   end)
 end)
