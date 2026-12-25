@@ -636,6 +636,58 @@ describe("gitsuite.features.dashboard", function()
     end)
 
     it(
+      "a repository found in a scanned directory is hidden by remove(), back with add()",
+      function()
+        local dashboard_status = require("gitsuite.features.dashboard.status")
+        local root = vim.fs.normalize(vim.fn.tempname())
+        for _, name in ipairs({ "alpha", "bravo" }) do
+          vim.fn.mkdir(root .. "/" .. name .. "/.git", "p")
+        end
+
+        ---The names a page finds, before any git runs.
+        local function found(scan)
+          local names, failure
+          scan(function(_, errors)
+            failure = errors[1]
+          end, {
+            on_discover = function(paths)
+              names = vim.tbl_map(vim.fs.basename, paths)
+            end,
+          })
+          table.sort(names or {})
+          return names, failure
+        end
+        -- the default page scans base_dir, a group a directory in its `paths`
+        local pages = {
+          [""] = function(...)
+            dashboard_status.scan(root, ...)
+          end,
+          p = function(...)
+            local on_done, stream = ...
+            dashboard_status.scan_group(dashboard_pages.apply("p", { root }), on_done, stream, "p")
+          end,
+        }
+        for key, scan in pairs(pages) do
+          dashboard_pages.remove(key, root .. "/bravo")
+          assert.same({ "alpha" }, (found(scan)), "hidden on page " .. vim.inspect(key))
+          dashboard_pages.add(key, root .. "/bravo")
+          assert.same({ "alpha", "bravo" }, (found(scan)), "back on page " .. vim.inspect(key))
+          dashboard_pages.remove(key, root .. "/bravo")
+          assert.same({ "alpha" }, (found(scan)), "hidden again on page " .. vim.inspect(key))
+        end
+
+        dashboard_pages.remove("", root .. "/alpha")
+        local names, failure = found(pages[""])
+        assert.is_nil(names)
+        assert.truthy(failure:find("removed from this page", 1, true), failure)
+        -- a repository asked for by its own path is shown all the same
+        assert.same({ "alpha" }, (found(function(...)
+          dashboard_status.scan(root .. "/alpha", ...)
+        end)))
+      end
+    )
+
+    it(
       "add() recognizes an already-added path under a different spelling as the same entry",
       function()
         dashboard_pages.add("p", "/tmp/gitsuite-dup/")

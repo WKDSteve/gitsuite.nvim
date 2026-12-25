@@ -54,7 +54,7 @@ local function scan_page(page, dir, on_done, stream)
     return
   end
   local paths = pages_state.apply(page.name, page.paths or {})
-  status.scan_group(paths, on_done, stream)
+  status.scan_group(paths, on_done, stream, page.name)
 end
 
 ---Opens `:Git dashboard [dir] [--out] [--to]`.

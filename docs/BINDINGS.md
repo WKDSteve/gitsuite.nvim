@@ -128,7 +128,7 @@ flickers, exclude the filetype `gitsuite-dashboard` in the plugin.
 | `r` / `R` | n | Re-read the row under the cursor / re-scan the current page |
 | `<C-l>`, `<Right>` / `<C-h>`, `<Left>` | n | Switch to the next / previous configured `dashboard.groups` page (see [configuration.md](configuration.md#dashboard)) |
 | `a` | n | Add a repository or directory path to the current page (`vim.ui.input`), persisted outside `setup()` |
-| `x` | n | Remove the repository under the cursor from the current page — never touches disk |
+| `x` | n | Remove the repository under the cursor from the current page, also one a scanned directory holds — never touches disk; persisted outside `setup()`, `a` with its path brings it back |
 | `E` | n | Export a report of the page: pick what (all with status, not clean, dirty, behind with the count, ahead, diverged; each with its repository count), then where (clipboard, new buffer, file; asks before replacing an existing file) |
 | `y` | n | Yank the repository's path |
 | `T` | n | Show the repository in [filetree.nvim](https://github.com/WKDSteve/filetree.nvim) (optional; without it `T` says so and the context menu leaves the entry out) |

@@ -536,10 +536,25 @@ function M.scan(path, on_complete, stream)
   end
 
   -- A path that is itself a repository is reported on its own; otherwise scan children.
-  local repos = is_git_repo(base_dir) and { base_dir } or collect_repos(base_dir)
+  -- One asked for by its own path is shown even when `x` has taken it off the page.
+  local found = is_git_repo(base_dir) and { base_dir } or collect_repos(base_dir)
+  local repos = found
+  if found[1] ~= base_dir then
+    repos = require("gitsuite.state.dashboard_pages").visible("", found)
+  end
+  local hidden = #found - #repos
   vim.list_extend(repos, extra_repo_paths(repos))
   if #repos == 0 then
-    fail("No git repositories found in " .. base_dir, 3)
+    if hidden > 0 then
+      fail(
+        ("Every repository in %s was removed from this page (`:Git dashboard <repository>`, then `a`, adds one back)"):format(
+          base_dir
+        ),
+        3
+      )
+    else
+      fail("No git repositories found in " .. base_dir, 3)
+    end
     return
   end
 
@@ -561,8 +576,9 @@ end
 ---@param paths string[] A group's configured paths
 ---@param on_complete fun(records: RepoDashboardRecord[], errors: string[]): nil
 ---@param stream? GitSuiteDashboardScanStream See `read_statuses`
+---@param page? string The group's name: repositories removed from that page with `x` are left out
 ---@return nil
-function M.scan_group(paths, on_complete, stream)
+function M.scan_group(paths, on_complete, stream, page)
   if vim.fn.executable("git") ~= 1 then
     notify("Cannot read repository status: 'git' is not available in PATH", 4)
     on_complete({}, {})
@@ -570,6 +586,7 @@ function M.scan_group(paths, on_complete, stream)
   end
 
   local repos = repos_util.resolve_group_repos(paths)
+  if page then repos = require("gitsuite.state.dashboard_pages").visible(page, repos) end
   if #repos == 0 then
     notify("No git repositories found for this dashboard group", 3)
     on_complete({}, {})

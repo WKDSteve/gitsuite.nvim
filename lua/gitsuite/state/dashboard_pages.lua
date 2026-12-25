@@ -105,7 +105,25 @@ function M.apply(key, static_paths)
   return out
 end
 
----Adds `add_path` to page `key`, persisted immediately. A no-op if it is
+---The repositories of page `key` that `M.remove` has not hidden. `M.apply` works on the configured entries; this is
+---for what a scan of a directory found (`dashboard.base_dir`, or a directory among a group's `paths`), whose
+---repositories are no entry of their own.
+---@param key string Page name, `""` for the default page
+---@param repos string[] Absolute repository paths
+---@return string[]
+function M.visible(key, repos)
+  ---@type table<string, boolean>
+  local removed = {}
+  for _, p in ipairs(entry(load(), key).removed) do
+    removed[literal_key(p)] = true
+  end
+  if next(removed) == nil then return repos end
+  return vim.tbl_filter(function(repo)
+    return not removed[literal_key(repo)]
+  end, repos)
+end
+
+---Adds `add_path` to page `key`, persisted immediately; one hidden by `M.remove` is shown again. A no-op if it is
 ---already there (compared via `normalize_path`, not raw string equality).
 ---@param key string
 ---@param add_path string
@@ -114,16 +132,20 @@ function M.add(key, add_path)
   local data = load()
   local e = entry(data, key)
   local norm = normalize_path(add_path)
+  e.removed = vim.tbl_filter(function(p)
+    return literal_key(p) ~= norm
+  end, e.removed)
   for _, p in ipairs(e.added) do
-    if normalize_path(p) == norm then return true end
+    if normalize_path(p) == norm then return save(data) end
   end
   e.added[#e.added + 1] = add_path
   return save(data)
 end
 
 ---Hides `remove_path` from page `key`: drops it from `added` if it was
----added at runtime, otherwise records it in `removed` so a statically
----configured entry stays hidden without editing `setup()`. Matched by
+---added at runtime, and records it in `removed` so a statically configured
+---entry, or one a directory scan finds, stays hidden without editing
+---`setup()`. Matched by
 ---the comparison key of both, since `remove_path` (the resolved
 ---`record.path` a dashboard row carries) rarely shares the exact spelling
 ---of whatever `add`/config used.
@@ -138,11 +160,11 @@ function M.remove(key, remove_path)
   for i, p in ipairs(e.added) do
     if normalize_path(p) == norm then
       table.remove(e.added, i)
-      return save(data)
+      break
     end
   end
   for _, p in ipairs(e.removed) do
-    if literal_key(p) == norm then return true end
+    if literal_key(p) == norm then return save(data) end
   end
   e.removed[#e.removed + 1] = remove_path
   return save(data)
