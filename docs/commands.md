@@ -171,7 +171,9 @@ plugin's compare page) in the browser, which also marks it as seen; `y`/`gy`
 copy the hash or the URL, `S` shows the clone's status (read only), `C` its
 CHANGELOG and `Q` puts the breaking commits into the quickfix list (both in the
 tab you came from, never in the report's own windows), `L` opens lazygit in the
-clone, `O` lists all of it as a menu and `F` jumps by name. The report itself
+clone, `O` lists all of it as a menu and `F` jumps by name. When you went to
+another window or began to type while the report was built, its tab opens
+behind the current one and a message names it. The report itself
 never pushes, pulls, fetches or writes a clone. A clone that could not be read
 is a `✗ error` row; `r` reads it again (for the tab only), `R` builds and
 stores a new report. While a report is built, its progress goes through

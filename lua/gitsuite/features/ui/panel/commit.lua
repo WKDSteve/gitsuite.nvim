@@ -12,6 +12,7 @@
 --- `--cleanup=strip`: git strips by `core.commentChar`, which may not be `#`,
 --- while the help lines this buffer writes always are.
 
+local asked = require("gitsuite.util.asked")
 local gitq = require("gitsuite.util.gitq")
 local notify = require("gitsuite.util.notify")
 
@@ -94,6 +95,7 @@ end
 ---@field busy boolean
 ---@field head string|nil amend: the commit the message is of
 ---@field on_done fun()|nil
+---@field left GitSuite.Asked|nil where closing the window put the user
 
 --- Open commit buffers, by buffer number.
 ---@type table<integer, Gitsuite.Panel.Commit>
@@ -109,11 +111,12 @@ end
 --- A float for `bufnr` over the middle of the editor, above the panel.
 ---@param bufnr integer
 ---@param amend boolean
+---@param enter boolean
 ---@return integer winid
-local function open_window(bufnr, amend)
+local function open_window(bufnr, amend, enter)
   local width = math.min(80, math.max(40, vim.o.columns - 8))
   local height = math.min(math.max(api.nvim_buf_line_count(bufnr) + 2, 12), vim.o.lines - 6)
-  local win = api.nvim_open_win(bufnr, true, {
+  local win = api.nvim_open_win(bufnr, enter, {
     relative = "editor",
     row = math.floor((vim.o.lines - height) / 2) - 1,
     col = math.floor((vim.o.columns - width) / 2),
@@ -175,7 +178,8 @@ local function commit(c)
       end
       vim.bo[c.bufnr].modified = true
       if not (c.winid and api.nvim_win_is_valid(c.winid)) then
-        c.winid = open_window(c.bufnr, c.amend)
+        -- `:wq` closed it; who went on from there meanwhile keeps the focus.
+        c.winid = open_window(c.bufnr, c.amend, c.left == nil or asked.still(c.left))
       end
       notify.error("commit failed, the message is kept:\n" .. (err or "git commit failed"))
     end
@@ -184,23 +188,25 @@ end
 
 --- Run the gates the config names (`panel.commit_gates`) against `root`.
 ---@param root string
-local function run_gates(root)
+---@param at GitSuite.Asked the commit window: a list of the gates never takes the focus from it
+local function run_gates(root, at)
   local gates = require("gitsuite.config").get().panel.commit_gates or {}
   if #gates == 0 then return end
   local mod = require("gitsuite.features.status.gates")
   for _, name in ipairs(gates) do
-    if type(mod[name]) == "function" then mod[name](root) end
+    if type(mod[name]) == "function" then mod[name](root, at) end
   end
 end
 
 --- Show the commit buffer that is open already again.
 ---@param c Gitsuite.Panel.Commit
 ---@param on_done fun()|nil
-local function show_again(c, on_done)
+---@param enter boolean
+local function show_again(c, on_done, enter)
   c.on_done = on_done or c.on_done
   if not (c.winid and api.nvim_win_is_valid(c.winid)) then
-    c.winid = open_window(c.bufnr, c.amend)
-  else
+    c.winid = open_window(c.bufnr, c.amend, enter)
+  elseif enter then
     api.nvim_set_current_win(c.winid)
   end
 end
@@ -210,12 +216,15 @@ end
 ---@param staged Gitsuite.Panel.Entry[]
 ---@param prefill string|nil
 ---@param on_done fun()|nil
+---@param at GitSuite.Asked where the commit was asked for
 ---@param head string|nil amend: the commit `prefill` is the message of
-local function create(root, amend, staged, prefill, on_done, head)
+local function create(root, amend, staged, prefill, on_done, at, head)
+  -- Who has moved on before git answered keeps the focus and the keys being typed.
+  local enter = asked.still(at)
   -- A second `c` while git still answered the first one: its buffer is here by now.
   local existing = M.find(root, amend)
   if existing then
-    show_again(existing, on_done)
+    show_again(existing, on_done, enter)
     return
   end
   local name = buffer_name(root, amend)
@@ -273,6 +282,9 @@ local function create(root, amend, staged, prefill, on_done, head)
     buffer = bufnr,
     callback = function()
       vim.schedule(function()
+        if api.nvim_buf_is_valid(bufnr) and vim.fn.bufwinid(bufnr) == -1 then
+          c.left = asked.here()
+        end
         if c.busy or not api.nvim_buf_is_valid(bufnr) or vim.fn.bufwinid(bufnr) ~= -1 then
           return
         end
@@ -284,10 +296,14 @@ local function create(root, amend, staged, prefill, on_done, head)
     end,
     desc = "gitsuite.nvim: closing the commit buffer drops the message",
   })
-  c.winid = open_window(bufnr, amend)
+  c.winid = open_window(bufnr, amend, enter)
   api.nvim_win_set_cursor(c.winid, { 1, 0 })
-  if not prefill or prefill == "" then vim.cmd("startinsert") end
-  run_gates(root)
+  if not enter then
+    notify.info("commit: the message window is open, <C-w>w enters it")
+  elseif not prefill or prefill == "" then
+    vim.cmd("startinsert")
+  end
+  run_gates(root, { win = c.winid, buf = bufnr })
 end
 
 --- Whether no commit is running and no git query of this module is pending:
@@ -321,13 +337,14 @@ function M.open(root, opts)
   local amend = opts.amend == true
   local existing = M.find(root, amend)
   if existing then
-    show_again(existing, opts.on_done)
+    show_again(existing, opts.on_done, true)
     return
   end
   if not amend and #opts.staged == 0 then
     notify.warn("commit: nothing staged; stage with s or a first (A amends the last commit)")
     return
   end
+  local at = asked.here()
   -- Read before the message: a commit made in between makes the two differ, never match.
   local head = amend and require("lib.nvim.git").head_hash_fast({ dir = root }) or nil
   local query = amend and { "log", "-1", "--format=%B" }
@@ -338,7 +355,7 @@ function M.open(root, opts)
         notify.error("commit: no commit to amend (" .. vim.trim(res.stderr or "") .. ")")
         return
       end
-      create(root, true, opts.staged, res.stdout or "", opts.on_done, head)
+      create(root, true, opts.staged, res.stdout or "", opts.on_done, at, head)
       return
     end
     local prefill
@@ -354,7 +371,7 @@ function M.open(root, opts)
         fd:close()
       end
     end
-    create(root, false, opts.staged, prefill, opts.on_done)
+    create(root, false, opts.staged, prefill, opts.on_done, at)
   end)
 end
 

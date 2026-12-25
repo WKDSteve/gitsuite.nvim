@@ -840,10 +840,45 @@ local function ensure_buffers()
   autocmds()
 end
 
+---Show the list buffer in a tab page of its own, after the one of `place`, and stay in the current window. No
+---autocommand sees a detour: a picker of the user would close on WinLeave.
+---@param place GitSuite.Plugins.Place
+---@return integer winid
+local function open_tab_behind(place)
+  local api = vim.api
+  local asked_tab = api.nvim_win_is_valid(place.win) and api.nvim_win_get_tabpage(place.win) or 0
+  local after = api.nvim_tabpage_get_number(asked_tab)
+  if api.nvim_open_tabpage then -- Neovim 0.12
+    return api.nvim_tabpage_get_win(api.nvim_open_tabpage(S.list_buf, false, { after = after }))
+  end
+  local back = api.nvim_get_current_win()
+  vim.cmd(("noautocmd %dtabnew"):format(after))
+  local win, empty = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  vim.cmd(("noautocmd buffer %d"):format(S.list_buf))
+  vim.cmd(("noautocmd call nvim_set_current_win(%d)"):format(back))
+  if empty ~= S.list_buf and #vim.fn.win_findbuf(empty) == 0 then
+    pcall(api.nvim_buf_delete, empty, {})
+  end
+  return win
+end
+
+---Dress `S.list_win`, the only window of `S.tab`, and open the preview beside it.
+local function furnish()
+  style_win(S.list_win)
+  vim.wo[S.list_win].cursorline = true
+  vim.wo[S.list_win].winbar = WINBAR
+  vim.t[S.tab].gitsuite_plugins_report = true
+  S.preview_win = nil
+  S.gen = (S.gen or 0) + 1
+  if S.preview_on then open_preview() end
+end
+
 ---Show `m` in the report tab: the tab is made (or found again) around the
 ---kept buffers, and the cursor goes back to what it was on.
 ---@param m GitSuite.ReportUi.Model
-function M.open(m)
+---@param place? GitSuite.Plugins.Place  Where the report was asked for (default: here, now). For who has moved on
+---  since, the tab is made or filled behind the current one and the focus stays.
+function M.open(m, place)
   local same_report = S.model and S.model.report.id == m.report.id
   if not same_report then
     S.model = m
@@ -869,7 +904,20 @@ function M.open(m)
   local current = vim.api.nvim_get_current_tabpage()
   if current ~= S.tab then S.origin_tab = current end
 
-  if tab_alive() and valid_win(S.list_win) then
+  -- In the report tab itself nobody has moved on from the report.
+  local behind = place ~= nil
+    and current ~= S.tab
+    and not require("gitsuite.features.plugins.view").still_at(place)
+  if behind and place then
+    if not (tab_alive() and valid_win(S.list_win)) then
+      -- A tab whose list window was closed (`:q` in it) is left to the windows still in it.
+      if tab_alive() then vim.t[S.tab].gitsuite_plugins_report = nil end
+      S.list_win = open_tab_behind(place)
+      S.tab = vim.api.nvim_win_get_tabpage(S.list_win)
+      furnish()
+    end
+    notify_info(("it is in tab page %d"):format(vim.api.nvim_tabpage_get_number(S.tab)))
+  elseif tab_alive() and valid_win(S.list_win) then
     vim.api.nvim_set_current_tabpage(S.tab)
     vim.api.nvim_set_current_win(S.list_win)
   else
@@ -889,13 +937,7 @@ function M.open(m)
     if scratch ~= S.list_buf and vim.api.nvim_buf_get_name(scratch) == "" then
       pcall(vim.api.nvim_buf_delete, scratch, {})
     end
-    style_win(S.list_win)
-    vim.wo[S.list_win].cursorline = true
-    vim.wo[S.list_win].winbar = WINBAR
-    vim.t[S.tab].gitsuite_plugins_report = true
-    S.preview_win = nil
-    S.gen = (S.gen or 0) + 1
-    if S.preview_on then open_preview() end
+    furnish()
   end
   M.redraw(S.cursor)
 end

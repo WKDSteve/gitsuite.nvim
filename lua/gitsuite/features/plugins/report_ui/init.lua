@@ -29,7 +29,7 @@ end
 ---Show `report` in the report tab, with the seen marks read fresh from their
 ---file and each clone's HEAD as it is now.
 ---@param report GitSuite.Plugins.Report
----@param opts? { ctx?: GitSuite.Plugins.ClassifyContext, seen_path?: string }
+---@param opts? { ctx?: GitSuite.Plugins.ClassifyContext, seen_path?: string, place?: GitSuite.Plugins.Place } `place`: where the report was asked for; who has moved on since keeps the focus.
 ---@return nil
 function M.open(report, opts)
   opts = opts or {}
@@ -56,7 +56,7 @@ function M.open(report, opts)
     seen = seen.set(marks),
     heads = M.heads(report),
   })
-  window.open(m)
+  window.open(m, opts.place)
 end
 
 ---`:Git plugins`: the report tab again if it was open in this Neovim, else the

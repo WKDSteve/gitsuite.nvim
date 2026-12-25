@@ -2,6 +2,7 @@
 --- Repo status / quickfix export -- `lib.nvim.git.status_porcelain`,
 --- already written, not duplicated. Native: no adapter needed.
 
+local asked = require("gitsuite.util.asked")
 local git = require("lib.nvim.git")
 local gitq = require("gitsuite.util.gitq")
 local notify = require("gitsuite.util.notify")
@@ -66,10 +67,11 @@ end
 
 ---Export the working tree's changed files (`git status --porcelain -u`) to
 ---the quickfix list. The editor does not wait for git; a newer call wins over
----one that is still waiting.
+---one that is still waiting. Who has moved on before the answer keeps the focus.
 ---@return nil
 function M.quickfix()
   local valid = gitq.ticket("status.quickfix")
+  local at = asked.here()
   -- `status --porcelain` names files relative to the repository root, whatever directory it ran in, so the
   -- root comes with it (two calls started together, as the gates do) and the paths are joined to that.
   gitq.all({
@@ -84,13 +86,14 @@ function M.quickfix()
       return
     end
     local status = root and st.code == 0 and git.parse_status(st.stdout) or nil
-    M.show_quickfix(status, root or vim.fn.getcwd())
+    M.show_quickfix(status, root or vim.fn.getcwd(), at)
   end)
 end
 
 ---@param status Lib.Git.StatusMap|nil
 ---@param cwd string  the repository root the paths in `status` are relative to
-function M.show_quickfix(status, cwd)
+---@param at? GitSuite.Asked  where the list was asked for (default: here, now)
+function M.show_quickfix(status, cwd, at)
   if not status or vim.tbl_isempty(status) then
     notify.info("status: nothing to report (clean working tree, or not a git repo)")
     return
@@ -110,7 +113,7 @@ function M.show_quickfix(status, cwd)
   end)
 
   vim.fn.setqflist({}, "r", { title = "gitsuite: status", items = qf })
-  vim.cmd("copen")
+  asked.copen(at or asked.here())
 end
 
 return M

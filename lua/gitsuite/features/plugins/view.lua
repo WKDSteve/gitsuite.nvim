@@ -6,6 +6,7 @@
 --- Everything that came out of the repository -- and everything derived from a
 --- path or a name in it -- goes through `text` first.
 
+local asked = require("gitsuite.util.asked")
 local text = require("gitsuite.features.plugins.text")
 local links = require("gitsuite.features.plugins.links")
 local notify = require("gitsuite.util.notify")
@@ -179,31 +180,22 @@ function M.open_commit(target, entry)
   end
 end
 
----Where something was asked for.
----@class GitSuite.Plugins.Place
----@field win integer
----@field buf integer What `win` showed then
+---@alias GitSuite.Plugins.Place GitSuite.Asked
 
 ---Remember the window and the buffer something is asked in: git answers later, and what opened in whatever window is
 ---current then would take the focus from there.
 ---@return GitSuite.Plugins.Place
 function M.asked_here()
-  return { win = vim.api.nvim_get_current_win(), buf = vim.api.nvim_get_current_buf() }
-end
-
----@param place GitSuite.Plugins.Place
----@return boolean
-local function shows_the_same(place)
-  return vim.api.nvim_win_is_valid(place.win) and vim.api.nvim_win_get_buf(place.win) == place.buf
+  return asked.here()
 end
 
 ---Is the user still at `place`? The listing or picker of an earlier answer takes the focus itself: being in one is no
----moving on, as long as the window beside it still shows its buffer.
+---moving on, as long as the window beside it still shows its buffer. Beginning to type or to select is.
 ---@param place GitSuite.Plugins.Place
 ---@return boolean
-local function still_at(place)
-  if not shows_the_same(place) then return false end
-  if vim.api.nvim_get_current_win() == place.win then return true end
+function M.still_at(place)
+  if not asked.shows_the_same(place) then return false end
+  if vim.api.nvim_get_current_win() == place.win then return asked.still(place) end
   local same_tab = vim.api.nvim_win_get_tabpage(place.win) == vim.api.nvim_get_current_tabpage()
   return same_tab and vim.b.gitsuite_plugins_output == true
 end
@@ -213,13 +205,13 @@ end
 ---@param place? GitSuite.Plugins.Place  Default: opened as asked now.
 ---@return integer bufnr
 local function new_split(place)
-  if place == nil or still_at(place) then
+  if place == nil or M.still_at(place) then
     vim.cmd("botright new")
     return vim.api.nvim_get_current_buf()
   end
   local buf = vim.api.nvim_create_buf(true, false)
   -- Splitting raises when the window is too low for it.
-  local opened = shows_the_same(place)
+  local opened = asked.shows_the_same(place)
     and pcall(vim.api.nvim_open_win, buf, false, { split = "below", win = place.win })
   if not opened then vim.api.nvim_open_win(buf, false, { split = "below", win = -1 }) end
   return buf
@@ -417,7 +409,7 @@ function M.show(target, entries, out, place)
         )
       )
     end)
-  elseif place and not still_at(place) then
+  elseif place and not M.still_at(place) then
     notify.info(
       ("plugins log: %s: not shown since you moved on"):format(text.one_line(target.name))
     )
