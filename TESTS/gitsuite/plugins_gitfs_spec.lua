@@ -328,23 +328,31 @@ describe("gitsuite.features.plugins.gitfs", function()
     assert.is_true(ms < 1000, ("50 clones took %.0f ms"):format(ms))
   end)
   describe("hostile contents", function()
-    ---Replace `path` by a symlink to `target`; false when symlinks are not allowed here.
+    ---Replace `path` by a symlink to `target`. The link is made under another name and renamed over `path`, so
+    ---that `path` stays as it was where symlinks are not allowed.
+    ---@return boolean linked
+    ---@return string? err why no link was made
     local function link(target, path)
-      vim.uv.fs_unlink(path)
-      return vim.uv.fs_symlink(target, path) == true
+      local made = path .. ".link"
+      local ok, err = vim.uv.fs_symlink(target, made)
+      if not ok then return false, err end
+      assert(vim.uv.fs_rename(made, path))
+      return true
     end
 
     it("does not follow a symlinked HEAD or ref file", function()
       local repo, _, b = two_commits("-sym")
       local secret = F.tmpdir("-sym-target") .. "/secret"
       F.write(secret, b .. "\n")
-      if not link(secret, repo .. "/.git/refs/heads/main") then
-        -- no symlinks here (a skip must still assert)
+      local linked, why = link(secret, repo .. "/.git/refs/heads/main")
+      if not linked then
+        -- the ref file is untouched and reads as before
         assert.equals(b, gitfs.ref(repo, "refs/heads/main"))
+        print("n/a  no symlinks here: " .. tostring(why))
         return
       end
       assert.is_nil(gitfs.ref(repo, "refs/heads/main"))
-      assert.is_true(link(secret, repo .. "/.git/HEAD"))
+      assert.is_true((link(secret, repo .. "/.git/HEAD")))
       local head, err = gitfs.head(repo)
       assert.is_nil(head)
       assert.is_truthy(err)
