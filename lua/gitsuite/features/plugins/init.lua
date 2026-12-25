@@ -156,7 +156,7 @@ local function present(report, opts)
   local ok, ctx = pcall(require("gitsuite.features.plugins.report").context)
   ctx = ok and ctx or nil
   if opts.out == nil or opts.out == "tab" then
-    require("gitsuite.features.plugins.report_ui").open(report, { ctx = ctx })
+    require("gitsuite.features.plugins.report_ui").open(report, { ctx = ctx, place = opts.place })
     return
   end
   local markdown = require("gitsuite.features.plugins.markdown")

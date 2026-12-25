@@ -22,6 +22,7 @@
 --- on-disk content directly (`vim.fn.readfile`) -- exactly what would be
 --- committed, not a possibly-unsaved buffer.
 
+local asked = require("gitsuite.util.asked")
 local git = require("lib.nvim.git")
 local gitq = require("gitsuite.util.gitq")
 local literal = require("gitsuite.util.literal")
@@ -73,33 +74,32 @@ end
 ---@internal
 ---@param items table[] quickfix-shaped items
 ---@param title string
-local function show_quickfix(items, title)
+---@param at GitSuite.Asked where the gate was asked for
+local function show_quickfix(items, title, at)
   vim.fn.setqflist({}, "r", { title = title, items = items })
-  local win = vim.api.nvim_get_current_win()
-  local floating = vim.api.nvim_win_get_config(win).relative ~= ""
-  vim.cmd("copen")
-  -- Run from a float (the status panel's commit buffer, whose gates answer while the message is
-  -- being typed): the list opens below, the cursor stays where the typing is.
-  if floating and vim.api.nvim_win_is_valid(win) then vim.api.nvim_set_current_win(win) end
+  asked.copen(at)
 end
 
 ---Pre-commit gate: TODO/FIXME/... annotations in the changed files only,
 ---via insights.nvim (optional soft dep).
 ---@param dir? string the repository (any directory inside it); nil = the cwd's
+---@param at? GitSuite.Asked where it was asked for (default: here); who has moved on keeps the focus
 ---@return nil
-function M.todos(dir)
+function M.todos(dir, at)
+  at = at or asked.here()
   changed_files("todos", dir, function(paths, root, err)
     if not paths then
       notify.info("status: todos: " .. err)
       return
     end
-    run_todos(paths, root)
+    run_todos(paths, root, at)
   end)
 end
 
 ---@param paths string[]
 ---@param root string
-run_todos = function(paths, root)
+---@param at GitSuite.Asked
+run_todos = function(paths, root, at)
   if #paths == 0 then
     notify.info("status: todos: no changed files to check")
     return
@@ -148,26 +148,29 @@ run_todos = function(paths, root)
     notify.info("status: todos: none in the changed files")
     return
   end
-  show_quickfix(items, "gitsuite: status todos")
+  show_quickfix(items, "gitsuite: status todos", at)
 end
 
 ---Pre-commit gate: LSP diagnostics for the changed files that already have
 ---a loaded buffer. Files with no loaded buffer are counted, not silently
 ---dropped -- see the module doc for why they cannot be checked at all.
 ---@param dir? string the repository (any directory inside it); nil = the cwd's
+---@param at? GitSuite.Asked where it was asked for (default: here); who has moved on keeps the focus
 ---@return nil
-function M.lint(dir)
+function M.lint(dir, at)
+  at = at or asked.here()
   changed_files("lint", dir, function(paths, _, err)
     if not paths then
       notify.info("status: lint: " .. err)
       return
     end
-    run_lint(paths)
+    run_lint(paths, at)
   end)
 end
 
 ---@param paths string[]
-run_lint = function(paths)
+---@param at GitSuite.Asked
+run_lint = function(paths, at)
   if #paths == 0 then
     notify.info("status: lint: no changed files to check")
     return
@@ -199,7 +202,7 @@ run_lint = function(paths)
     return
   end
 
-  show_quickfix(vim.diagnostic.toqflist(diagnostics), "gitsuite: status lint")
+  show_quickfix(vim.diagnostic.toqflist(diagnostics), "gitsuite: status lint", at)
   if skipped > 0 then
     notify.warn(
       ("status: lint: %d changed file(s) skipped -- not open, so no LSP diagnostics available"):format(
@@ -228,19 +231,22 @@ end
 ---in the changed files' on-disk content. Binary files (see `looks_binary`)
 ---are skipped, not read as text.
 ---@param dir? string the repository (any directory inside it); nil = the cwd's
+---@param at? GitSuite.Asked where it was asked for (default: here); who has moved on keeps the focus
 ---@return nil
-function M.spell(dir)
+function M.spell(dir, at)
+  at = at or asked.here()
   changed_files("spell", dir, function(paths, _, err)
     if not paths then
       notify.info("status: spell: " .. err)
       return
     end
-    run_spell(paths)
+    run_spell(paths, at)
   end)
 end
 
 ---@param paths string[]
-run_spell = function(paths)
+---@param at GitSuite.Asked
+run_spell = function(paths, at)
   if #paths == 0 then
     notify.info("status: spell: no changed files to check")
     return
@@ -270,7 +276,7 @@ run_spell = function(paths)
     notify.info("status: spell: no misspellings in the changed files")
     return
   end
-  show_quickfix(items, "gitsuite: status spell")
+  show_quickfix(items, "gitsuite: status spell", at)
 end
 
 return M
