@@ -179,6 +179,21 @@ function M.open_commit(target, entry)
   end
 end
 
+---Remember the window and the buffer something is asked in. git answers later: a split or a picker that opened
+---wherever the user went meanwhile would take the focus from there.
+---@return fun(what: string): boolean still_here  Is that window with that buffer still the current one? Says that
+---  `what` is not shown if not.
+function M.asked_here()
+  local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  return function(what)
+    if vim.api.nvim_get_current_win() == win and vim.api.nvim_get_current_buf() == buf then
+      return true
+    end
+    notify.info(("%s: not shown since you moved on"):format(what))
+    return false
+  end
+end
+
 ---@param lines string[]
 ---@param name string
 ---@param filetype? string  Default "gitsuite-plugins-log".

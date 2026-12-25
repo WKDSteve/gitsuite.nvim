@@ -47,8 +47,9 @@ end
 
 ---@param target GitSuite.Plugins.Target
 ---@param opts GitSuite.Plugins.LogOpts
+---@param still_here fun(what: string): boolean  From `view.asked_here`, taken when the log was asked for.
 ---@return { stop: fun() }
-local function read(target, opts)
+local function read(target, opts, still_here)
   local n = opts.n or config.get().plugins.log_limit
   if n > M.MAX_COMMITS then
     notify.warn(("plugins log: showing %d commits, not %s"):format(M.MAX_COMMITS, n))
@@ -67,6 +68,9 @@ local function read(target, opts)
       notify.info(("plugins log: %s has no commits"):format(text.one_line(target.name)))
       return
     end
+    -- The clipboard needs no window, and an unknown output is refused by `show`.
+    local opens = opts.out == nil or opts.out == "picker" or opts.out == "buffer"
+    if opens and not still_here("plugins log: " .. text.one_line(target.name)) then return end
     view.show(target, entries, opts.out)
   end, with_files)
 end
@@ -96,12 +100,13 @@ function M.log(target, opts)
     return nil
   end
 
+  local still_here = view.asked_here()
   local resolved, err = to_target(target)
   if err then
     fail(opts, err)
     return nil
   end
-  if resolved then return read(resolved, opts) end
+  if resolved then return read(resolved, opts, still_here) end
 
   -- No target and the buffer belongs to no plugin: ask.
   local refs, _, errors = sources.list()
@@ -126,7 +131,7 @@ function M.log(target, opts)
       fail(opts, choose_err or "unknown plugin")
       return
     end
-    read(chosen, opts)
+    read(chosen, opts, still_here)
   end)
   return nil
 end
@@ -145,6 +150,7 @@ end
 ---@field fetch? boolean                      `pending` only: `git fetch` every clone first (network; never a default). From `plugins.fetch_confirm` clones on it asks first.
 ---@field yes? boolean                        With `fetch`: do not ask.
 ---@field on_done? fun(report: GitSuite.Plugins.Report|nil, err: string|nil)  Called once (for scripts and tests).
+---@field still_here? fun(what: string): boolean  Set by `M.report`: `view.asked_here` of the moment the report was asked for.
 
 ---Show a report: in the report tab (the default), or as Markdown.
 ---@param report GitSuite.Plugins.Report
@@ -155,6 +161,10 @@ local function present(report, opts)
   if opts.out == nil or opts.out == "tab" then
     require("gitsuite.features.plugins.report_ui").open(report, { ctx = ctx })
     return
+  end
+  if opts.out == "buffer" and opts.still_here then
+    local what = report.save_error and "plugins report" or "plugins report (--last shows it)"
+    if not opts.still_here(what) then return end
   end
   local markdown = require("gitsuite.features.plugins.markdown")
   local lines = markdown.render(report, nil, ctx)
@@ -284,7 +294,8 @@ end
 ---@param opts? GitSuite.Plugins.ReportCmdOpts
 ---@return { stop: fun() }|nil handle
 function M.report(opts)
-  opts = opts or {}
+  -- "keep": a queued call is started later, from wherever the user is then.
+  opts = vim.tbl_extend("keep", opts or {}, { still_here = view.asked_here() })
   local state = require("gitsuite.features.plugins.state")
 
   if opts.mode ~= nil and opts.mode ~= "updated" and opts.mode ~= "pending" then
