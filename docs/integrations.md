@@ -22,7 +22,9 @@ Every entry routes through gitsuite's own `:Git ...` commands (respecting
 a renamed `commands.git`), never a raw `gitsigns.<fn>()` call — only the
 entries with no native fallback at all (stage/reset a hunk, toggle
 deleted lines: gitsigns' own hunk engine, never reimplemented) gate on
-gitsigns being loaded. Blame and diff stay offered either way.
+gitsigns being loaded. Blame and diff stay offered either way. A family
+switched off with `features.<scope> = false` has no route, so its entries
+are left out too.
 
 Two groups appear only when they can act: **Conflict** (Keep Ours, Keep
 Theirs, Keep Both, Keep None, Next Conflict through `:Git conflict ...`)
