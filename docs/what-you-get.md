@@ -17,11 +17,11 @@ The handful of things worth knowing before reading anything else.
 - **`git conflict *` is a real parser**, not a regex over `<<<<<<<`/
   `=======`/`>>>>>>>`: it understands `diff3`/`zdiff3` styles (the base
   version between "ours" and "theirs"), nested/nested-in-nested conflicts
-  via marker length, and reads `.gitattributes`' `conflict-marker-size` for
-  non-default marker widths.
+  via marker length, and takes longer markers (a `conflict-marker-size` set
+  in `.gitattributes`) from the markers themselves.
 
 - **`:Git ui lazygit` opens the real `lazygit` binary** in a float, not a
-  reimplementation — and its own `O`/`<C-o>` open a file in the *parent*
+  reimplementation (opt-in: `launchers.lazygit = true`) — and its own `O`/`<C-o>` open a file in the *parent*
   Neovim via `nvr`, not a second nested editor. See
   [docs/lazygit-config.yml](lazygit-config.yml). In `:Git dashboard`, `L` on
   a row opens it in that row's repository.
@@ -42,16 +42,17 @@ The handful of things worth knowing before reading anything else.
   copies the sha. `l` in the status panel and `s` in the log switch between
   the two.
 
-- **`:Git browse *` needs no git-hosting plugin** — GitHub, GitLab,
+- **`:Git browse *` needs no git-hosting plugin** (only
+  [open.nvim](https://github.com/WKDSteve/open.nvim), to open the browser) — GitHub, GitLab,
   Codeberg and any self-hosted instance you add to `browse.hosts` are all
   handled by [lib.nvim.git.remote](https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/git/README.md)'s
   pure URL grammar, not a per-host API client.
 
-- **Every feature works with zero adapter plugins installed.** gitsigns,
-  diffview and neogit each make one narrow slice better (gitsigns' own
-  hunk engine, diffview's side-by-side view, neogit's own UI) but
-  nothing *requires* them — the native adapter (plain `git`, via
-  `lib.nvim.git`) covers the rest. See [architecture.md](architecture.md).
+- **Almost everything works with no adapter plugin installed.** diffview and
+  neogit each make one narrow slice better (side-by-side view, own UI) but
+  nothing requires them; only `:Git hunk *` needs gitsigns (`hunk preview`
+  falls back to a diff against HEAD). The rest runs on plain `git`, via
+  `lib.nvim.git`, and on `diff.nvim`. See [architecture.md](architecture.md).
 
 - **`:Git plugins log <Tab>` completes your installed plugins** — from
   lazy.nvim's own plugin table, `vim.pack` or plain plugin folders — and shows
@@ -67,7 +68,8 @@ The handful of things worth knowing before reading anything else.
   `--mode=pending` shows instead what the next update would bring, measured
   against the target lazy.nvim itself would check out (a tag range, a pin and a
   branch all compare differently). Reports are kept under `stdpath("state")`.
-  Nothing is fetched; run `:Lazy check` first for a fresh pending view. See
+  Nothing is fetched unless you pass `--fetch`; run `:Lazy check` first for a
+  fresh pending view. See
   [commands.md](commands.md#plugins--the-history-of-the-clones-a-plugin-manager-installed).
 
 - **`:Git dashboard` is one of two commands that aren't about the current
@@ -75,8 +77,8 @@ The handful of things worth knowing before reading anything else.
   last-commit age) across a whole folder of clones, or a configured set
   of named pages (`dashboard.groups`) you flip between with
   `<C-l>`/`<C-h>` — with push/pull/fetch per row, per marked set, or for
-  the whole page, `L` for lazygit in a row's repository, `<CR>` for its
-  `README.md`; with `dashboard.fetch_on_open` it fetches the page while
+  the whole page, `L` for lazygit in a row's repository (opt-in launcher),
+  `<CR>` for its `README.md` or its files; with `dashboard.fetch_on_open` it fetches the page while
   it opens, row by row. See [configuration.md](configuration.md#dashboard) for
   `dashboard.*` and [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local)
   for its own keys.

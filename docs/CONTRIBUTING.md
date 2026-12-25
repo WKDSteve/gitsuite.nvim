@@ -37,8 +37,9 @@ require("gitsuite").setup({})
   (argv, never a shell string) — no `vim.fn.system("git " .. ...)`
   anywhere in this codebase.
 - Commands are registered through `lib.nvim.bindings.usercmd.composer` —
-  one route tree drives dispatch, `<Tab>` completion and
-  [BINDINGS.md](BINDINGS.md) at once (see [commands.md](commands.md)).
+  one route tree drives dispatch and `<Tab>` completion, and the command table
+  of [BINDINGS.md](BINDINGS.md) is generated from it (see
+  [commands.md](commands.md)).
 - Descriptive commit messages.
 
 ## Project layout
@@ -63,12 +64,12 @@ require("gitsuite").setup({})
    if it needs an external backend, or `lib.nvim.git` directly if it
    doesn't.
 2. Add its route(s) to `lua/gitsuite/bindings/usrcmds.lua` — this alone
-   wires up dispatch, `<Tab>` completion and regenerates
-   [BINDINGS.md](BINDINGS.md).
+   wires up dispatch and `<Tab>` completion. Then regenerate the command table
+   of [BINDINGS.md](BINDINGS.md) (`composer.document()`).
 3. Add it to the `features` table in `config/DEFAULTS.lua` if the whole
    scope should be toggleable.
-4. Give it a keymap entry in `config/DEFAULTS.lua`'s `keymaps` table if a
-   default binding makes sense.
+4. Give it a keymap entry in `config/DEFAULTS.lua`'s `keymaps` table, and the
+   matching action in `bindings/keymaps.lua`, if a default binding makes sense.
 5. Add a spec under `TESTS/gitsuite/`.
 6. Update [commands.md](commands.md)/[configuration.md](configuration.md)
    if the change is user-visible beyond the generated
@@ -88,8 +89,8 @@ on first `resolve()`/`resolve_first()` call) and add it to
 `TESTS/` is a busted-style suite (`describe` / `it`, luassert) run by
 [testing.nvim](https://github.com/WKDSteve/testing.nvim), configured in
 [`.testing.lua`](../.testing.lua). testing.nvim, lib.nvim, diff.nvim and ui.nvim are
-looked up in `$<NAME>_DIR`, `.deps/<name>`, `../<name>` and
-`stdpath("data")/lazy/<name>`, in this order; a missing one stops the run with
+looked up in `$<NAME>_DIR`, `.deps/<name>`, `../<name>`,
+`stdpath("data")/lazy/<name>` and `$REPOS_DIR/<name>`, in this order; a missing one stops the run with
 exit code 1.
 
 ```bash

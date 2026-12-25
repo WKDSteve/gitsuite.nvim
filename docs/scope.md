@@ -26,14 +26,16 @@ noted:
 - **`ui`** — `panel`, gitsuite's own status panel (stage, unstage and
   discard files, a section or a selection, with a diff preview; commit,
   push, pull, fetch, continue or abort a stopped merge or rebase; own
-  implementation on `lib.nvim.git`), and launchers for `lazygit` (a real
+  implementation on `lib.nvim.git`), `log`, its read-only log panel, and
+  launchers for `lazygit` (a real
   TUI in a float, with an `nvr` bridge back into the parent Neovim),
   `neogit` and `diffview.nvim`, each a thin pass-through to the real
   plugin/binary.
 - **`status`** — repository status (branch, ahead/behind, dirty) and a
   quickfix export of the same: one asynchronous `git status` each (parsed
   with `lib.nvim.git.parse_status` for the quickfix list), so the editor
-  never waits for git.
+  never waits for git; plus the pre-commit gates `todos`, `lint` and `spell`
+  over the changed files and `relink`, which fixes references to renamed files.
 - **`plugins`** — what changed in the plugins a plugin manager installed.
   `:Git plugins log` shows the newest commits of one plugin (or of any clone),
   single-repository like `ui lazygit [dir]` — the target is named explicitly
@@ -50,7 +52,7 @@ noted:
   stays scoped to GitHub/GitLab/Codeberg discovery. One of the two
   [multi-repository scopes](#multi-repository-scopes).
 - **`hooks`** — list, install and uninstall two prepared git hooks
-  (`commit-msg` without Claude trailers, `pre-commit` large-file warning);
+  (`commit-msg` without Claude trailers, `pre-commit` check for large files);
   a hook that is not gitsuite's is never overwritten or removed. See
   [commands.md](commands.md#hooks--prepared-git-hooks).
 
@@ -71,9 +73,10 @@ noted:
 - **No plugin management.** `plugins` never installs, updates, pins, cleans or
   fetches: lazy.nvim (or whatever manager you use) does that, and `plugins
   report` reads what it left behind.
-- **No git-hosting API integration** (issues, PRs, CI status). `:Git
-  browse *` only ever builds a URL and hands it to a browser opener —
-  nothing here authenticates against GitHub/GitLab/Codeberg.
+- **No git-hosting features** (issues, PRs, CI status). `:Git browse *` only
+  builds a URL and hands it to a browser opener. The one API call is opt-in:
+  `dashboard.fetch_precheck` and `dashboard.fetch_poll` ask GitHub's GraphQL
+  API (with your token) which default branches moved.
 
 ## Multi-repository scopes
 
@@ -90,7 +93,8 @@ reasons:
 
 Both are bounded by the same rule: they work on the repositories they were
 pointed at, they do not discover or host anything (that stays reposcope.nvim's
-job), and neither calls a hosting API.
+job). Neither calls a hosting API, except the dashboard's opt-in GitHub
+precheck and background check.
 
 ## See also
 

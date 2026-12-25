@@ -37,9 +37,9 @@ frozen yet: breaking changes are still possible.
 - Neovim >= 0.11
 - `git` on `$PATH`
 - WKDSteve/lib.nvim (hard dependency)
-- WKDSteve/diff.nvim (hard dependency, used by `:Git diff *`/`:Git hunk *`)
-- WKDSteve/ui.nvim (hard dependency, used by `:Git dashboard` and the picker of
-  `:Git plugins log`)
+- WKDSteve/diff.nvim (hard dependency, used by `:Git diff *`)
+- WKDSteve/ui.nvim (hard dependency, used by `:Git dashboard`, the status and
+  log panels and the picker of `:Git plugins log`)
 
 See docs/requirements.md for the optional tools (gitsigns, diffview,
 neogit, lazygit, nvr, open.nvim, pickers.nvim) and exactly what each one
@@ -66,9 +66,8 @@ See docs/installation.md for packer.nvim, vim-plug and mini.deps variants.
 :Git {scope} {action} [args]
 
 Compound command tree with `<Tab>` completion at every level. See
-docs/BINDINGS.md for the full, generated list of `{scope} {action}` pairs --
-that file is generated from the same route tree that drives dispatch, so it
-never drifts from what `:Git <Tab>` actually offers.
+docs/BINDINGS.md for the full list of `{scope} {action}` pairs, generated from
+the same route tree that drives dispatch.
 
 `:Git ui lazygit [dir]` (opt-in: `launchers = { lazygit = true }`) opens lazygit for the repository containing `dir` (any
 directory inside its work tree) instead of the one of the current working
@@ -112,7 +111,8 @@ around an unchanged underline apart).
                                                             *gitsuite-hooks*
 `:Git hooks {install|list|uninstall}` manages two prepared git hooks:
 `commit-msg` removes the `Co-Authored-By:` trailers of Claude (a person called
-Claude stays), `pre-commit` warns about staged files above 5 MB. `install` and
+Claude stays), `pre-commit` stops at staged files above 5 MB and asks what to
+do with them (it aborts the commit where nobody can be asked). `install` and
 `uninstall` take `--repo=<dir>` (default: the current buffer's repository),
 `--hook=no-claude-trailer|large-files`, `--all` (every repository of
 `dashboard.base_dir`) and `--into-versioned`; `list` takes `--repo`. Each hook
@@ -134,8 +134,9 @@ moved here from reposcope.nvim's former `:Reposcope dashboard`/`update`.
                                                       *gitsuite-dashboard-L*
 On a row, `L` opens lazygit (the same float as `:Git ui lazygit`,
 |gitsuite-commands|) in that row's repository -- not in Neovim's cwd --
-and `<CR>` opens the repository's README.md. `L` needs `features.ui` (on by default)
-and `lazygit` on $PATH; without either it says which and opens nothing.
+and `<CR>` asks whether to open the repository's README.md or browse its files.
+`L` needs `features.ui` (on by default), `launchers = { lazygit = true }` and
+`lazygit` on $PATH; without them it says which is missing and opens nothing.
 The column headings are the window's 'winbar' and stay in view while the
 rows scroll (also sideways); the key legend is the popup's bottom border, or
 the window's 'statusline' with --out=buffer/split/vsplit (`?` lists all keys).

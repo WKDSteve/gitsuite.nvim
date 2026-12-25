@@ -24,8 +24,8 @@ two shapes on its own merits, not by a blanket rule:
 `lua/gitsuite/adapter/` is a small registry (`register`/`resolve`/
 `resolve_first`), not a single global "which UI backend is active" switch
 — because there isn't one answer. `ui` wants a specific named adapter per
-action (`lazygit`, `neogit`, `diffview`) with no fallback beyond "not
-installed"; `hunk` wants `gitsigns` outright, with no priority list at all
+action (`neogit` reports "not installed" without it, `diffview` falls back to
+diff.nvim); `hunk` wants `gitsigns` outright, with no priority list at all
 (`stage`/`reset`/`stage-buffer`/`reset-buffer`/`toggle-deleted`/`inline`
 report "not installed" without it — only `preview` falls back on its own,
 to `:Git diff head`, not through the adapter registry). `resolve_first`
@@ -37,7 +37,7 @@ Each of those source adapters reads data only (lazy's in-memory plugin table,
 `vim.pack`'s lockfile, a directory listing), type-guards what it reads, and
 reports an unexpected shape as an error so the next source takes over.
 
-**`plugins` reads files, and runs git only where files cannot answer.** `features/plugins/gitfs` reads a clone's `.git` directly (HEAD, loose and packed refs, tags, the HEAD reflog, `FETCH_HEAD`) with size caps and strict parsing — the directory belongs to whoever published the plugin. That is what makes "did anything change?" free for fifty clones; only a plugin that did change costs one `git log from...to --left-right` (plus, for its releases and its commit convention, a `for-each-ref` pair only when the clone has tags and a short `git log` only when the update is small). `breaking` and `summary` are pure: commits in, a deterministic digest out — the breaking-change tiers are `vim.regex` rules gated by a hand-labelled corpus of real commits (`TESTS/fixtures/breaking/`), and what depends on this machine (the running Neovim, the installed parsers) is read when a report is shown, never stored. `runs` turns a reflog into "the last update" (a state counts only after two minutes, so an install's `clone` + `checkout` is not an update), `target` rebuilds lazy.nvim's own choice of target (commit, tag, `version` range, branch) with lazy's own semver rules, and `gitlog` is the single place that starts git: a read-only verb allowlist, no patch or file-content output, `GIT_DIR` pinned to the clone, no network — except `gitlog.fetch`, the one network call, which only `features/plugins/fetch` makes for an explicit `report --mode=pending --fetch` (confirmed, `fetch_jobs` at a time, a deadline that kills the process tree). Nothing else in the feature starts git or any other process on its own; the only other process is the system browser opener (via `lib.nvim.cross.open_default`), started when you press the open-commit key in the log picker.
+**`plugins` reads files, and runs git only where files cannot answer.** `features/plugins/gitfs` reads a clone's `.git` directly (HEAD, loose and packed refs, tags, the HEAD reflog, `FETCH_HEAD`) with size caps and strict parsing — the directory belongs to whoever published the plugin. That is what makes "did anything change?" free for fifty clones; only a plugin that did change costs one `git log from...to --left-right` (plus, for its releases and its commit convention, a `for-each-ref` pair only when the clone has tags and a short `git log` only when the update is small). `breaking` and `summary` are pure: commits in, a deterministic digest out — the breaking-change tiers are `vim.regex` rules gated by a hand-labelled corpus of real commits (`TESTS/fixtures/breaking/`), and what depends on this machine (the running Neovim, the installed parsers) is read when a report is shown, never stored. `runs` turns a reflog into "the last update" (a state counts only after two minutes, so an install's `clone` + `checkout` is not an update), `target` rebuilds lazy.nvim's own choice of target (commit, tag, `version` range, branch) with lazy's own semver rules, and `gitlog` is the single place that starts git: a read-only verb allowlist, no patch or file-content output, `GIT_DIR` pinned to the clone, no network — except `gitlog.fetch`, the one network call, which only `features/plugins/fetch` makes for an explicit `report --mode=pending --fetch` (confirmed, `fetch_jobs` at a time, a deadline that kills the process tree). Nothing else in the feature starts git or any other process on its own; the only other processes are the system browser opener (via `lib.nvim.cross.open_default`, from the open keys of the log picker and the report tab) and lazygit, from `L` in the report tab.
 
 **Availability is checked via `package.loaded`, never by `require`ing the
 foreign plugin.** `adapter.gitsigns.is_available()` reads
@@ -58,11 +58,10 @@ onto gitsuite.nvim. Concretely:
   outright — that would have closed a cycle (gitsuite → diff.nvim →
   gitsuite).
 - `insights.nvim`'s conflict scan used to `pcall`-delegate to
-  `gitsuite.conflict.list()`; if gitsuite had grown a reverse delegation
-  back, the two would have called each other in a loop. Instead
-  `insights.conflicts` was moved to call `lib.nvim.git.status_porcelain`
-  directly — the same primitive gitsuite's own conflict scan uses,
-  with neither plugin aware of the other.
+  `gitsuite.conflict.list()`, while gitsuite's list uses
+  `insights.conflicts`: the two would have called each other in a loop.
+  `insights.conflicts` now calls `lib.nvim.git.status_porcelain` directly,
+  so only gitsuite depends (optionally) on insights.
 - `ui.nvim`'s statusline `git_clickable` module optionally calls
   `gitsuite.features.branch.switch()` (its own picker), and gitsuite
   contributes a context-menu item list consumable by `ui.contextmenu`.
