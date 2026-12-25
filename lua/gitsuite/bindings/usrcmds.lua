@@ -773,29 +773,6 @@ local function register_plugin_target_type()
   })
 end
 
----`!` is one switch for the whole command, but only the routes with `bang = true` know what it means (replace
----the file `--to` names without asking). The others refuse it, as Neovim does for a command without `!`.
----@param routes table[]
----@param name string The command's name, for the message
----@return table[] routes
-local function refuse_stray_bang(routes, name)
-  for _, route in ipairs(routes) do
-    if not route.bang then
-      local run = route.run
-      route.run = function(ctx)
-        if ctx.bang then
-          require("gitsuite.util.notify").error(
-            ("no ! allowed: :%s %s"):format(name, table.concat(route.path, " "))
-          )
-          return
-        end
-        return run(ctx)
-      end
-    end
-  end
-  return routes
-end
-
 ---Register `:Git` (or the configured command name) with the full route tree.
 ---Idempotent at the nvim level (re-creates cleanly).
 ---@param cfg GitSuite.Config
@@ -804,7 +781,7 @@ function M.register(cfg)
   register_plugin_target_type()
   composer.verb(cfg.commands.git, {
     desc = "[gitsuite.nvim] :" .. cfg.commands.git .. " <scope> <action> -- see docs/BINDINGS.md",
-    routes = refuse_stray_bang(build_routes(), cfg.commands.git),
+    routes = build_routes(),
   })
 end
 
