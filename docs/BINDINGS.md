@@ -22,6 +22,9 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `gitsuite_repo_cloned` | `User ReposcopeCloned` | An open dashboard re-reads its page after a clone by reposcope.nvim |
 | `gitsuite_statusline` | `BufDelete`, `BufWipeout` | Forget a deleted buffer's statusline cache (registered once the statusline component is first loaded) |
 | `gitsuite_lazy_sync` | `User LazySyncPre`, `User LazySync` | After `:Lazy sync`: build and store the `updated` plugin report, show a toast (and with `"open"` the report) -- only with `plugins.after_sync` other than `"off"` |
+| `gitsuite_blame_<bufnr>` | `CursorHold`, `CursorHoldI`, `BufEnter` (buffer-local) | Refresh the virtual text while `:Git blame toggle` is on for that buffer |
+| `gitsuite_panel` | `User ReplacerDone`, `FocusGained`, `BufWritePost` | An open status panel reloads (the replacer.nvim event only when it wrote files) |
+| `GitsuiteFetchPoll` | `FocusLost`, `FocusGained`, `VimLeavePre` | Pause and stop the background poller -- only with `dashboard.fetch_poll = true` |
 
 ## User commands
 
@@ -336,6 +339,14 @@ commit list is the whole update in order.
 With a `plugins.summarize` hook, `plugins.summarize_key` (default `gS`) asks
 for the AI summary of the plugin under the cursor; the plugin's detail shows
 it, labelled as generated and not verified.
+
+## Lazygit float and log buffer keys
+
+| Where | Key | Mode | Action |
+| --- | --- | --- | --- |
+| lazygit window of `:Git ui lazygit` | `<Esc>` | t | Leave terminal mode |
+| lazygit window of `:Git ui lazygit` | `q` | n | Close the window |
+| `:Git plugins log --out=buffer` | `q` | n | Close the window |
 
 ## Internal (not typed by hand)
 
