@@ -15,7 +15,7 @@ gitsuite's own either way — gitsigns' current-line blame text is not what
 
 **diffview.nvim** — not replaced, adapted, and a genuinely one-way
 relationship: gitsuite.nvim depends on `diff.nvim` (its own sibling) as a
-hard dependency for `:Git diff *`/`:Git hunk *`, and `:Git ui diffview
+hard dependency for `:Git diff *`, and `:Git ui diffview
 open|close` is a thin pass-through to diffview.nvim when it's installed,
 falling back to `diff.nvim`'s own split view otherwise. Folding diffview's
 years of edge-case work into this plugin was considered and rejected —
@@ -62,12 +62,10 @@ folders. It installs, updates, pins and cleans nothing; `:Lazy sync` and
 `:Lazy check` stay the ones that change or refresh a clone, and the report
 shows how fresh the last `:Lazy check` was.
 
-**insights.nvim** — no dependency in either direction. `insights.conflicts`
-used to run its own two-process conflict scan; it now calls
-`lib.nvim.git.status_porcelain` directly, the same primitive
-`gitsuite.features.conflict` is built on, without either plugin knowing
-about the other. Delegating one to the other was considered and rejected
-specifically to avoid a two-plugin call cycle.
+**insights.nvim** — an optional dependency, one way only. `:Git conflict list`
+and `:Git status todos` use `insights.conflicts` and `insights.todos`;
+insights.nvim does not call back into gitsuite.nvim (`insights.conflicts`
+reads `lib.nvim.git.status_porcelain` itself), so no call cycle arises.
 
 ## See also
 

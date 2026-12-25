@@ -18,7 +18,7 @@ more. The commands are listed in [BINDINGS.md](BINDINGS.md).
 | **Adapter** | The thin layer to a foreign tool (gitsigns, diffview, neogit, lazygit). **native** is the one that needs only `git`. | [architecture.md](architecture.md#the-adapter-registry) |
 | **Launcher** | Starts a foreign program or plugin (lazygit, neogit). Off until switched on in `launchers`. | [configuration.md](configuration.md#launchers) |
 | **`nvr` bridge** | Lets `O` / `<C-o>` inside the lazygit float open a file in the Neovim you came from (needs neovim-remote). | [requirements.md](requirements.md) |
-| **Prepared hooks** | Two git hooks installed by `:Git hooks install`: one removes Claude `Co-Authored-By` trailers, one warns about large staged files. A foreign hook is never overwritten. | [commands.md](commands.md#hooks--prepared-git-hooks) |
+| **Prepared hooks** | Two git hooks installed by `:Git hooks install`: one removes Claude `Co-Authored-By` trailers, one stops at large staged files and asks what to do. A foreign hook is never overwritten. | [commands.md](commands.md#hooks--prepared-git-hooks) |
 | **Command line** | `scripts/gitsuite.lua`: status, log, blame and the breaking check as JSON without a running editor. Read only. | [cli.md](cli.md) |
 
 ## Panels and dashboard

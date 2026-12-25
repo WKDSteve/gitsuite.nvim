@@ -7,14 +7,13 @@ Full sub-command reference: → [BINDINGS.md](BINDINGS.md)
 Every `:Git <scope> <action>` invocation — `conflict`, `hunk`, `blame`,
 `diff`, `browse`, `branch`, `ui`, `status`, `plugins`, `dashboard`, `hooks` — is a leaf in a
 single route tree registered through `lib.nvim.bindings.usercmd.composer`.
-That one tree drives three things at once, never out of sync with each
-other:
+That one tree drives all of these:
 
 - Dispatch — what actually runs.
 - `<Tab>` completion at every level (`:Git <Tab>` lists the eleven scopes,
   `:Git conflict <Tab>` lists its actions).
-- [BINDINGS.md](BINDINGS.md) itself, generated from the same tree rather
-  than hand-maintained.
+- The command table of [BINDINGS.md](BINDINGS.md), generated from the same
+  tree (and regenerated after a change) rather than written by hand.
 
 A `features.<scope> = false` in `setup()` (see
 [configuration.md](configuration.md)) removes that scope's routes from the
@@ -72,7 +71,8 @@ worktree whose clone is not on the page is fetched as before.
 Three keys on a row open more of that row's repository: `c` the status panel
 (the same as `:Git ui panel`, see [below](#ui-panel--the-status-panel)), `L`
 lazygit (the same float as `:Git ui lazygit`, started in the repository of the
-row under the cursor, not in Neovim's cwd), and `<CR>` its `README.md`.
+row under the cursor, not in Neovim's cwd), and `<CR>` asks whether to open its
+`README.md` or browse its files.
 `c` and `L` need `features.ui` (on by default), `L` also `launchers.lazygit = true` and `lazygit` on `$PATH`;
 without either it says which and opens nothing. Every key of the dashboard:
 [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local) (or `?` in the panel).
@@ -301,7 +301,10 @@ rotated out. After each report `User GitsuitePluginsReported` fires (see
 `:Git hooks install` puts two prepared hooks into a repository: `commit-msg`
 removes the `Co-Authored-By:` trailers of Claude, the model (the address
 `noreply@anthropic.com`, or "Claude" with a model or version; a person called
-Claude stays), `pre-commit` warns about staged files above 5 MB. Each is a one-line wrapper in
+Claude stays), `pre-commit` stops at staged files above 5 MB (`LARGE_FILE_MB`)
+and asks what to do with them (commit, compress, ignore, abort); where nobody
+can be asked it lists them and aborts the commit (`LARGE_FILE_OK=1` lets it
+pass). Each is a one-line wrapper in
 `.git/hooks/` that calls the script in gitsuite's own checkout, so a later
 change to the script needs no reinstall. When that checkout is gone, `commit-msg`
 fails the commit, while `pre-commit` only warns and lets it pass (run

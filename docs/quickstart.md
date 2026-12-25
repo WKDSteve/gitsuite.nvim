@@ -1,7 +1,8 @@
 # Quickstart
 
-`setup()` is optional — every default in [configuration.md](configuration.md)
-is already what you want unless you know otherwise. After installing (see
+Call `require("gitsuite").setup()` once (the install specs do): without it there
+is no `:Git` command. It needs no options, the defaults in
+[configuration.md](configuration.md) apply. After installing (see
 [installation.md](installation.md)), the fastest way to see gitsuite.nvim
 work:
 
@@ -9,15 +10,16 @@ work:
 :Git status repo
 ```
 
-Prints the current branch, ahead/behind count and whether the working tree
-is dirty — a good one-liner to confirm `:Git` itself is wired up. From a
+Prints the current branch, whether it is ahead of or behind its upstream, and
+whether the working tree is dirty — a good one-liner to confirm `:Git` itself is wired up. From a
 file inside a repo with unresolved merge conflicts:
 
 ```vim
 :Git conflict list
 ```
 
-Fills the quickfix list with every file that still has a conflict marker.
+Fills the quickfix list with every file git reports as unmerged (needs
+[insights.nvim](https://github.com/WKDSteve/insights.nvim)).
 Put the cursor inside a conflict region and:
 
 ```vim
@@ -45,8 +47,8 @@ looks for your clones in the usual places and suggests a root.
 
 `<Tab>` completes every `:Git <scope> <action>` at each level, so typing
 `:Git ` and pressing `<Tab>` is itself a way to explore what's there — the
-same route tree also generates [BINDINGS.md](BINDINGS.md), the full
-reference.
+command table of [BINDINGS.md](BINDINGS.md), the full reference, is generated
+from the same tree.
 
 ## See also
 
