@@ -166,6 +166,93 @@ describe("gitsuite.features.dashboard.actions.sync (real git, local remote)", fu
     assert.equals(ahead, git(a, "rev-parse", "HEAD"))
   end)
 
+  describe("update (fetch, then a fast-forward pull)", function()
+    ---@param dir string
+    ---@return boolean ok
+    ---@return string err ("" without one)
+    ---@return string|nil detail
+    local function update(dir)
+      local done, ok, err, detail = false, nil, nil, nil
+      actions.update(dir, function(o, e, d)
+        done, ok, err, detail = true, o, e, d
+      end)
+      assert.is_true(
+        vim.wait(WAIT_MS, function()
+          return done
+        end, 20),
+        "update did not answer"
+      )
+      return ok, err or "", detail
+    end
+
+    it("fast-forwards a repository that is behind", function()
+      commit(b, "from-b")
+      git(b, "push", "-q")
+      local ok, err, detail = update(a)
+      assert.is_true(ok, err)
+      assert.equals("fast-forwarded", detail)
+      assert.equals(git(remote, "rev-parse", "main"), git(a, "rev-parse", "HEAD"))
+    end)
+
+    it("says of a diverged repository how far, in one line instead of git's hints", function()
+      commit(b, "from-b")
+      commit(b, "from-b2")
+      git(b, "push", "-q")
+      commit(a, "from-a")
+      local mine = git(a, "rev-parse", "HEAD")
+      local ok, err = update(a)
+      assert.is_false(ok)
+      assert.equals("diverged: 1 ahead, 2 behind - not fast-forwarded", err)
+      assert.equals(mine, git(a, "rev-parse", "HEAD"))
+    end)
+
+    it("knows it by the counts, not by the words of git", function()
+      commit(b, "from-b")
+      git(b, "push", "-q")
+      commit(a, "from-a")
+      local lib_git = require("lib.nvim.git")
+      local pull_async = lib_git.pull_async
+      lib_git.pull_async = function(_, on_done)
+        on_done(false, "Fatal: Vorspulen nicht möglich, breche ab.")
+      end
+      local called, ok, err = pcall(update, a)
+      lib_git.pull_async = pull_async
+      assert.is_true(called, ok)
+      assert.is_false(ok)
+      assert.equals("diverged: 1 ahead, 1 behind - not fast-forwarded", err)
+    end)
+
+    it("shows git's own reason when the remote is gone, also for a diverged repository", function()
+      commit(b, "from-b")
+      git(b, "push", "-q")
+      commit(a, "from-a")
+      git(a, "fetch", "-q")
+      vim.fn.delete(remote, "rf")
+      local ok, err = update(a)
+      assert.is_false(ok)
+      assert.truthy(err:find("remote.git", 1, true), err)
+      assert.is_nil(err:find("diverged", 1, true), err)
+    end)
+
+    it("shows git's own reason when a local change is in the way", function()
+      commit_file(b, "both")
+      git(b, "push", "-q")
+      vim.fn.writefile({ "mine, not committed" }, a .. "/both")
+      local ok, err = update(a)
+      assert.is_false(ok)
+      assert.truthy(err:find("both", 1, true), err)
+      assert.is_nil(err:find("diverged", 1, true), err)
+    end)
+
+    it("shows git's own reason without an upstream", function()
+      git(a, "branch", "--unset-upstream")
+      local ok, err = update(a)
+      assert.is_false(ok)
+      assert.truthy(err ~= "")
+      assert.is_nil(err:find("diverged", 1, true), err)
+    end)
+  end)
+
   it("push (p/gp) reports nothing for a level branch", function()
     local ok, err, detail = push(a)
     assert.is_true(ok, err)

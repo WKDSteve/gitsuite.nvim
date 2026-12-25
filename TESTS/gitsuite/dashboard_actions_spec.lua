@@ -10,15 +10,16 @@ describe("gitsuite.features.dashboard.actions fetch/pull/update summary detail",
   local CASES = {
     { action = "fetch", lib = "fetch_async", label = "fetched new refs" },
     { action = "pull", lib = "pull_async", label = "pulled new commits" },
-    { action = "update", lib = "update_async", label = "fast-forwarded" },
+    -- update is a fetch and then this pull; what a pull that fails looks like is dashboard_sync_spec's
+    { action = "update", lib = "pull_async", label = "fast-forwarded" },
   }
 
   ---@type table<string, function>
   local saved = {}
 
   before_each(function()
-    for _, c in ipairs(CASES) do
-      saved[c.lib] = git[c.lib]
+    for _, name in ipairs({ "fetch_async", "pull_async", "run_async" }) do
+      saved[name] = git[name]
     end
   end)
 
@@ -35,6 +36,12 @@ describe("gitsuite.features.dashboard.actions fetch/pull/update summary detail",
   ---@param changed boolean|nil
   ---@return table answer `{ ok, err, detail, skipped }`
   local function run(c, ok, err, changed)
+    git.fetch_async = function(_, on_done)
+      on_done(true, nil, true)
+    end
+    git.run_async = function(_, _, on_done)
+      on_done({ ok = true, code = 0, stdout = "0\t1\n", stderr = "" })
+    end
     git[c.lib] = function(opts, on_done)
       assert.equals("/repo", opts.dir)
       on_done(ok, err, changed)
