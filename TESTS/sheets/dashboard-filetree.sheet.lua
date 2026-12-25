@@ -1,9 +1,16 @@
 -- Live check: `T` and "Show in Filetree" of `:Git dashboard` with the real filetree.nvim and its own tree (task
 -- gitsuite.nvim/abnahme-runde-gitsuite-nvim-im-echten-editor, "Dashboard T / Show in Filetree"). Without
 -- filetree.nvim the menu has no such entry and `T` says so. Needs a filetree.nvim checkout: .deps/ (what the
--- workflow brings) or $REPOS_DIR.
+-- workflow brings) or beside the checkout (of a worktree: beside the main checkout, its `.git` file names it).
+-- Not `$REPOS_DIR`: no spec sees it (TESTS/isolate.lua).
 local FILETREE = [[(function()
-  for _, d in ipairs({ vim.fn.getcwd() .. "/.deps/filetree.nvim", (vim.env.REPOS_DIR or "") .. "/filetree.nvim" }) do
+  local root = vim.fs.normalize(vim.fn.getcwd())
+  local places = { root .. "/.deps/filetree.nvim", vim.fs.dirname(root) .. "/filetree.nvim" }
+  local ok, lines = pcall(vim.fn.readfile, root .. "/.git", "", 1)
+  local gitdir = ok and lines[1] and lines[1]:match("^gitdir:%s*(.-)%s*$")
+  local main = gitdir and vim.fs.normalize(gitdir):match("^(.*)/%.git/worktrees/[^/]+$")
+  if main then places[#places + 1] = vim.fs.dirname(main) .. "/filetree.nvim" end
+  for _, d in ipairs(places) do
     if vim.uv.fs_stat(d .. "/lua/filetree/init.lua") then return d end
   end
 end)()]]
@@ -27,7 +34,7 @@ return {
   requires = {
     {
       lua = FILETREE .. " ~= nil",
-      reason = "no filetree.nvim checkout in .deps/ or under $REPOS_DIR",
+      reason = "no filetree.nvim checkout in .deps/ or beside this one",
     },
   },
   steps = {

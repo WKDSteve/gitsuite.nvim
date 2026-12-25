@@ -83,6 +83,8 @@ end
 local no_config = vim.fn.has("win32") == 1 and "NUL" or "/dev/null"
 vim.env.GIT_CONFIG_GLOBAL = no_config
 vim.env.GIT_CONFIG_SYSTEM = no_config
+-- Nothing else of the machine reaches a spec either (TESTS/isolate.lua).
+dofile(root .. "/TESTS/isolate.lua")
 -- testing:keep end
 
 vim.opt.rtp:prepend(root)
