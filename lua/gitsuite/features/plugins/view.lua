@@ -180,14 +180,16 @@ function M.open_commit(target, entry)
 end
 
 ---Remember the window and the buffer something is asked in. git answers later: a split or a picker that opened
----wherever the user went meanwhile would take the focus from there.
----@return fun(what: string): boolean still_here  Is that window with that buffer still the current one? Says that
----  `what` is not shown if not.
+---wherever the user went meanwhile would take the focus from there. The listing or picker of an earlier answer takes
+---the focus itself: being in one is no moving on, as long as the window beside it still shows its buffer.
+---@return fun(what: string): boolean still_here  Is the user still there? Says that `what` is not shown if not.
 function M.asked_here()
   local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
   return function(what)
-    if vim.api.nvim_get_current_win() == win and vim.api.nvim_get_current_buf() == buf then
-      return true
+    if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
+      if vim.api.nvim_get_current_win() == win then return true end
+      local same_tab = vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage()
+      if same_tab and vim.b.gitsuite_plugins_output == true then return true end
     end
     notify.info(("%s: not shown since you moved on"):format(what))
     return false
@@ -205,6 +207,7 @@ local function open_buffer(lines, name, filetype, kind)
   vim.bo[buf].buftype = "nofile"
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].swapfile = false
+  vim.b[buf].gitsuite_plugins_output = true -- see `M.asked_here`
   vim.bo[buf].modifiable = false
   vim.bo[buf].filetype = filetype or "gitsuite-plugins-log"
   pcall(vim.api.nvim_buf_set_name, buf, ("gitsuite://%s/%s"):format(kind or "plugins-log", name))
@@ -294,7 +297,8 @@ local function open_picker(target, entries)
     return handle.current()
   end
 
-  return kit.picker({
+  local before = vim.api.nvim_get_current_win()
+  local handle = kit.picker({
     title = ("%s (%d)"):format(text.one_line(target.name), #entries),
     items = entries,
     key = function(entry)
@@ -348,6 +352,9 @@ local function open_picker(target, entries)
       if entry then M.open_commit(target, entry) end
     end,
   })
+  -- The prompt has the focus now (see `M.asked_here`).
+  if vim.api.nvim_get_current_win() ~= before then vim.b.gitsuite_plugins_output = true end
+  return handle
 end
 
 ---Show `entries` the way `out` asks for.
