@@ -64,6 +64,13 @@ local function check_soft_dependencies()
       'fidget not installed: progress_style = "auto" uses vim.notify or the echo line'
     )
   end
+  if installed("sessions", { repo = "sessions.nvim" }) then
+    vim.health.ok(
+      "sessions found: branch.sessions saves and loads the layout around a branch switch"
+    )
+  else
+    vim.health.info("sessions not installed: branch.sessions = true has no effect")
+  end
 
   -- The branch picker: a loadable pickers.nvim is not enough, a lib.nvim.pick provider has to serve it.
   local ok_picker, picker = pcall(require, "gitsuite.integrations.pickers_nvim")
