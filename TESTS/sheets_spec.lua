@@ -21,12 +21,34 @@ local sheet = require("testing.sheet")
 local this = vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p"))
 local root = vim.fs.dirname(vim.fs.dirname(this))
 
+---A sheet on the user's installed config means this machine: it gets back what TESTS/isolate.lua took away (the
+---config looks for its plugins below `$REPOS_DIR`), for its own run only.
+---@param run fun()
+local function on_the_machine(run)
+  local taken = package.loaded["gitsuite_test_machine"] or {}
+  for name, value in pairs(taken) do
+    vim.env[name] = value
+  end
+  local ok, failure = pcall(run)
+  for name in pairs(taken) do
+    vim.env[name] = nil
+  end
+  if not ok then error(failure, 0) end
+end
+
 describe("test sheets", function()
   for _, path in ipairs(sheet.files(root .. "/TESTS/sheets")) do
     local s, err = sheet.load(path)
     it(s and sheet.spec_name(s) or path, function()
       assert(s, err)
-      sheet.check(s, { root = root })
+      local function check()
+        sheet.check(s, { root = root })
+      end
+      if s.config == "user" then
+        on_the_machine(check)
+      else
+        check()
+      end
     end)
   end
 end)
