@@ -41,7 +41,7 @@ end
 --- loop. Only a detached HEAD costs a fourth call (`rev-parse --short HEAD`),
 --- after the others.
 ---@param bufnr integer
----@param done fun(r: { kind: "github"|"gitlab"|"codeberg", remote: { host: string, owner: string, repo: string }, branch: string, rel_path: string }|nil, err: string|nil)
+---@param done fun(r: { kind: "github"|"gitlab"|"codeberg", remote: { host: string, owner: string, repo: string }, branch: string, ref: "branch"|"commit", rel_path: string }|nil, err: string|nil)
 local function resolve(bufnr, done)
   local cfg = require("gitsuite.config").get()
   local dir, basename = file_location(bufnr)
@@ -72,20 +72,21 @@ local function resolve(bufnr, done)
       )
     end
 
-    local function finish(branch)
+    ---@param ref "branch"|"commit" what `branch` is: Codeberg serves the two under different paths
+    local function finish(branch, ref)
       if not branch then
         return done(nil, "could not determine a branch or commit to link against")
       end
       local rel_path = res[3].code == 0 and (res[3].stdout or ""):match("^[^%z]+") or nil
       if not rel_path then return done(nil, "file is not tracked by git") end
-      done({ kind = kind, remote = remote, branch = branch, rel_path = rel_path }, nil)
+      done({ kind = kind, remote = remote, branch = branch, ref = ref, rel_path = rel_path }, nil)
     end
 
     -- The branch, or (detached HEAD) the short commit hash.
     local branch = gitq.line(res[2])
-    if branch then return finish(branch) end
+    if branch then return finish(branch, "branch") end
     gitq.run({ "rev-parse", "--short", "HEAD" }, { dir = dir }, function(short)
-      finish(gitq.line(short))
+      finish(gitq.line(short), "commit")
     end)
   end)
 end
@@ -133,7 +134,7 @@ end
 ---@return nil
 function M.file()
   browse(function(r)
-    return url.build(r.kind, r.remote, r.branch, r.rel_path)
+    return url.build(r.kind, r.remote, r.branch, r.rel_path, nil, nil, { ref = r.ref })
   end)
 end
 
@@ -148,7 +149,7 @@ function M.selection()
   end
   browse(function(r)
     if first == 0 or last == 0 then return nil, 'no visual selection ("\'<"/"\'>" not set)' end
-    return url.build(r.kind, r.remote, r.branch, r.rel_path, first, last)
+    return url.build(r.kind, r.remote, r.branch, r.rel_path, first, last, { ref = r.ref })
   end)
 end
 
