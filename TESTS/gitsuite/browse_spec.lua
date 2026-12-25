@@ -97,4 +97,51 @@ describe("gitsuite.features.browse", function()
       assert.equals("https://github.com/o/r/blob/main/" .. encoded, opened)
     end
   end)
+
+  describe("the remote of a throwaway repository", function()
+    local F, dir, opened, errors
+    local notify = require("gitsuite.util.notify")
+    local original_error = notify.error
+
+    before_each(function()
+      F = dofile(dir_of_spec .. "git_fixture.lua")
+      dir = F.template_root()
+      F.git(dir, "init", "-q", "-b", "main")
+      vim.fn.writefile({ "x" }, dir .. "/a.md")
+      F.git(dir, "add", "--all")
+      F.git(dir, "commit", "-q", "-m", "first")
+      opened, errors = nil, {}
+      browse.open_url = function(url)
+        opened = url
+      end
+      notify.error = function(msg)
+        errors[#errors + 1] = msg
+      end
+    end)
+
+    after_each(function()
+      notify.error = original_error
+    end)
+
+    ---`browse.file()` on a.md, waited for: the opened URL or the error.
+    local function file()
+      editor_scope.open_file(dir .. "/a.md")
+      browse.file()
+      assert(
+        vim.wait(5000, function()
+          return opened ~= nil or #errors > 0
+        end, 10),
+        "browse answered nothing"
+      )
+      return opened, errors[1]
+    end
+
+    it("file() links the commit of a detached HEAD as a commit, on Codeberg too", function()
+      F.git(dir, "checkout", "-q", "--detach")
+      local short = vim.trim(F.git(dir, "rev-parse", "--short", "HEAD"))
+      F.git(dir, "remote", "add", "origin", "https://codeberg.org/o/r.git")
+      -- /src/branch/<hash> is a 404 there
+      assert.equals("https://codeberg.org/o/r/src/commit/" .. short .. "/a.md", (file()))
+    end)
+  end)
 end)

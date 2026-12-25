@@ -92,7 +92,7 @@ browse = {
 
 Controls which web-URL grammar `:Git browse *` builds for a self-hosted
 remote — GitHub's `/blob/`, GitLab's `/-/blob/`, or Codeberg/Gitea's
-`/src/branch/`. The three public hosts need no entry here.
+`/src/branch/` (`/src/commit/` on a detached HEAD). The three public hosts need no entry here.
 
 ## `branch`
 
