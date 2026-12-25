@@ -206,7 +206,7 @@ of this config without ever rewriting it — see
 `stdpath("data")/gitsuite/dashboard_pages.json`; a broken file is copied to
 `dashboard_pages.json.corrupt` (then `.corrupt.2`, ...) before the next change
 replaces it, and one that cannot be read or copied is left as it is. Both are
-said.
+said. A single malformed page does not cost the others: they stay in use.
 
 `pull_scope` decides which button `gP` (pull the whole page) focuses first.
 `gP` always asks "Only behind (N)" or "All (M)"; "behind" counts the
