@@ -11,8 +11,8 @@ The handful of things worth knowing before reading anything else.
 
 - **Conflict markers are detected the moment a buffer is read**, not only
   after you type `:Git` — `event = { "BufReadPost", "BufNewFile" }` in the
-  install spec. `<leader>gb` (full blame) and `<leader>lg` (lazygit) work
-  immediately too.
+  install spec. `<leader>gb` (full blame) works immediately too; `<leader>lg`
+  is bound only with `launchers.lazygit = true` (opt-in).
 
 - **`git conflict *` is a real parser**, not a regex over `<<<<<<<`/
   `=======`/`>>>>>>>`: it understands `diff3`/`zdiff3` styles (the base

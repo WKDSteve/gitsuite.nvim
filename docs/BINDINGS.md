@@ -19,6 +19,7 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | Group | Events | Purpose |
 | --- | --- | --- |
 | `gitsuite_conflict_scan` | `BufReadPost`, `BufNewFile` | Scan file buffers for merge-conflict markers; highlight them and bind the buffer-local `co`/`ct`/`cb`/`c0`/`]x`/`[x` keys when one is found (only with `features.conflict`) |
+| `gitsuite_repo_cloned` | `User ReposcopeCloned` | An open dashboard re-reads its page after a clone by reposcope.nvim |
 | `gitsuite_statusline` | `BufDelete`, `BufWipeout` | Forget a deleted buffer's statusline cache (registered once the statusline component is first loaded) |
 | `gitsuite_lazy_sync` | `User LazySyncPre`, `User LazySync` | After `:Lazy sync`: build and store the `updated` plugin report, show a toast (and with `"open"` the report) -- only with `plugins.after_sync` other than `"off"` |
 

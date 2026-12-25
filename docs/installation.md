@@ -17,8 +17,10 @@ everything else in this page is optional.
   dependencies = { "WKDSteve/lib.nvim", "WKDSteve/diff.nvim", "WKDSteve/ui.nvim" },
   keys = {
     { "<leader>gb", "<cmd>Git blame full<cr>", desc = "[gitsuite.nvim] Blame (full)" },
+    -- opt-in launcher: keep this key and `opts` only if you want lazygit
     { "<leader>lg", "<cmd>Git ui lazygit<cr>", desc = "[gitsuite.nvim] Open lazygit" },
   },
+  opts = { launchers = { lazygit = true } },
   config = function(_, opts)
     require("gitsuite").setup(opts)
   end,

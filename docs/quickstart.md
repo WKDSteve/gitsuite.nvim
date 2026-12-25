@@ -25,8 +25,9 @@ Put the cursor inside a conflict region and:
 ```
 
 resolves it, keeping "ours". The default keymap `<leader>gb` runs `:Git
-blame full` (full-file blame), and `<leader>lg` opens the real `lazygit`
-TUI in a float via `:Git ui lazygit` — both work with zero configuration.
+blame full` (full-file blame) and needs no configuration. `<leader>lg` opens
+the real `lazygit` TUI in a float via `:Git ui lazygit` once you switch that
+launcher on with `launchers = { lazygit = true }`.
 
 If you have a whole folder of clones rather than just the current
 repository:
