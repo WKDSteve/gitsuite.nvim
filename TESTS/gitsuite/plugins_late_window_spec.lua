@@ -1,5 +1,6 @@
 -- TESTS/gitsuite/plugins_late_window_spec.lua -- `:Git plugins log` and `report --out=buffer` answer after git ran.
--- When the user is in another window or buffer by then, no split and no picker opens there; a message says so.
+-- When the user is in another window or buffer by then, the split opens below the window of the question and the focus
+-- stays; the picker, which needs the focus, does not open and a message says so.
 ---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's.
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
 local editor_scope = dofile(dir_of_spec .. "editor_scope.lua")
@@ -43,7 +44,7 @@ describe("a late answer of :Git plugins", function()
   before_each(function()
     require("gitsuite.config").setup({})
     plugins = require("gitsuite.features.plugins")
-    answer, said, pickers, attached = nil, {}, 0, 0
+    answer, said, pickers, attached = nil, {}, 0, nil
     local notify = require("gitsuite.util.notify")
     for _, level in ipairs({ "info", "warn", "error" }) do
       notify[level] = function(msg)
@@ -72,8 +73,8 @@ describe("a late answer of :Git plugins", function()
     require("gitsuite.features.plugins.markdown").render = function()
       return { "# report" }
     end
-    require("gitsuite.features.plugins.ai_summary").attach = function()
-      attached = attached + 1
+    require("gitsuite.features.plugins.ai_summary").attach = function(buf)
+      attached = buf
     end
   end)
 
@@ -89,62 +90,128 @@ describe("a late answer of :Git plugins", function()
     end,
   }
 
+  ---@param before integer[]
+  ---@return integer[]
+  local function new_wins(before)
+    return vim.tbl_filter(function(w)
+      return not vim.tbl_contains(before, w)
+    end, api.nvim_list_wins())
+  end
+
+  ---@param asked integer
+  ---@return integer winid The window right below
+  local function below(asked)
+    return api.nvim_win_call(asked, function()
+      return vim.fn.win_getid(vim.fn.winnr("j"))
+    end)
+  end
+
+  -- `beside`: the window of the question is still there with its buffer.
   local moves = {
-    ["another window"] = function()
-      vim.cmd("new")
-    end,
-    ["another window on the same buffer"] = function()
-      vim.cmd("split")
-    end,
-    ["another buffer in the same window"] = function(asked)
-      api.nvim_win_set_buf(asked, api.nvim_create_buf(true, false))
-    end,
-    ["the window it was asked in is closed"] = function(asked)
-      vim.cmd("new")
-      api.nvim_win_close(asked, true)
-    end,
+    ["another window"] = {
+      beside = true,
+      go = function()
+        vim.cmd("new")
+      end,
+    },
+    ["another window on the same buffer"] = {
+      beside = true,
+      go = function()
+        vim.cmd("split")
+      end,
+    },
+    ["another tab page"] = {
+      beside = true,
+      go = function()
+        vim.cmd("tabnew")
+      end,
+    },
+    ["another buffer in the same window"] = {
+      go = function(asked)
+        api.nvim_win_set_buf(asked, api.nvim_create_buf(true, false))
+      end,
+    },
+    ["the window it was asked in is closed"] = {
+      go = function(asked)
+        vim.cmd("new")
+        api.nvim_win_close(asked, true)
+      end,
+    },
   }
 
-  for ask_name, ask in pairs(asks) do
-    for move_name, move in pairs(moves) do
-      it(("%s, %s: opens nothing and says so"):format(ask_name, move_name), function()
-        vim.cmd("new")
-        ask()
-        assert.is_function(answer)
-        move(api.nvim_get_current_win())
-        local win, buf, wins =
-          api.nvim_get_current_win(), api.nvim_get_current_buf(), #api.nvim_list_wins()
-        answer()
-        assert.equals(wins, #api.nvim_list_wins())
-        assert.equals(win, api.nvim_get_current_win())
-        assert.equals(buf, api.nvim_get_current_buf())
-        assert.equals(0, pickers)
-        assert.equals(0, attached, "no key of the report lands in a buffer of the user")
-        assert.equals(1, #said, vim.inspect(said))
-        assert.is_truthy(said[1]:find("not shown since you moved on", 1, true), said[1])
+  for move_name, move in pairs(moves) do
+    ---Ask, go on, let git answer.
+    ---@param ask fun()
+    ---@return integer asked
+    ---@return integer[] opened
+    local function late(ask)
+      vim.cmd("new")
+      local asked = api.nvim_get_current_win()
+      ask()
+      assert.is_function(answer)
+      move.go(asked)
+      local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+      local before = api.nvim_list_wins()
+      answer()
+      assert.equals(win, api.nvim_get_current_win(), "the focus stays")
+      assert.equals(buf, api.nvim_get_current_buf())
+      return asked, new_wins(before)
+    end
+
+    for ask_name, content in pairs({
+      ["log --out=buffer"] = "1 commit of",
+      ["report --out=buffer"] = "# report",
+    }) do
+      it(("%s, %s: opens without the focus"):format(ask_name, move_name), function()
+        local asked, opened = late(asks[ask_name])
+        assert.equals(1, #opened)
+        assert.same({}, said)
+        local shown = api.nvim_win_get_buf(opened[1])
+        local lines = table.concat(api.nvim_buf_get_lines(shown, 0, -1, false), "\n")
+        assert.is_truthy(lines:find(content, 1, true), lines)
+        if move.beside then assert.equals(opened[1], below(asked)) end
+        if ask_name == "report --out=buffer" then
+          assert.equals(shown, attached, "the key of the report is in its own buffer")
+        end
       end)
     end
 
-    it(ask_name .. ", nothing changed: opens as before", function()
+    it(("log in the picker, %s: stays closed and says so"):format(move_name), function()
+      local _, opened = late(asks["log in the picker"])
+      assert.same({}, opened)
+      assert.equals(0, pickers)
+      assert.equals(1, #said, vim.inspect(said))
+      assert.is_truthy(said[1]:find("not shown since you moved on", 1, true), said[1])
+    end)
+  end
+
+  for ask_name, ask in pairs(asks) do
+    it(ask_name .. ", nothing changed: opens with the focus", function()
       vim.cmd("new")
+      local asked = api.nvim_get_current_win()
       ask()
-      local wins = #api.nvim_list_wins()
+      local before = api.nvim_list_wins()
       answer()
-      assert.equals(1, pickers + #api.nvim_list_wins() - wins)
       assert.same({}, said)
+      if ask_name == "log in the picker" then
+        assert.equals(1, pickers)
+      else
+        assert.same({ api.nvim_get_current_win() }, new_wins(before))
+        assert.are_not.equal(asked, api.nvim_get_current_win())
+      end
     end)
   end
 
   -- Two answers in a row: what the first one opened has the focus, which is not the user moving on.
-  local pairs_of_asks = {
+  for _, names in ipairs({
     { "log --out=buffer", "log --out=buffer" },
     { "log --out=buffer", "report --out=buffer" },
     { "log --out=buffer", "log in the picker" },
     { "log in the picker", "log --out=buffer" },
-  }
-  for _, names in ipairs(pairs_of_asks) do
+  }) do
     ---@param between fun(asked: integer)
-    ---@return integer opened Windows the second answer opened
+    ---@return integer[] opened Windows the second answer opened
+    ---@return integer front The window with the focus before it
     local function both(between)
       -- a picker that takes the focus with a float of its own, as the real one does
       package.loaded["ui.kit"].picker = function()
@@ -162,50 +229,52 @@ describe("a late answer of :Git plugins", function()
       asks[names[2]]()
       local second = answer
       first()
-      assert.are_not.equal(asked, api.nvim_get_current_win(), "the first answer has the focus")
+      local front = api.nvim_get_current_win()
+      assert.are_not.equal(asked, front, "the first answer has the focus")
       between(asked)
-      local wins = #api.nvim_list_wins()
+      local before = api.nvim_list_wins()
       second()
-      return #api.nvim_list_wins() - wins
+      return new_wins(before), front
     end
 
-    it(("%s, then %s: both are shown"):format(names[1], names[2]), function()
-      assert.equals(1, both(function() end))
+    it(("%s, then %s: both open with the focus"):format(names[1], names[2]), function()
+      local opened = both(function() end)
+      assert.same({ api.nvim_get_current_win() }, opened)
       assert.same({}, said)
     end)
 
-    it(
-      ("%s, then %s: not once the window shows another buffer"):format(names[1], names[2]),
-      function()
-        local opened = both(function(asked)
-          api.nvim_win_set_buf(asked, api.nvim_create_buf(true, false))
-        end)
-        assert.equals(0, opened)
-        assert.equals(1, #said, vim.inspect(said))
-      end
-    )
+    it(("%s, then %s: another buffer in the window"):format(names[1], names[2]), function()
+      local opened, front = both(function(asked)
+        api.nvim_win_set_buf(asked, api.nvim_create_buf(true, false))
+      end)
+      local picker = names[2] == "log in the picker"
+      assert.equals(picker and 0 or 1, #opened)
+      assert.equals(picker and 1 or 0, #said, vim.inspect(said))
+      assert.equals(front, api.nvim_get_current_win(), "the focus stays")
+    end)
   end
 
-  it(
-    "a queued report belongs to the window it was asked in, not to the one it starts in",
-    function()
-      vim.cmd("new")
-      asks["report --out=buffer"]()
-      plugins.report({ out = "buffer", quiet = true, queue = true })
-      local first = answer
-      answer = nil
-      vim.cmd("new")
-      first()
-      vim.wait(2000, function()
-        return answer ~= nil
-      end, 10)
-      assert.is_function(answer, "the queued report was started")
-      local wins = #api.nvim_list_wins()
-      answer()
-      assert.equals(wins, #api.nvim_list_wins())
-      assert.equals(2, #said, vim.inspect(said))
-    end
-  )
+  it("a queued report belongs to the window it was asked in, not where it starts", function()
+    vim.cmd("new")
+    local asked = api.nvim_get_current_win()
+    asks["report --out=buffer"]()
+    plugins.report({ out = "buffer", quiet = true, queue = true })
+    local first = answer
+    answer = nil
+    vim.cmd("new")
+    local gone_to = api.nvim_get_current_win()
+    first()
+    vim.wait(2000, function()
+      return answer ~= nil
+    end, 10)
+    assert.is_function(answer, "the queued report was started")
+    local before = api.nvim_list_wins()
+    answer()
+    local opened = new_wins(before)
+    assert.equals(1, #opened)
+    assert.equals(opened[1], below(asked))
+    assert.equals(gone_to, api.nvim_get_current_win(), "the focus stays")
+  end)
 
   it("the choice of a plugin belongs to the window it was asked in", function()
     local sources = require("gitsuite.features.plugins.sources")
@@ -221,14 +290,18 @@ describe("a late answer of :Git plugins", function()
       choose = on_choice
     end
     vim.cmd("new")
+    local asked = api.nvim_get_current_win()
     plugins.log(nil, { out = "buffer" })
     assert.is_function(choose, "the plugin was asked for")
     vim.cmd("new")
+    local gone_to = api.nvim_get_current_win()
     choose("clone")
-    local wins = #api.nvim_list_wins()
+    local before = api.nvim_list_wins()
     answer()
-    assert.equals(wins, #api.nvim_list_wins())
-    assert.equals(1, #said, vim.inspect(said))
+    local opened = new_wins(before)
+    assert.equals(1, #opened)
+    assert.equals(opened[1], below(asked))
+    assert.equals(gone_to, api.nvim_get_current_win(), "the focus stays")
   end)
 
   it("the clipboard takes the log wherever the user is", function()
