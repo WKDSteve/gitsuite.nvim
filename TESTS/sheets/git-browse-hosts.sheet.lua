@@ -1,10 +1,10 @@
 -- Live check: the URLs `:Git browse` builds for GitLab and Codeberg on a real throwaway repository: line anchors, a
--- branch with a slash, a detached HEAD, and what a repository without an `origin` is told. open.nvim's browser dispatch
+-- branch with a slash, a detached HEAD, and which remote counts when there is no `origin`. open.nvim's browser dispatch
 -- is a recorder: the URL is what counts, nothing is opened and no host is asked.
 return {
   id = "gitsuite.browse-hosts",
   feature = "gitsuite.browse",
-  title = ":Git browse on GitLab and Codeberg: line anchors, a branch with a slash, a detached HEAD, no origin",
+  title = ":Git browse on GitLab and Codeberg: line anchors, a branch with a slash, a detached HEAD, a remote that is not origin",
   minit = "TESTS/sheets/minit-extra.lua",
   sizes = { { rows = 40, cols = 120 } },
   requires = {
@@ -61,7 +61,26 @@ return {
       note = "a repository without an origin",
     },
     { keys = ":Git browse file<CR>", note = "browse the file" },
-    { wait = [[_G.noted("browse: no 'origin' remote")]], note = "the user is told" },
+    {
+      wait = [[_G.opened[1] == "https://codeberg.org/me/proj/src/branch/main/notes.txt"]],
+      note = "its only remote is used",
+    },
+    {
+      lua = [[_G.forget(); _G.git(_G.repo, "remote", "add", "fork", "https://github.com/you/proj.git")]],
+      note = "a second remote, the branch tracks neither",
+    },
+    { keys = ":Git browse file<CR>", note = "browse the file" },
+    { wait = [[_G.noted("fork, upstream")]], note = "both are named" },
     { expect = "#_G.opened == 0", note = "and nothing is opened" },
+    {
+      lua = [[_G.forget(); _G.git(_G.repo, "config", "branch.main.remote", "fork")
+      _G.git(_G.repo, "config", "branch.main.merge", "refs/heads/main")]],
+      note = "the branch tracks the fork",
+    },
+    { keys = ":Git browse file<CR>", note = "browse the file" },
+    {
+      wait = [[_G.opened[1] == "https://github.com/you/proj/blob/main/notes.txt"]],
+      note = "the remote of the upstream is used",
+    },
   },
 }

@@ -44,14 +44,55 @@ local function without_credentials(remote_url)
 end
 
 ---@internal
+--- The URL of the remote to use in a repository without an `origin`: the remote
+--- the branch tracks, else the only one there is. With several and no upstream
+--- there is nothing to choose by, so their names are reported. An upstream that
+--- names no remote counts as none: `.` (a local branch), a removed remote, a
+--- plain URL (which could hold credentials, and is never shown).
+---@param dir string
+---@param branch string|nil nil on a detached HEAD, which has no upstream
+---@param done fun(remote_url: string|nil, err: string|nil)
+local function other_remote(dir, branch, done)
+  local queries = { { args = { "remote" }, opts = { dir = dir } } }
+  if branch then
+    queries[2] = {
+      args = { "config", "--get", ("branch.%s.remote"):format(branch) },
+      opts = { dir = dir },
+    }
+  end
+  gitq.all(queries, function(res)
+    if res[1].code ~= 0 then return done(nil, gitq.failure(res[1], "no 'origin' remote")) end
+    local names = vim.split(res[1].stdout or "", "%s+", { trimempty = true })
+    if #names == 0 then return done(nil, "no 'origin' remote") end
+    local upstream = res[2] and gitq.line(res[2])
+    local name = vim.tbl_contains(names, upstream) and upstream or (#names == 1 and names[1])
+    if not name then
+      return done(
+        nil,
+        ("no 'origin' remote, and no upstream to choose one of these by: %s"):format(
+          table.concat(names, ", ")
+        )
+      )
+    end
+    gitq.run({ "remote", "get-url", "--", name }, { dir = dir }, function(got)
+      local remote_url = gitq.line(got)
+      if not remote_url then
+        return done(nil, gitq.failure(got, ("the remote '%s' has no URL"):format(name)))
+      end
+      done(remote_url, nil)
+    end)
+  end)
+end
+
+---@internal
 --- Resolve remote/host/branch/relative-path for the current buffer.
 --- Every failure reason is distinct (ERR-10/11) so the caller can say
 --- exactly what went wrong instead of one generic "browse failed".
 ---
 --- The three git queries (`remote get-url`, `symbolic-ref`, `ls-files`) start
 --- together and the editor does not wait for them: `done` comes from the event
---- loop. Only a detached HEAD costs a fourth call (`rev-parse --short HEAD`),
---- after the others.
+--- loop. Only a detached HEAD costs a further call (`rev-parse --short HEAD`),
+--- and a repository without an `origin` those of `other_remote`, after the others.
 ---@param bufnr integer
 ---@param done fun(r: { kind: "github"|"gitlab"|"codeberg", remote: { host: string, owner: string, repo: string }, branch: string, ref: "branch"|"commit", rel_path: string }|nil, err: string|nil)
 local function resolve(bufnr, done)
@@ -71,36 +112,45 @@ local function resolve(bufnr, done)
     },
   }, function(res)
     if res[1].code == -1 or res[1].timed_out then return done(nil, gitq.failure(res[1], "")) end
-    local remote_url = gitq.line(res[1])
-    if not remote_url then return done(nil, "no 'origin' remote") end
-    local remote = url.parse_remote(remote_url)
-    if not remote then
-      return done(nil, "could not parse remote URL: " .. without_credentials(remote_url))
-    end
+    local origin = gitq.line(res[1])
+    local head = gitq.line(res[2])
 
-    local kind = url.host_kind(remote.host, cfg.browse.hosts)
-    if not kind then
-      return done(
-        nil,
-        ("unrecognized host '%s' -- add it to browse.hosts in setup()"):format(remote.host)
-      )
-    end
-
-    ---@param ref "branch"|"commit" what `branch` is: Codeberg serves the two under different paths
-    local function finish(branch, ref)
-      if not branch then
-        return done(nil, "could not determine a branch or commit to link against")
+    ---@param remote_url string
+    local function with_remote(remote_url)
+      local remote = url.parse_remote(remote_url)
+      if not remote then
+        return done(nil, "could not parse remote URL: " .. without_credentials(remote_url))
       end
-      local rel_path = res[3].code == 0 and (res[3].stdout or ""):match("^[^%z]+") or nil
-      if not rel_path then return done(nil, "file is not tracked by git") end
-      done({ kind = kind, remote = remote, branch = branch, ref = ref, rel_path = rel_path }, nil)
+
+      local kind = url.host_kind(remote.host, cfg.browse.hosts)
+      if not kind then
+        return done(
+          nil,
+          ("unrecognized host '%s' -- add it to browse.hosts in setup()"):format(remote.host)
+        )
+      end
+
+      ---@param ref "branch"|"commit" what `branch` is: Codeberg serves the two under different paths
+      local function finish(branch, ref)
+        if not branch then
+          return done(nil, "could not determine a branch or commit to link against")
+        end
+        local rel_path = res[3].code == 0 and (res[3].stdout or ""):match("^[^%z]+") or nil
+        if not rel_path then return done(nil, "file is not tracked by git") end
+        done({ kind = kind, remote = remote, branch = branch, ref = ref, rel_path = rel_path }, nil)
+      end
+
+      -- The branch, or (detached HEAD) the short commit hash.
+      if head then return finish(head, "branch") end
+      gitq.run({ "rev-parse", "--short", "HEAD" }, { dir = dir }, function(short)
+        finish(gitq.line(short), "commit")
+      end)
     end
 
-    -- The branch, or (detached HEAD) the short commit hash.
-    local branch = gitq.line(res[2])
-    if branch then return finish(branch, "branch") end
-    gitq.run({ "rev-parse", "--short", "HEAD" }, { dir = dir }, function(short)
-      finish(gitq.line(short), "commit")
+    if origin then return with_remote(origin) end
+    other_remote(dir, head, function(remote_url, err)
+      if not remote_url then return done(nil, err) end
+      with_remote(remote_url)
     end)
   end)
 end
