@@ -58,13 +58,18 @@ end
 ---adapter method. Falls back to the popup preview on a gitsigns version
 ---without `preview_hunk_inline` (added later than `toggle_word_diff`/
 ---`toggle_linehl`).
+---
+---`callback` matters: the toggles drop gitsigns' hunks, so the inline preview
+---waits for the next update. A buffer that gets shorter in the meantime makes
+---it fail, and without a callback gitsigns raises that as an unhandled error.
+---@param callback? fun(err?: string)
 ---@return nil
-function M.toggle_inline_diff()
+function M.toggle_inline_diff(callback)
   local gs = require("gitsigns")
   gs.toggle_word_diff()
   gs.toggle_linehl()
   if type(gs.preview_hunk_inline) == "function" then
-    gs.preview_hunk_inline()
+    gs.preview_hunk_inline(callback)
   else
     gs.preview_hunk()
   end
