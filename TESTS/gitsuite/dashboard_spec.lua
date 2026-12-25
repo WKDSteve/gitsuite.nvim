@@ -756,6 +756,20 @@ describe("gitsuite.features.dashboard", function()
         assert.same({}, dashboard_pages.apply("p", { "/tmp/two" }), "the change is saved")
       end)
 
+      it("keeps the good pages of a file with a malformed one", function()
+        local text = '{"good": {"added": ["/tmp/one"], "removed": []}, "bad": "no page",'
+          .. ' "half": {"added": ["/tmp/two"], "removed": "x"}}'
+        put(text)
+        assert.same({ "/tmp/one" }, dashboard_pages.apply("good", {}))
+        assert.same({ "/tmp/two" }, dashboard_pages.apply("half", {}))
+        local ok, _, backup = dashboard_pages.add("other", "/tmp/three")
+        assert.is_true(ok)
+        assert.equals(text, bytes(assert(backup)))
+        assert.same({ "/tmp/one" }, dashboard_pages.apply("good", {}), "still there after the save")
+        assert.same({ "/tmp/two" }, dashboard_pages.apply("half", {}))
+        assert.same({ "/tmp/three" }, dashboard_pages.apply("other", {}))
+      end)
+
       it("refuses the change when the file cannot be copied", function()
         local saved = package.loaded["lib.nvim.fs.quarantine"]
         package.loaded["lib.nvim.fs.quarantine"] = function(p)

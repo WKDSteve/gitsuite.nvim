@@ -32,7 +32,8 @@
 --- a hot path.
 ---
 --- A file that does not decode, or holds something else, is copied beside
---- itself (`lib.nvim.fs.quarantine`) before a change replaces it; one that
+--- itself (`lib.nvim.fs.quarantine`) before a change replaces it. What is good
+--- in it stays in use: one malformed page does not cost the others. One that
 --- cannot be read or copied is left as it is and the change is refused.
 
 local json = require("lib.nvim.fs.json")
@@ -66,26 +67,31 @@ local function is_paths(v)
   return true
 end
 
----Whether `data` is what this module writes: a table of pages.
+---What this module can use of a decoded file: the well-formed pages, and of a page its well-formed lists.
 ---@param data any
----@return boolean
-local function is_pages(data)
-  if not is_table(data) then return false end
+---@return table<string, { added: string[], removed: string[] }> pages
+---@return boolean clean  nothing was left out
+local function good_pages(data)
+  if not is_table(data) then return {}, false end
+  local pages, clean = {}, true
   for key, page in pairs(data) do
-    if
-      type(key) ~= "string"
-      or not is_table(page)
-      or not is_paths(page.added)
-      or not is_paths(page.removed)
-    then
-      return false
+    if type(key) == "string" and is_table(page) then
+      for _, field in ipairs({ "added", "removed" }) do
+        if not is_paths(page[field]) then
+          page[field] = nil
+          clean = false
+        end
+      end
+      pages[key] = page
+    else
+      clean = false
     end
   end
-  return true
+  return pages, clean
 end
 
----What stands in the way of writing the file: the bytes of one that holds no
----pages, or why it could not be read.
+---What stands in the way of writing the file: the bytes of one that is (partly)
+---no table of pages, or why it could not be read.
 ---@class GitSuite.DashboardPages.Trouble
 ---@field broken? string
 ---@field unread? string
@@ -103,8 +109,8 @@ local function load()
   end
   if text == "" then return {} end
   local data = require("lib.nvim.json").decode((require("lib.lua.strings.core").strip_bom(text)))
-  if not is_pages(data) then return {}, { broken = text } end
-  return data
+  local pages, clean = good_pages(data)
+  return pages, not clean and { broken = text } or nil
 end
 
 ---@param data table<string, { added: string[], removed: string[] }>
