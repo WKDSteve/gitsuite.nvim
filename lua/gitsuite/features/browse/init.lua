@@ -34,12 +34,17 @@ end
 ---@internal
 --- A remote URL as a message may show it: without user, password or token, and
 --- without a query (`?private_token=...`). A password can hold an `@` of its
---- own, so everything up to the last one goes.
+--- own, so everything up to the last one goes. That holds for the short form
+--- `user:token@host:path` too, and for whatever else is no path: a path on this
+--- machine or a share has no credentials, and an `@` in it is part of a name.
 ---@param remote_url string
 ---@return string
 local function without_credentials(remote_url)
   local scheme, rest = remote_url:match("^(%w[%w+.-]*://)(.*)$")
-  if not scheme then return remote_url end
+  if not scheme then
+    if remote_url:find("^[/\\.~]") or remote_url:find("^%a:[/\\]") then return remote_url end
+    scheme, rest = "", remote_url
+  end
   return scheme .. rest:gsub("^.*@", ""):gsub("[?#].*$", "")
 end
 

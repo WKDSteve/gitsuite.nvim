@@ -158,6 +158,28 @@ describe("gitsuite.features.browse", function()
       end
     end)
 
+    it("neither is the short form user:token@host:path, a path is shown as it is", function()
+      for url, shown in pairs({
+        ["me:s3cret@github.com:o/r.git"] = "github.com:o/r.git",
+        ["me:s3c@ret@github.com:o/r.git"] = "github.com:o/r.git",
+        ["s3cret@example.org:only-a-name"] = "example.org:only-a-name",
+        ["https:/me:s3cret@example.org/o/r.git"] = "example.org/o/r.git",
+        ["example.org:o/r.git?private_token=s3cret"] = "example.org:o/r.git",
+        ["/srv/me@home/r.git"] = "/srv/me@home/r.git",
+        ["//server/me@home/r.git"] = "//server/me@home/r.git",
+        ["../me@home/r.git"] = "../me@home/r.git",
+        ["~/me@home/r.git"] = "~/me@home/r.git",
+        ["C:/me@home/r.git"] = "C:/me@home/r.git",
+        ["C:\\me@home\\r.git"] = "C:\\me@home\\r.git",
+      }) do
+        F.git(dir, "config", "remote.origin.url", url)
+        opened, errors = nil, {}
+        local url_opened, err = file()
+        assert.is_nil(url_opened)
+        assert.equals("browse: could not parse remote URL: " .. shown, err)
+      end
+    end)
+
     describe("without an origin", function()
       local function remote(name, url)
         F.git(dir, "remote", "add", name, url)
