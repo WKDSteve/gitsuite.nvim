@@ -779,9 +779,15 @@ end
 function M.register(cfg)
   register_dashboard_dir_type()
   register_plugin_target_type()
+  -- A family switched off (`features.<scope> = false`) registers none of its routes. The scopes
+  -- without a flag (`dashboard`, `hooks`, `plugins`) are not in `features` and always stay.
+  local routes = vim.tbl_filter(function(route)
+    return cfg.features[route.path[1]] ~= false
+  end, build_routes())
+
   composer.verb(cfg.commands.git, {
     desc = "[gitsuite.nvim] :" .. cfg.commands.git .. " <scope> <action> -- see docs/BINDINGS.md",
-    routes = build_routes(),
+    routes = routes,
   })
 end
 
