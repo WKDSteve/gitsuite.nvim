@@ -116,11 +116,12 @@ flickers, exclude the filetype `gitsuite-dashboard` in the plugin.
 
 | Key | Mode | Action |
 | --- | --- | --- |
-| `<CR>`, `<2-LeftMouse>` | n | Confirm, then open the repository's `README.md`. `q` in the README returns to the dashboard on the same row |
+| `<CR>`, `<2-LeftMouse>` | n | Ask, then open the repository's `README.md` or browse its files ("Browse files…"; without a `README.md` it browses straight away). `q` in a file opened this way returns to the dashboard on the same row |
 | `m` | n, x | Toggle the mark on the row; in Visual mode mark every row the selection spans |
 | `M` | n | Mark every repository, or clear all marks when everything is already marked |
 | `p` / `P` / `f` | n | Push / pull (`--ff-only`) / fetch the marked repositories, or the row under the cursor when nothing is marked |
-| `gp` / `gf` | n | Push / fetch **every** repository on the current page, marks ignored; `gf` fetches `dashboard.fetch_jobs` (default 4) at once, push stays one by one |
+| `gp` | n | Push the repositories on the current page that are ahead of their upstream, marks ignored: asks first with the commit counts; diverged ones and others that cannot be pushed are listed and left alone. One by one |
+| `gf` | n | Fetch **every** repository on the current page, marks ignored, `dashboard.fetch_jobs` (default 4) at once |
 | `gP` | n | Pull the page, marks ignored: asks "Only behind" (repos behind their upstream) or "All"; repos with unknown behind state (no upstream, never fetched) are named. Default focus: `dashboard.pull_scope` |
 | `gu` | n | Update every repository on the current page: `fetch --all --prune` + `pull --ff-only` |
 | `gS` | n | Sync every repository on the current page: fetch, then pull what is behind or push what is ahead; a diverged one is left alone and reported as failed. `dashboard.fetch_jobs` at once |
@@ -132,13 +133,18 @@ flickers, exclude the filetype `gitsuite-dashboard` in the plugin.
 | `r` / `R` | n | Re-read the row under the cursor / re-scan the current page |
 | `<C-l>`, `<Right>` / `<C-h>`, `<Left>` | n | Switch to the next / previous configured `dashboard.groups` page (see [configuration.md](configuration.md#dashboard)) |
 | `a` | n | Add a repository or directory path to the current page (`vim.ui.input`), persisted outside `setup()` |
-| `x` | n | Remove the repository under the cursor from the current page, also one a scanned directory holds — never touches disk; persisted outside `setup()`, `a` with its path brings it back |
-| `E` | n | Export a report of the page: pick what (all with status, not clean, dirty, behind with the count, ahead, diverged; each with its repository count), then where (clipboard, new buffer, file; asks before replacing an existing file) |
+| `x` | n | Remove the repository under the cursor from the current page, after a confirmation, also one a scanned directory holds — never touches disk; persisted outside `setup()`, `a` with its path brings it back |
+| `E` | n | Export a report of the page: pick what (all with status, not clean, dirty, behind with the count, ahead, diverged; each with its repository count), then where (clipboard, new buffer, file; asks before replacing an existing file). In the new buffer `q` returns to the dashboard |
 | `y` | n | Yank the repository's path |
 | `T` | n | Show the repository in [filetree.nvim](https://github.com/WKDSteve/filetree.nvim) (optional; without it `T` says so and the context menu leaves the entry out) |
 | `q` | n | Close the dashboard. The popup (there `<Esc>` too) and a `--out=split\|vsplit` window are closed; with `--out=buffer`, and in a split that is the last window, the window stays and shows the buffer from before. Fetch on open stops, a running batch goes on. A `q` of your own on the dashboard's buffer (`FileType gitsuite-dashboard`) is kept there, except in the popup |
 | `?` | n | List every one of these keys |
-| `<RightMouse>` | n, x | Context menu of the same actions as the table above — the marked repositories (or the Visual selection) when any, otherwise the row under the **mouse pointer**. Disable with `dashboard.context_menu = false` (see [configuration.md](configuration.md#dashboard)) |
+| `<RightMouse>` | n, x | Context menu. With marked repositories (or a Visual selection, which gets marked): push, pull, fetch, clear marks; else, for the row under the **mouse pointer**: open, show in filetree, push, pull, fetch, status, lazygit, re-read, mark, yank path, remove. Always: fetch, pull, push, update, sync pending and sync all of the page, and export. Disable with `dashboard.context_menu = false` (see [configuration.md](configuration.md#dashboard)) |
+
+The nested popup of `S` closes with `q` or `<Esc>`. A dashboard with nothing to
+show has keys of its own instead: `a` searches for repositories, `R` retries the
+configured root, `1`-`9` or `<CR>` (on its line) take one suggested root, `A` all
+of them, `<Esc>` or `q` closes (see [configuration.md](configuration.md#dashboard)).
 
 Every batch (`p`/`P`/`f` with marks set, the `g` forms, and switching to a
 page with no repositories yet) is confirmed or reported before it runs;
@@ -340,13 +346,16 @@ With a `plugins.summarize` hook, `plugins.summarize_key` (default `gS`) asks
 for the AI summary of the plugin under the cursor; the plugin's detail shows
 it, labelled as generated and not verified.
 
-## Lazygit float and log buffer keys
+## Lazygit float, log picker and output buffer keys
 
 | Where | Key | Mode | Action |
 | --- | --- | --- | --- |
 | lazygit window of `:Git ui lazygit` | `<Esc>` | t | Leave terminal mode |
 | lazygit window of `:Git ui lazygit` | `q` | n | Close the window |
-| `:Git plugins log --out=buffer` | `q` | n | Close the window |
+| `:Git plugins log --out=buffer`, `:Git plugins report --out=buffer` | `q` | n | Close the window |
+| `:Git plugins report --out=buffer`, only with a `plugins.summarize` hook | `plugins.summarize_key` (default `gS`) | n | AI summary of the plugin whose section the cursor is in |
+| picker of `:Git plugins log` | `<CR>` | picker | Open the commit on its web host |
+| picker of `:Git plugins log` | `<M-o>` / `<M-y>` | picker | Open the commit / copy its hash, the list stays open |
 
 ## Internal (not typed by hand)
 
