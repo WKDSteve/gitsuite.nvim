@@ -395,6 +395,13 @@ end
 --- whose numbers differ only there read as equal (NTFS numbers are often that large).
 local EXACT_BELOW = 2 ^ 53
 
+--- A number with its highest bit set (NTFS) arrives negative, and is rounded just the same.
+---@param st { dev: number, ino: number }
+---@return boolean
+local function exact_numbers(st)
+  return math.abs(st.dev) < EXACT_BELOW and math.abs(st.ino) < EXACT_BELOW
+end
+
 --- Whether two existing spellings that differ in case only are one entry, asked of the folder listings, which need no
 --- numbers: where a part differs, a folder that folds case has one entry for both, one that does not has two.
 --- Anything it cannot tell is "no".
@@ -431,7 +438,7 @@ local function by_stat(a, b)
   local ok, same_file = pcall(require, "lib.nvim.fs.same_file")
   if ok then return (same_file(a, b)) end
   if a.ino ~= b.ino or a.dev ~= b.dev then return false end
-  if a.ino ~= 0 and a.ino < EXACT_BELOW and a.dev < EXACT_BELOW then return true end
+  if a.ino ~= 0 and exact_numbers(a) then return true end
   return nil
 end
 
@@ -452,7 +459,7 @@ local function in_the_way(root, path, new_path)
   if same == false then return true end
   -- Equal and exact numbers are proof; for rounded or missing ones the folders are asked: a "one file" here lets
   -- git write over it.
-  if same == true and there.ino < EXACT_BELOW and there.dev < EXACT_BELOW then return false end
+  if same == true and exact_numbers(there) then return false end
   return not one_entry(root, path, new_path --[[@as string]])
 end
 
