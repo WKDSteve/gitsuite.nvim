@@ -599,7 +599,8 @@ describe("gitsuite.features.ui.panel", function()
           end
           numbers(-(2 ^ 55), "/a.txt", "/A.txt", 1)
           vim.uv.fs_scandir = function(dir, ...)
-            if vim.fs.normalize(dir) == vim.fs.normalize(repo) then
+            -- git names the root without links: on macOS the temporary folder is reached through one
+            if vim.uv.fs_realpath(dir) == vim.uv.fs_realpath(repo) then
               return { names = { "a.txt", "A.txt" }, at = 0 }
             end
             return real_scandir(dir, ...)
