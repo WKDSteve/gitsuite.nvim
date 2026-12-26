@@ -108,7 +108,8 @@ describe("gitsuite.features.ui.lazygit bridge", function()
       vim.system = function(cmd)
         starts[#starts + 1] = cmd
         return {
-          pid = 4242,
+          -- never a made-up number: lib signals the process group of a child for real on POSIX, and leaves pid 1 alone
+          pid = 1,
           wait = function()
             error("vim.system():wait() called: the editor would freeze")
           end,

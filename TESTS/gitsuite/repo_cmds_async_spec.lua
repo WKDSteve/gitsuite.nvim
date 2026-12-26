@@ -18,7 +18,8 @@ describe("gitsuite repository commands (async)", function()
     vim.system = function(cmd, _, on_exit)
       calls[#calls + 1] = { cmd = cmd, on_exit = on_exit }
       return {
-        pid = 4242,
+        -- never a made-up number: lib signals the process group of a child for real on POSIX, and leaves pid 1 alone
+        pid = 1,
         wait = function()
           error("vim.system():wait() called: the editor would freeze")
         end,
