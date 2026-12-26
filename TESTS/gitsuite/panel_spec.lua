@@ -557,6 +557,60 @@ describe("gitsuite.features.ui.panel", function()
         assert.equals("", status())
         assert.same({}, warned)
       end)
+
+      describe("with file numbers that prove nothing", function()
+        local real_lstat = vim.uv.fs_lstat
+
+        --- Both spellings answer the same numbers, times and size, so that nothing a stat result holds tells two
+        --- apart; `alias` is answered for by `entry`, as a disk that ignores case does.
+        ---@param ino number above 2^53 (rounded), or 0 (a disk without file numbers)
+        ---@param alias? string
+        ---@param entry? string
+        local function numbers(ino, alias, entry)
+          vim.uv.fs_lstat = function(path, ...)
+            if alias and path:sub(-#alias) == alias then
+              path = path:sub(1, -#alias - 1) .. entry
+            end
+            local st = real_lstat(path, ...)
+            if st then
+              st.ino, st.dev, st.size = ino, 2 ^ 54, 1
+              st.birthtime, st.mtime = { sec = 1, nsec = 0 }, { sec = 1, nsec = 0 }
+            end
+            return st
+          end
+        end
+
+        after_each(function()
+          vim.uv.fs_lstat = real_lstat
+        end)
+
+        for what, ino in pairs({ ["numbers above 2^53"] = 2 ^ 55, ["no file numbers"] = 0 }) do
+          it("keeps the other file a case-only rename would write over: " .. what, function()
+            F.git(repo, "mv", "a.txt", "A.txt")
+            if vim.uv.fs_stat(repo .. "/a.txt") then
+              print("n/a  this folder does not tell upper from lower case: no second file to keep")
+              return
+            end
+            write("a.txt", "work")
+            numbers(ino)
+            open()
+            answer_with("Discard")
+            act("discard", "▾ Staged (1)")
+            assert.same({ "work" }, vim.fn.readfile(repo .. "/a.txt"))
+            assert.truthy(table.concat(warned, "\n"):find("write over it: a.txt", 1, true))
+          end)
+
+          it("still discards the rename when both spellings are one entry: " .. what, function()
+            F.git(repo, "mv", "a.txt", "A.txt")
+            numbers(ino, "/a.txt", "/A.txt")
+            open()
+            answer_with("Discard")
+            act("discard", "▾ Staged (1)")
+            assert.equals("", status())
+            assert.same({}, warned)
+          end)
+        end
+      end)
     end)
 
     it("a late Discard does not hit the repository the panel shows by then", function()

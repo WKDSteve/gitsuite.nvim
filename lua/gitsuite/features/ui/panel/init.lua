@@ -391,6 +391,50 @@ local function still_shows(root)
   return false
 end
 
+--- libuv hands the device and file numbers to Lua as a double, which holds no integer above 2^53 exactly: two files
+--- whose numbers differ only there read as equal (NTFS numbers are often that large).
+local EXACT_BELOW = 2 ^ 53
+
+--- Whether two existing spellings that differ in case only are one entry, asked of the folder listings, which need no
+--- numbers: where a part differs, a folder that folds case has one entry for both, one that does not has two.
+--- Anything it cannot tell is "no".
+---@param root string
+---@param a string relative to `root`
+---@param b string the same but for upper and lower case
+---@return boolean
+local function one_entry(root, a, b)
+  local dir = root
+  local as, bs = vim.split(a, "/", { plain = true }), vim.split(b, "/", { plain = true })
+  for i = 1, #as do
+    if as[i] ~= bs[i] then
+      local handle = vim.uv.fs_scandir(dir)
+      if not handle then return false end
+      local wanted, found = as[i]:lower(), 0
+      while true do
+        local name = vim.uv.fs_scandir_next(handle)
+        if not name then break end
+        if name:lower() == wanted then found = found + 1 end
+      end
+      if found ~= 1 then return false end
+    end
+    dir = dir .. "/" .. as[i]
+  end
+  return true
+end
+
+--- What two stat results say about being one file: lib.nvim's `same_file`, or with an older lib.nvim the numbers
+--- alone. nil: they cannot tell.
+---@param a uv.fs_stat.result
+---@param b uv.fs_stat.result
+---@return boolean|nil
+local function by_stat(a, b)
+  local ok, same_file = pcall(require, "lib.nvim.fs.same_file")
+  if ok then return (same_file(a, b)) end
+  if a.ino ~= b.ino or a.dev ~= b.dev then return false end
+  if a.ino ~= 0 and a.ino < EXACT_BELOW and a.dev < EXACT_BELOW then return true end
+  return nil
+end
+
 --- Whether a file lies at `path` of `root`. The file `new_path` under its old name (a rename that
 --- only changes the case, on a disk that ignores it) is not one in the way.
 ---@param root string
@@ -403,7 +447,13 @@ local function in_the_way(root, path, new_path)
   local new = new_path
     and path:lower() == new_path:lower()
     and vim.uv.fs_lstat(root .. "/" .. new_path)
-  return not (new and new.ino == there.ino and new.dev == there.dev)
+  if not new then return true end
+  local same = by_stat(there, new)
+  if same == false then return true end
+  -- Equal and exact numbers are proof; for rounded or missing ones the folders are asked: a "one file" here lets
+  -- git write over it.
+  if same == true and there.ino < EXACT_BELOW and there.dev < EXACT_BELOW then return false end
+  return not one_entry(root, path, new_path --[[@as string]])
 end
 
 --- Apply `verb` to the lines `first`..`last`.
