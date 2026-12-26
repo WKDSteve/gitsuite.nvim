@@ -566,14 +566,15 @@ describe("gitsuite.features.ui.panel", function()
         ---@param ino number above 2^53 (rounded), or 0 (a disk without file numbers)
         ---@param alias? string
         ---@param entry? string
-        local function numbers(ino, alias, entry)
+        ---@param dev? number
+        local function numbers(ino, alias, entry, dev)
           vim.uv.fs_lstat = function(path, ...)
             if alias and path:sub(-#alias) == alias then
               path = path:sub(1, -#alias - 1) .. entry
             end
             local st = real_lstat(path, ...)
             if st then
-              st.ino, st.dev, st.size = ino, 2 ^ 54, 1
+              st.ino, st.dev, st.size = ino, dev or 2 ^ 54, 1
               st.birthtime, st.mtime = { sec = 1, nsec = 0 }, { sec = 1, nsec = 0 }
             end
             return st
@@ -582,6 +583,39 @@ describe("gitsuite.features.ui.panel", function()
 
         after_each(function()
           vim.uv.fs_lstat = real_lstat
+        end)
+
+        -- A number with its highest bit set (NTFS) arrives negative. Without lib.nvim's `same_file` the panel judges
+        -- the numbers itself. The second file is invented (the folder lists both spellings), so this runs on every disk.
+        it("keeps the other file with an older lib.nvim: negative numbers above 2^53", function()
+          local key = "lib.nvim.fs.same_file"
+          local loaded, preload = package.loaded[key], package.preload[key]
+          local real_scandir, real_next = vim.uv.fs_scandir, vim.uv.fs_scandir_next
+          F.git(repo, "mv", "a.txt", "A.txt")
+          open()
+          package.loaded[key] = nil
+          package.preload[key] = function()
+            error("an older lib.nvim")
+          end
+          numbers(-(2 ^ 55), "/a.txt", "/A.txt", 1)
+          vim.uv.fs_scandir = function(dir, ...)
+            if vim.fs.normalize(dir) == vim.fs.normalize(repo) then
+              return { names = { "a.txt", "A.txt" }, at = 0 }
+            end
+            return real_scandir(dir, ...)
+          end
+          vim.uv.fs_scandir_next = function(handle)
+            if type(handle) ~= "table" then return real_next(handle) end
+            handle.at = handle.at + 1
+            return handle.names[handle.at]
+          end
+          answer_with("Discard")
+          local ran, failed = pcall(act, "discard", "▾ Staged (1)")
+          vim.uv.fs_scandir, vim.uv.fs_scandir_next = real_scandir, real_next
+          package.loaded[key], package.preload[key] = loaded, preload
+          assert(ran, failed)
+          assert.truthy(table.concat(warned, "\n"):find("write over it: a.txt", 1, true))
+          assert.truthy(status():find("A.txt", 1, true))
         end)
 
         for what, ino in pairs({ ["numbers above 2^53"] = 2 ^ 55, ["no file numbers"] = 0 }) do
