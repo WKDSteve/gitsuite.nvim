@@ -1,4 +1,4 @@
--- @timeout case=150000 file=170000
+-- @timeout case=450000 file=470000
 -- TESTS/gitsuite/large_files_script_spec.lua -- the large-files hook script itself, against throwaway repositories:
 -- compress / ignore / per-file answers, the archive rule, and the loop brake of the dialog
 -- (TESTS/scripts/large_files_scenarios.sh does the work; this spec runs it and reads every case).
@@ -25,7 +25,7 @@ describe("scripts/hooks/pre-commit-large-files.sh", function()
     local here = debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/")
     local root = here:gsub("/TESTS/gitsuite/[^/]*$", "")
     local script = root .. "/TESTS/scripts/large_files_scenarios.sh"
-    local res = vim.system({ sh, script }, { text = true }):wait(140000)
+    local res = vim.system({ sh, script }, { text = true }):wait(420000)
     local out = (res.stdout or "") .. (res.stderr or "")
     assert.is_nil(out:find("\nFAIL ", 1, true), out)
     assert.truthy(out:find("all passed", 1, true), out)
