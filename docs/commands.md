@@ -304,8 +304,12 @@ removes the `Co-Authored-By:` trailers of Claude, the model (the address
 Claude stays), `pre-commit` stops at staged files above 5 MB (`LARGE_FILE_MB`)
 and asks what to do with them (commit, compress, ignore, abort); where nobody
 can be asked it lists them and aborts the commit (`LARGE_FILE_OK=1` lets it
-pass). While a merge, cherry-pick or rebase is stopped, a file that `HEAD` or
-the commit being taken in already has is neither compressed nor ignored.
+pass). The script also runs by hand: `bash pre-commit-large-files.sh
+--compress [<path>...]` (or `--ignore`) acts on the named staged files only,
+paths relative to where you call it, and on every large staged file without any;
+a path that is not staged is reported and nothing is done. While a merge,
+cherry-pick or rebase is stopped, a file that `HEAD` or the commit being taken
+in already has is neither compressed nor ignored.
 
 Each hook is a one-line wrapper in
 `.git/hooks/` that calls the script in gitsuite's own checkout, so a later

@@ -532,6 +532,43 @@ git rebase main >/dev/null 2>&1
 git add base.txt
 refused "rebase"
 
+# ---- named paths: only those, resolved from the caller's folder -----------------------------------------------
+two_big() {
+  new_repo "$1"
+  mkdir 'sub dir' && big_text 'sub dir/my file [1].log' && big_text other.log && echo s >small.txt
+  git add -A
+}
+
+two_big named_compress
+git config diff.relative true # the names must still be relative to the root
+cd 'sub dir'
+LARGE_FILE_DELETE=1 bash "$hook" --compress 'my file [1].log' 2>/dev/null
+check "--compress <path> succeeds" test $? = 0
+cd "$repo"
+check "--compress <path> packs the named file" tracked 'sub dir/my file [1].log.zip'
+check "--compress <path> leaves the other one staged" tracked other.log
+check "--compress <path> deletes only the named original" test -f other.log -a ! -e 'sub dir/my file [1].log'
+check "--compress <path> writes no other zip" test ! -e other.log.zip
+
+two_big named_ignore
+cd 'sub dir'
+bash "$hook" --ignore '../other.log' 2>/dev/null
+check "--ignore <../path> succeeds" test $? = 0
+cd "$repo"
+check "--ignore <path> ignores the named file only" test "$(cat .gitignore)" = /other.log
+check "--ignore <path> keeps the other one staged" tracked 'sub dir/my file [1].log'
+
+two_big named_missing
+big_text loose.log
+LARGE_FILE_DELETE=1 bash "$hook" --compress other.log loose.log 2>"$root/err"
+check "a path that is not staged fails" test $? = 1
+check "a path that is not staged is named" grep -q "not staged: loose.log" "$root/err"
+check "a path that is not staged: nothing packed or deleted" test ! -e other.log.zip -a -f other.log
+bash "$hook" --ignore nothing.log 2>/dev/null
+check "--ignore of an unknown path: nothing ignored" test $? = 1 -a ! -e .gitignore
+LARGE_FILE_DELETE=1 bash "$hook" --compress small.txt 2>/dev/null
+check "a small named file: nothing else is packed" test $? = 0 -a ! -e other.log.zip -a -f other.log
+
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $((fails > 0))

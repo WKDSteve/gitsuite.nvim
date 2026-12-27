@@ -5,9 +5,13 @@
 #   Limit:        LARGE_FILE_MB (default 5)
 #   Skip prompt:  LARGE_FILE_OK=1 git commit ...   (or git commit --no-verify)
 #   Compress:     LARGE_FILE_ACTION=compress git commit ...
-#                 bash pre-commit-large-files.sh --compress   (outside a commit)
+#                 bash pre-commit-large-files.sh --compress [<path>...]   (outside a commit)
 #   Ignore:       LARGE_FILE_ACTION=ignore git commit ...   (unstage the file and add it
 #                 to the .gitignore of the repository root, the commit goes on without it)
+#                 bash pre-commit-large-files.sh --ignore [<path>...]     (outside a commit)
+#                 Paths are relative to the folder you call from (a folder stands for what is
+#                 staged below it); without any, every large staged file is meant. A path that
+#                 is not staged is reported and nothing is done.
 #   Originals:    LARGE_FILE_DELETE=1 removes a compressed original from disk too
 #   Per repo:     git config largefiles.action compress|ignore|commit|abort|ask
 #                 git config largefiles.deleteOriginals true|false
@@ -47,14 +51,37 @@ limit=$((limit_mb * 1024 * 1024))
 standalone=0
 [ "${1:-}" = "--compress" ] && standalone=1
 [ "${1:-}" = "--ignore" ] && standalone=2
+# The files named after --compress / --ignore; none means every large staged file.
+requested=()
+if [ "$standalone" != 0 ]; then
+  shift
+  [ "${1:-}" = "--" ] && shift
+  requested=("$@")
+fi
 
 # Every path below comes from git relative to the repository root: work there, also when the script is
 # run by hand from a subdirectory (git itself starts hooks at the root). --show-cdup is relative, so no
 # Windows path has to be translated; -P keeps a linked subdirectory from leading elsewhere.
-if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" != true ] || ! cd -P "./$(git rev-parse --show-cdup)"; then
+outside() {
   echo "pre-commit: not inside the work tree of a git repository" >&2
   exit 1
-fi
+}
+[ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || outside
+
+# Named paths are relative to the caller's folder: let git resolve them before leaving it. What comes back is
+# relative to the root, like every other path here. Literal: `a[1].bin` is a name, not a pattern.
+selected=()
+unstaged=()
+for arg in "${requested[@]}"; do
+  found=0
+  while IFS= read -r -d '' path; do
+    selected+=("$path")
+    found=1
+  done < <(git --literal-pathspecs diff --cached --name-only -z --no-relative --diff-filter=ACMRT -- "$arg" 2>/dev/null)
+  [ "$found" = 1 ] || unstaged+=("$arg")
+done
+
+cd -P "./$(git rev-parse --show-cdup)" || outside
 
 # Files the committer answered "commit anyway" for (per file): not listed again.
 accepted=()
@@ -337,11 +364,28 @@ collect_other_heads
 collect_big
 
 if [ "$standalone" != 0 ]; then
-  [ ${#big[@]} -eq 0 ] && echo "nothing staged above ${limit_mb} MB" >&2 && exit 0
-  if [ "$standalone" = 2 ]; then
-    ignore_all "${big_paths[@]}"
+  if [ ${#unstaged[@]} -gt 0 ]; then
+    printf 'pre-commit: not staged: %s\n' "${unstaged[@]}" >&2
+    echo "pre-commit: nothing done." >&2
+    exit 1
+  fi
+  if [ ${#requested[@]} -gt 0 ]; then
+    targets=()
+    for f in "${selected[@]}"; do
+      if ! in_list "$f" "${big_paths[@]}"; then
+        echo "  not above ${limit_mb} MB, left alone: $f" >&2
+      elif ! in_list "$f" "${targets[@]}"; then
+        targets+=("$f")
+      fi
+    done
   else
-    compress_all "${LARGE_FILE_DELETE:-0}"
+    targets=("${big_paths[@]}")
+  fi
+  [ ${#targets[@]} -eq 0 ] && echo "nothing staged above ${limit_mb} MB" >&2 && exit 0
+  if [ "$standalone" = 2 ]; then
+    ignore_all "${targets[@]}"
+  else
+    compress_all "${LARGE_FILE_DELETE:-0}" "${targets[@]}"
   fi
   exit $?
 fi
