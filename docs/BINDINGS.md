@@ -23,6 +23,7 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `gitsuite_statusline` | `BufDelete`, `BufWipeout` | Forget a deleted buffer's statusline cache (registered once the statusline component is first loaded) |
 | `gitsuite_lazy_sync` | `User LazySyncPre`, `User LazySync` | After `:Lazy sync`: build and store the `updated` plugin report, show a toast (and with `"open"` the report) -- only with `plugins.after_sync` other than `"off"` |
 | `gitsuite_blame_<bufnr>` | `CursorHold`, `CursorHoldI`, `BufEnter` (buffer-local) | Refresh the virtual text while `:Git blame toggle` is on for that buffer |
+| `gitsuite_blame_full_<bufnr>` | `BufWinLeave` (buffer-local) | End the scroll and cursor binding of the source window when the `:Git blame full` split is left |
 | `gitsuite_panel` | `User ReplacerDone`, `FocusGained`, `BufWritePost` | An open status panel reloads (the replacer.nvim event only when it wrote files) |
 | `GitsuiteFetchPoll` | `FocusLost`, `FocusGained`, `VimLeavePre` | Pause and stop the background poller -- only with `dashboard.fetch_poll = true` |
 
