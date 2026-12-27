@@ -45,6 +45,14 @@ standalone=0
 [ "${1:-}" = "--compress" ] && standalone=1
 [ "${1:-}" = "--ignore" ] && standalone=2
 
+# Every path below comes from git relative to the repository root: work there, also when the script is
+# run by hand from a subdirectory (git itself starts hooks at the root). --show-cdup is relative, so no
+# Windows path has to be translated; -P keeps a linked subdirectory from leading elsewhere.
+if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" != true ] || ! cd -P "./$(git rev-parse --show-cdup)"; then
+  echo "pre-commit: not inside the work tree of a git repository" >&2
+  exit 1
+fi
+
 # Files the committer answered "commit anyway" for (per file): not listed again.
 accepted=()
 

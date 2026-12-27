@@ -427,6 +427,34 @@ touch -d '2001-01-01' u.log
 LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
 check "compress: a new time stamp alone is no difference" in_head u.log.zip
 
+# ---- run by hand from a subdirectory: git names the files relative to the root ------------------------------
+staged() { git diff --cached --name-only; }
+
+new_repo cdup_compress
+mkdir 'sub dir' && big_text 'sub dir/s [1].log' && big_text r.log
+git add -A
+cd 'sub dir'
+LARGE_FILE_DELETE=1 bash "$hook" --compress 2>/dev/null
+check "--compress from a subdirectory succeeds" test $? = 0
+cd "$repo"
+check "--compress from a subdirectory stages every zip" test "$(staged)" = "$(printf 'r.log.zip\nsub dir/s [1].log.zip')"
+check "--compress from a subdirectory deletes the originals" test ! -e 'sub dir/s [1].log' -a ! -e r.log
+
+new_repo cdup_ignore
+mkdir sub && big_text sub/s.log
+git add -A
+cd sub
+bash "$hook" --ignore 2>/dev/null
+check "--ignore from a subdirectory succeeds" test $? = 0
+cd "$repo"
+check "--ignore from a subdirectory: only the .gitignore of the root is staged" test "$(staged)" = .gitignore
+check "--ignore from a subdirectory: the entry is relative to the root" grep -qx /sub/s.log .gitignore
+
+mkdir "$root/nowhere" && cd "$root/nowhere"
+GIT_CEILING_DIRECTORIES="$root" bash "$hook" --compress 2>"$root/err"
+check "--compress outside a repository fails" test $? = 1
+check "--compress outside a repository says why" grep -q "not inside the work tree" "$root/err"
+
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $((fails > 0))
