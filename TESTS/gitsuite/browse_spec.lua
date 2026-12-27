@@ -98,6 +98,29 @@ describe("gitsuite.features.browse", function()
     end
   end)
 
+  it("says nothing while open.nvim still asks, and reports a failed handler", function()
+    local notify = require("gitsuite.util.notify")
+    local real_error, real_registry = notify.error, package.loaded["open.registry"]
+    local errors, answer = {}, nil
+    notify.error = function(msg)
+      errors[#errors + 1] = msg
+    end
+    package.loaded["open.registry"] = {
+      dispatch = function()
+        return answer
+      end,
+    }
+    local ok, err = pcall(function()
+      browse.open_url("https://github.com/o/r")
+      assert.equals(0, #errors)
+      answer = false
+      browse.open_url("https://github.com/o/r")
+      assert.equals(1, #errors)
+    end)
+    notify.error, package.loaded["open.registry"] = real_error, real_registry
+    assert(ok, err)
+  end)
+
   describe("the remote of a throwaway repository", function()
     local F, dir, opened, errors
     local notify = require("gitsuite.util.notify")

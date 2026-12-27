@@ -196,7 +196,8 @@ function M.open_url(web_url)
     is_url = true,
     is_path = false,
   })
-  if not ok then notify.error("browse: " .. (dispatch_err or "could not open a browser")) end
+  -- nil: open.nvim has a question on screen, nothing has failed
+  if ok == false then notify.error("browse: " .. (dispatch_err or "could not open a browser")) end
 end
 
 ---Open the current file on its web host (no line anchor).
