@@ -17,7 +17,9 @@
 # (<file>.zip), unstages the original, stages the zip and checks again. "ignore" unstages
 # the file and appends it to .gitignore (staged with the commit). "each" asks per file
 # (commit / compress / ignore) when several are too large. A file that is already an
-# archive (.zip, .gz, ...) is not offered for compression.
+# archive (.zip, .gz, ...) is not offered for compression. A file the repository has
+# already (changed or renamed), or whose work tree differs from what is staged, is not
+# compressed either: the zip would replace it in the repository, or hold another state.
 # Who is asked:
 #   * the terminal, when /dev/tty opens (Linux, macOS);
 #   * else the Neovim the commit runs under ($NVIM: lazygit in Neovim, a Neovim
@@ -127,12 +129,23 @@ compress_one() {
     echo "  skip: $file is already compressed (ignore it or commit it as it is)" >&2
     return 1
   fi
+  # A file the repository has already (at its place, or under the name it was renamed from) is not
+  # packed: untracking it below would delete it from the repository.
+  if git cat-file -e "HEAD:$file" 2>/dev/null || renamed_from "$file" >/dev/null; then
+    echo "  skip: $file is already in the repository; ignore it or commit it as it is" >&2
+    return 1
+  fi
   if [ -e "$out" ]; then
     echo "  skip: $out already exists" >&2
     return 1
   fi
   if [ ! -f "$file" ]; then
     echo "  skip: $file is not in the work tree (only staged)" >&2
+    return 1
+  fi
+  # The zip is packed from the work tree: with unstaged changes it would hold another state than the staged one.
+  if ! git --literal-pathspecs diff --quiet --no-ext-diff -- "$file"; then
+    echo "  skip: $file differs from what is staged; git add it again first" >&2
     return 1
   fi
   if [ "$archiver" = zip ]; then
@@ -180,7 +193,7 @@ renamed_from() {
   while IFS= read -r -d '' meta && IFS= read -r -d '' old; do
     case "$meta" in *' R'* | *' C'*) IFS= read -r -d '' new ;; *) continue ;; esac
     case "$meta" in *' R'*) [ "$new" = "$1" ] && printf '%s' "$old" && return 0 ;; esac
-  done < <(git diff --cached --raw -z --diff-filter=RC)
+  done < <(git diff --cached --raw -z -M --diff-filter=RC) # -M: also with diff.renames=false
   return 1
 }
 
@@ -271,7 +284,7 @@ compress_all() {
 recheck() {
   collect_big
   [ ${#big[@]} -eq 0 ] && return 0
-  echo "pre-commit: still above ${limit_mb} MB after compressing:" >&2
+  echo "pre-commit: still above ${limit_mb} MB after compressing (too large packed, or not packed):" >&2
   printf '  %s\n' "${big[@]}" >&2
   return 1
 }
