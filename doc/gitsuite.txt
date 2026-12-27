@@ -69,6 +69,10 @@ Compound command tree with `<Tab>` completion at every level. See
 docs/BINDINGS.md for the full list of `{scope} {action}` pairs, generated from
 the same route tree that drives dispatch.
 
+A word too many is refused and nothing runs (`:Git hunk reset foo` resets
+nothing). The folder of `dashboard`, `dashboard update` and
+`ui lazygit|panel|log` is the rest of the line, so it may hold blanks.
+
 `:Git ui lazygit [dir]` (opt-in: `launchers = { lazygit = true }`) opens lazygit for the repository containing `dir` (any
 directory inside its work tree) instead of the one of the current working
 directory; from Lua: `require("gitsuite.features.ui").lazygit(dir)`. A `dir`
