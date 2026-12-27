@@ -354,6 +354,79 @@ NVIM=fake LARGE_FILE_NVIM_ASK="$stub" STUB_MAIN="Choose per file" git commit -qm
 check "nvim: Choose per file asks for the first file" grep -q "c1.log" "$STUB_LOG"
 check "nvim: a stub that never decides ends in an abort" no_commit
 
+# ---- compress: never for a file the repository has, nor for one that differs from what is staged ------------
+# `tracked <path>`: the index still has the file itself.
+tracked() { git --literal-pathspecs ls-files --error-unmatch -- "$1" >/dev/null 2>&1; }
+commits() { git rev-list --count HEAD; }
+
+new_repo zip_tracked
+big_text t.log
+git add t.log && LARGE_FILE_OK=1 git commit -qm base 2>/dev/null
+echo more >>t.log
+git add t.log
+LARGE_FILE_ACTION=compress LARGE_FILE_DELETE=1 git commit -qm t </dev/null 2>"$root/err"
+check "compress of a tracked file: nothing committed" test "$(commits)" = 1
+check "compress of a tracked file: no zip written" test ! -e t.log.zip
+check "compress of a tracked file: it stays tracked" tracked t.log
+check "compress of a tracked file: the original is not deleted" test -f t.log
+check "compress of a tracked file: the reason is said" grep -q "already in the repository" "$root/err"
+LARGE_FILE_DELETE=1 bash "$hook" --compress 2>/dev/null
+check "--compress of a tracked file: no zip, still tracked" test ! -e t.log.zip -a -f t.log
+printf 'c\nn\n' >"$root/answers"
+LARGE_FILE_TTY="$root/answers" git commit -qm t 2>/dev/null
+check "interactive c on a tracked file asks again" test "$(commits)" = 1 -a ! -e t.log.zip
+
+# together with a new file: the new one is packed, the tracked one stops the commit
+big_text n.log
+git add n.log
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
+check "compress, tracked and new: nothing committed" test "$(commits)" = 1
+check "compress, tracked and new: the tracked one stays tracked" tracked t.log
+check "compress, tracked and new: the new one is packed" tracked n.log.zip
+
+new_repo zip_renamed
+big_text old.log
+git add old.log && LARGE_FILE_OK=1 git commit -qm base 2>/dev/null
+git mv old.log new.log
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
+check "compress of a renamed file: nothing committed" test "$(commits)" = 1
+check "compress of a renamed file: no zip written" test ! -e new.log.zip
+check "compress of a renamed file: the rename stays staged" tracked new.log
+git config diff.renames false
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
+check "compress of a renamed file, diff.renames=false: nothing committed" test "$(commits)" = 1 -a ! -e new.log.zip
+
+new_repo zip_first
+big_text 'my big [1].log'
+git add -A
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
+check "compress, first commit, space and [1]: the zip is committed" in_head 'my big [1].log.zip'
+check "compress, first commit, space and [1]: the original is not" not in_head 'my big [1].log'
+git rm -q --cached 'my big [1].log.zip' >/dev/null 2>&1
+git reset -q HEAD -- . && git add -f -- ':(literal)my big [1].log' && LARGE_FILE_OK=1 git commit -qm base 2>/dev/null
+echo more >>'my big [1].log'
+git --literal-pathspecs add -- 'my big [1].log'
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>"$root/err"
+check "compress of a tracked file with space and [1] is refused" grep -q "already in the repository" "$root/err"
+check "compress of a tracked file with space and [1]: it stays tracked" tracked 'my big [1].log'
+
+new_repo zip_differs
+big_text 'w [1].log'
+git add -A
+printf '\nunstaged\n' >>'w [1].log'
+LARGE_FILE_ACTION=compress LARGE_FILE_DELETE=1 git commit -qm t </dev/null 2>"$root/err"
+check "compress, work tree differs: nothing committed" no_commit
+check "compress, work tree differs: no zip written" test ! -e 'w [1].log.zip'
+check "compress, work tree differs: the unstaged line survives" grep -qx unstaged 'w [1].log'
+check "compress, work tree differs: the reason is said" grep -q "differs from what is staged" "$root/err"
+
+new_repo zip_touched
+big_text u.log
+git add -A
+touch -d '2001-01-01' u.log
+LARGE_FILE_ACTION=compress git commit -qm t </dev/null 2>/dev/null
+check "compress: a new time stamp alone is no difference" in_head u.log.zip
+
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $((fails > 0))
