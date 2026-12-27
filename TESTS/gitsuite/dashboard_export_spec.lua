@@ -115,6 +115,7 @@ describe("gitsuite.features.dashboard.view: E exports a report", function()
   })
 
   local view, picks, messages, copied, copy_ok, copy_err
+  local view_name = "gitsuite.features.dashboard.view"
 
   ---The first message that contains `text`, or nil.
   local function said(text)
@@ -328,6 +329,35 @@ describe("gitsuite.features.dashboard.view: E exports a report", function()
     local written = vim.fn.readfile(target)
     assert.is_truthy(table.concat(written, "\n"):find("beta", 1, true))
     vim.fn.delete(vim.fn.fnamemodify(target, ":h"), "rf")
+  end)
+
+  it("takes the offered default path as it is, without expanding it", function()
+    local cache_home, named = vim.env.XDG_CACHE_HOME, vim.env.GSEXPORTVAR
+    vim.env.XDG_CACHE_HOME = vim.fn.tempname() .. "/$GSEXPORTVAR"
+    vim.env.GSEXPORTVAR = "elsewhere"
+    local writer, written = "lib.nvim.fs.write.to_file", nil
+    local real_writer, real_view = package.loaded[writer], package.loaded[view_name]
+    package.loaded[writer] = function(path)
+      written = path
+      return true
+    end
+    package.loaded[view_name] = nil
+    local ok, err = pcall(function()
+      view = require(view_name)
+      view.show({ rec({ name = "alpha" }) }, { output = "buffer" })
+      local offered
+      vim.ui.input = function(opts, on_confirm)
+        offered = opts.default
+        on_confirm(opts.default)
+      end
+      picks = { "All", "File" }
+      press("E")
+      assert.is_truthy(offered:find("$GSEXPORTVAR", 1, true))
+      assert.equals(offered, written)
+    end)
+    vim.env.XDG_CACHE_HOME, vim.env.GSEXPORTVAR = cache_home, named
+    package.loaded[writer], package.loaded[view_name] = real_writer, real_view
+    assert(ok, err)
   end)
 
   it("says so, and asks nothing more, when the report is empty", function()
