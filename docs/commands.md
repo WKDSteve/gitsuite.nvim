@@ -304,7 +304,10 @@ removes the `Co-Authored-By:` trailers of Claude, the model (the address
 Claude stays), `pre-commit` stops at staged files above 5 MB (`LARGE_FILE_MB`)
 and asks what to do with them (commit, compress, ignore, abort); where nobody
 can be asked it lists them and aborts the commit (`LARGE_FILE_OK=1` lets it
-pass). Each is a one-line wrapper in
+pass). While a merge, cherry-pick or rebase is stopped, a file that `HEAD` or
+the commit being taken in already has is neither compressed nor ignored.
+
+Each hook is a one-line wrapper in
 `.git/hooks/` that calls the script in gitsuite's own checkout, so a later
 change to the script needs no reinstall. When that checkout is gone, `commit-msg`
 fails the commit, while `pre-commit` only warns and lets it pass (run
