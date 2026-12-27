@@ -29,7 +29,7 @@ more. The commands are listed in [BINDINGS.md](BINDINGS.md).
 | **Log panel** | `:Git ui log`: the commits of the current branch with graph, refs and age. It never changes the repository. | [commands.md](commands.md#ui-log--the-log-panel) |
 | **Dashboard** | `:Git dashboard`: the git state of many repositories in one table, with push, pull and fetch. | [commands.md](commands.md#dashboard-a-multi-repo-scope) |
 | **Page** (group) | A named set of repositories in the dashboard (`dashboard.groups`); `<C-l>` / `<C-h>` switch. | [configuration.md](configuration.md#dashboard) |
-| **Marked** | Rows selected for a batch push, pull or fetch. Keys starting with `g` act on the whole page and ignore marks. | [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local) |
+| **Marked** | Rows selected with `m`, `<Tab>` or `M` for a batch. `p`, `P`, `f` and the keys starting with `g` then act on these only. | [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local) |
 | **Update** / **sync** | `gu`: fetch with prune and fast-forward pull. `gS`: fetch, then pull what is behind or push what is ahead; diverged repositories are left alone. | [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local) |
 | **Ahead / behind / diverged** | Commits only here, only on the upstream, or both, as of the last fetch. | [cli.md](cli.md#status) |
 

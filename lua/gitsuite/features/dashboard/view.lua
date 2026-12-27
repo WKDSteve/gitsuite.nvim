@@ -39,7 +39,8 @@
 --- mark that followed the row index would quietly end up on a different
 --- repository.
 ---
---- `gp`/`gP`/`gf`/`gu`/`gS` are the whole-directory forms, ignoring marks: push,
+--- `gp`/`gP`/`gf`/`gu`/`gS` are the whole-directory forms, which keep to the marked
+--- repositories when any is marked: push,
 --- pull, fetch, update (fetch + ff-only pull, the same pair
 --- `:Git dashboard update` runs), or sync (fetch, then pull what is behind and
 --- push what is ahead) every repository in the dashboard; `gs` is that sync for
@@ -1431,8 +1432,9 @@ end
 ---@param action_fn fun(repo: string, on_done: GitSuiteDashboardActionDone): nil
 ---@param indices integer[]
 ---@param what string Noun phrase describing the target set, e.g. "marked repositories"
+---@param note? string Put above the question: that only the marked repositories are meant
 ---@return nil
-local function _confirm_bulk(bufnr, records, verb, action_fn, indices, what)
+local function _confirm_bulk(bufnr, records, verb, action_fn, indices, what, note)
   if #indices == 0 then
     notify("No repositories to " .. verb, 3)
     return
@@ -1457,6 +1459,7 @@ local function _confirm_bulk(bufnr, records, verb, action_fn, indices, what)
       require("gitsuite.features.dashboard.confirm_table").summary(records, indices, verb)
     if summary then question = question .. "\n" .. summary end
   end
+  if note then question = note .. "\n\n" .. question end
   kit.confirm({
     question = question,
     on_answer = function(yes)
@@ -1491,29 +1494,62 @@ end
 
 ---@private
 ---@internal
----The `g`-prefixed forms: every repository in the dashboard, marks ignored.
+---What a `g` key acts on: the marked repositories of the page, all of them when
+---none is marked. With marks, also the sentence that says so.
+---@param records RepoDashboardRecord[]
+---@return RepoDashboardRecord[] scoped, string|nil note
+local function _scope(records)
+  local marked = _marked_indices(records)
+  if #marked == 0 then return records, nil end
+  local scoped = {}
+  for i, idx in ipairs(marked) do
+    scoped[i] = records[idx]
+  end
+  return scoped,
+    ("Only the %d marked of %d repositor%s."):format(
+      #marked,
+      #records,
+      #records == 1 and "y" or "ies"
+    )
+end
+
+---@private
+---@internal
+---`text` under the sentence that only the marked repositories are meant.
+---@param note string|nil
+---@param text string
+---@return string
+local function _with_note(note, text)
+  if not note then return text end
+  return note .. "\n\n" .. text
+end
+
+---@private
+---@internal
+---The `g`-prefixed forms: the marked repositories, every one when none is marked.
 ---@param ctx DashboardRowContext
 ---@param verb string
 ---@param action_fn fun(repo: string, on_done: GitSuiteDashboardActionDone): nil
 ---@return nil
 local function _run_all(ctx, verb, action_fn)
-  local indices = {}
-  for i = 1, #ctx.records do
-    indices[i] = i
+  local indices = _marked_indices(ctx.records)
+  local _, note = _scope(ctx.records)
+  local what
+  if note then
+    what = ("marked repositor%s"):format(#indices == 1 and "y" or "ies")
+  else
+    for i = 1, #ctx.records do
+      indices[i] = i
+    end
+    what = ("repositor%s in this dashboard"):format(#indices == 1 and "y" or "ies")
   end
-  _confirm_bulk(
-    ctx.bufnr,
-    ctx.records,
-    verb,
-    action_fn,
-    indices,
-    ("repositor%s in this dashboard"):format(#indices == 1 and "y" or "ies")
-  )
+  _confirm_bulk(ctx.bufnr, ctx.records, verb, action_fn, indices, what, note)
 end
 
 ---@private
 ---@internal
----`gp`: pushes the repositories that are ahead of their upstream, marks ignored.
+---`gp`: pushes the repositories that are ahead of their upstream, of the marked
+---ones when any is marked.
 ---A diverged one is listed with the reason and left alone: a push of it would be
 ---refused. The confirmation shows how many commits each repository pushes.
 ---@param ctx DashboardRowContext
@@ -1521,8 +1557,9 @@ end
 local function _push_all(ctx)
   if _refuse_while_bulk() then return end
   local confirm_table = require("gitsuite.features.dashboard.confirm_table")
+  local records, note = _scope(ctx.records)
   local indices, skipped, n_commits = {}, {}, 0
-  for i, r in ipairs(ctx.records) do
+  for i, r in ipairs(records) do
     local ahead = r.ahead or 0
     if ahead > 0 then
       if confirm_table.problem(r) then
@@ -1534,19 +1571,19 @@ local function _push_all(ctx)
     end
   end
   if #indices == 0 then
-    notify("Nothing to push: no repository is ahead of its upstream", 3)
+    notify(_with_note(note, "Nothing to push: no repository is ahead of its upstream"), 3)
     return
   end
-  local targets = _targets_at(ctx.records, indices)
+  local targets = _targets_at(records, indices)
   local question = ("Push %d repositor%s (%d commit%s)?\n\n%s"):format(
     #indices,
     #indices == 1 and "y" or "ies",
     n_commits,
     n_commits == 1 and "" or "s",
-    table.concat(confirm_table.lines(ctx.records, indices, skipped), "\n")
+    table.concat(confirm_table.lines(records, indices, skipped), "\n")
   )
   kit.confirm({
-    question = question,
+    question = _with_note(note, question),
     on_answer = function(yes)
       if yes then _run_bulk(ctx.bufnr, ctx.records, "push", repo_actions.push, targets) end
     end,
@@ -1567,20 +1604,24 @@ local function _pull_all(ctx)
   end
   if _refuse_while_bulk() then return end
   local scope = require("gitsuite.config").get().dashboard.pull_scope
-  local plan = require("gitsuite.features.dashboard.pull_scope").plan(ctx.records, scope)
+  local records, note = _scope(ctx.records)
+  local plan = require("gitsuite.features.dashboard.pull_scope").plan(records, scope)
   local targets_by_choice = {}
   for choice, indices in pairs(plan.targets) do
-    targets_by_choice[choice] = _targets_at(ctx.records, indices)
+    targets_by_choice[choice] = _targets_at(records, indices)
   end
   kit.confirm({
-    question = plan.question,
+    question = _with_note(note, plan.question),
     choices = plan.choices,
     default = 1,
     on_answer = function(choice)
       local targets = choice and targets_by_choice[choice]
       if not targets then return end
       if #targets == 0 then
-        notify("No repositories behind their upstream - fetch first (gf) or pull all", 3)
+        notify(
+          _with_note(note, "No repositories behind their upstream - fetch first (gf) or pull all"),
+          3
+        )
         return
       end
       _run_bulk(ctx.bufnr, ctx.records, "pull", repo_actions.pull, targets)
@@ -1591,7 +1632,7 @@ end
 ---@private
 ---@internal
 ---`gs`: syncs only the repositories whose status on screen shows something to
----sync, marks ignored. Runs the same `repo_actions.sync` as `gS`, so each target
+---sync, of the marked ones when any is marked. Runs the same `repo_actions.sync` as `gS`, so each target
 ---is fetched once more and the direction is decided on the remote's state now: a
 ---status gone stale since the last fetch ends in a reported divergence, not in a
 ---wrong pull or push.
@@ -1599,19 +1640,20 @@ end
 ---@return nil
 local function _sync_pending(ctx)
   if _refuse_while_bulk() then return end
-  local plan = require("gitsuite.features.dashboard.sync_scope").plan(ctx.records)
+  local records, note = _scope(ctx.records)
+  local plan = require("gitsuite.features.dashboard.sync_scope").plan(records)
   if #plan.targets == 0 then
-    notify(plan.message, 3)
+    notify(_with_note(note, plan.message), 3)
     return
   end
   -- Resolve every choice to its repositories now: the answer must act on what the
   -- question named, not on a state that changed while it was open.
   local resolved = {}
   for label, c in pairs(plan.choice_targets) do
-    resolved[label] = { verb = c.verb, targets = _targets_at(ctx.records, c.indices) }
+    resolved[label] = { verb = c.verb, targets = _targets_at(records, c.indices) }
   end
   kit.confirm({
-    question = plan.message,
+    question = _with_note(note, plan.message),
     choices = plan.choices,
     default = 1,
     on_answer = function(choice)
@@ -1619,9 +1661,12 @@ local function _sync_pending(ctx)
       if not c then return end
       if #c.targets == 0 then
         notify(
-          ("Nothing to %s: no repository is %s"):format(
-            c.verb,
-            c.verb == "pull" and "behind its upstream" or "ahead of its upstream"
+          _with_note(
+            note,
+            ("Nothing to %s: no repository is %s"):format(
+              c.verb,
+              c.verb == "pull" and "behind its upstream" or "ahead of its upstream"
+            )
           ),
           3
         )
@@ -1981,6 +2026,48 @@ local function _rescan_all(ctx)
   _switch_page(ctx, 0)
 end
 
+---@private
+---@internal
+---Toggles the mark of the repository under the cursor.
+---@param ctx DashboardRowContext
+---@return boolean toggled  false when the cursor is on no repository
+local function _toggle_mark(ctx)
+  local record = _record_at_cursor(ctx.records)
+  if not record then return false end
+  _marks[record.path] = (not _marks[record.path]) or nil
+  _redraw(ctx.bufnr, ctx.records)
+  return true
+end
+
+---@private
+---@internal
+---`<Tab>`/`<S-Tab>`: toggle the mark, then move `step` rows, staying on the table.
+---@param ctx DashboardRowContext
+---@param step integer
+---@return nil
+local function _toggle_and_step(ctx, step)
+  if not _toggle_mark(ctx) then return end
+  local row = vim.api.nvim_win_get_cursor(0)[1] + step
+  if ctx.records[row] then vim.api.nvim_win_set_cursor(0, { row, 0 }) end
+end
+
+---@private
+---@internal
+---Marks every repository a Visual selection spans.
+---@param ctx DashboardRowContext
+---@return nil
+local function _mark_selection(ctx)
+  local first, last = vim.fn.line("v"), vim.fn.line(".")
+  if first > last then
+    first, last = last, first
+  end
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)
+
+  local changed = _mark_rows(ctx.records, first, last, true)
+  _redraw(ctx.bufnr, ctx.records)
+  notify(("Marked %d repositor%s"):format(changed, changed == 1 and "y" or "ies"), 3)
+end
+
 ---Forward declaration: the `?` handler is defined below `ROW_KEYMAPS` because it
 ---renders that very table, but is referenced from inside it.
 ---@type fun(): nil
@@ -2007,26 +2094,31 @@ local ROW_KEYMAPS = {
     label = "m Mark",
     desc = "Toggle the mark on the repository under cursor (Visual: mark the selection)",
     run = function(ctx)
-      local record = _record_at_cursor(ctx.records)
-      if not record then return end
-      _marks[record.path] = (not _marks[record.path]) or nil
-      _redraw(ctx.bufnr, ctx.records)
+      _toggle_mark(ctx)
     end,
     -- Marking a run of repositories one `m` at a time is exactly the job a
     -- Visual selection over a table already does well; `V}m` beats twelve
     -- keystrokes. Visual mode is left first, because the redraw below changes
     -- the buffer under a selection that would otherwise linger over it.
-    visual = function(ctx)
-      local first, last = vim.fn.line("v"), vim.fn.line(".")
-      if first > last then
-        first, last = last, first
-      end
-      vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)
-
-      local changed = _mark_rows(ctx.records, first, last, true)
-      _redraw(ctx.bufnr, ctx.records)
-      notify(("Marked %d repositor%s"):format(changed, changed == 1 and "y" or "ies"), 3)
+    visual = _mark_selection,
+  },
+  {
+    id = "mark_down",
+    keys = { "<Tab>" },
+    desc = "Toggle the mark and go down a row (Visual: mark the selection)",
+    run = function(ctx)
+      _toggle_and_step(ctx, 1)
     end,
+    visual = _mark_selection,
+  },
+  {
+    id = "mark_up",
+    keys = { "<S-Tab>" },
+    desc = "Toggle the mark and go up a row (Visual: mark the selection)",
+    run = function(ctx)
+      _toggle_and_step(ctx, -1)
+    end,
+    visual = _mark_selection,
   },
   {
     id = "mark_all",
@@ -2079,7 +2171,7 @@ local ROW_KEYMAPS = {
   {
     id = "push_all",
     keys = { "gp" },
-    desc = "Push the repositories ahead of their upstream, listing what cannot be pushed (marks ignored)",
+    desc = "Push the repositories ahead of their upstream, listing what cannot be pushed (marked ones only, if any)",
     run = function(ctx)
       _push_all(ctx)
     end,
@@ -2087,7 +2179,7 @@ local ROW_KEYMAPS = {
   {
     id = "pull_all",
     keys = { "gP" },
-    desc = "Pull the repositories behind their upstream, or every one (asks; marks ignored)",
+    desc = "Pull the repositories behind their upstream, or every one (asks; marked ones only, if any)",
     run = function(ctx)
       _pull_all(ctx)
     end,
@@ -2095,7 +2187,7 @@ local ROW_KEYMAPS = {
   {
     id = "fetch_all",
     keys = { "gf" },
-    desc = "Fetch every repository in the dashboard (marks ignored)",
+    desc = "Fetch every repository in the dashboard, or the marked ones",
     run = function(ctx)
       _run_all(ctx, "fetch", repo_actions.fetch)
     end,
@@ -2103,7 +2195,7 @@ local ROW_KEYMAPS = {
   {
     id = "update_all",
     keys = { "gu" },
-    desc = "Update every repository in the dashboard: fetch + ff-only pull (marks ignored)",
+    desc = "Update every repository in the dashboard: fetch + ff-only pull; marked ones only, if any",
     run = function(ctx)
       _run_all(ctx, "update", repo_actions.update)
     end,
@@ -2111,7 +2203,7 @@ local ROW_KEYMAPS = {
   {
     id = "sync_pending",
     keys = { "gs" },
-    desc = "Sync only the repositories the current status shows ahead or behind, or only pull / only push them; no fetch of the rest (marks ignored)",
+    desc = "Sync only the repositories the current status shows ahead or behind, or only pull / only push them; no fetch of the rest (marked ones only, if any)",
     run = function(ctx)
       _sync_pending(ctx)
     end,
@@ -2119,7 +2211,7 @@ local ROW_KEYMAPS = {
   {
     id = "sync_all",
     keys = { "gS" },
-    desc = "Sync every repository in the dashboard: fetch, then pull those behind and push those ahead; diverged ones are only reported (marks ignored)",
+    desc = "Sync every repository in the dashboard: fetch, then pull those behind and push those ahead; diverged ones are only reported (marked ones only, if any)",
     run = function(ctx)
       _run_all(ctx, "sync", repo_actions.sync)
     end,
@@ -2561,7 +2653,7 @@ end
 ---`_run_marked_or_row`) under a heading naming the count; otherwise the
 ---single-row actions for the repository under the cursor (moved there by
 ---`_dashboard_context_menu` below), headed by its name. The whole-dashboard
----group (marks ignored, same as `g`-prefixed keys) is always offered.
+---group (same as the `g`-prefixed keys: the marked ones, if any) is always offered.
 ---@param ctx DashboardRowContext
 ---@return Lib.ContextMenu.Item[]
 local function _context_menu_items(ctx)
@@ -2632,17 +2724,47 @@ local function _context_menu_items(ctx)
     end
   end
 
+  -- The `g` keys keep to the marked repositories, and their entries say so.
+  local all = #marked == 0
+  local any = #ctx.records > 0
   contextmenu.group(
     out,
-    contextmenu.heading("Whole dashboard"),
-    contextmenu.entry(#ctx.records > 0, "Fetch all", call("fetch_all"), key("fetch_all")),
-    contextmenu.entry(#ctx.records > 0, "Pull all…", call("pull_all"), key("pull_all")),
-    contextmenu.entry(#ctx.records > 0, "Push all", call("push_all"), key("push_all")),
-    contextmenu.entry(#ctx.records > 0, "Update all", call("update_all"), key("update_all")),
-    contextmenu.entry(#ctx.records > 0, "Sync pending", call("sync_pending"), key("sync_pending")),
-    contextmenu.entry(#ctx.records > 0, "Sync all", call("sync_all"), key("sync_all")),
-    contextmenu.entry(#ctx.records > 0, "Export…", call("export"), key("export"))
+    contextmenu.heading(all and "Whole dashboard" or "g keys: marked only"),
+    contextmenu.entry(
+      any,
+      all and "Fetch all" or "Fetch marked",
+      call("fetch_all"),
+      key("fetch_all")
+    ),
+    contextmenu.entry(
+      any,
+      all and "Pull all…" or "Pull marked…",
+      call("pull_all"),
+      key("pull_all")
+    ),
+    contextmenu.entry(any, all and "Push all" or "Push marked", call("push_all"), key("push_all")),
+    contextmenu.entry(
+      any,
+      all and "Update all" or "Update marked",
+      call("update_all"),
+      key("update_all")
+    ),
+    contextmenu.entry(
+      any,
+      all and "Sync pending" or "Sync pending marked",
+      call("sync_pending"),
+      key("sync_pending")
+    ),
+    contextmenu.entry(any, all and "Sync all" or "Sync marked", call("sync_all"), key("sync_all")),
+    all and contextmenu.entry(any, "Export…", call("export"), key("export")) or nil
   )
+  if not all then
+    contextmenu.group(
+      out,
+      contextmenu.heading("Whole dashboard"),
+      contextmenu.entry(any, "Export…", call("export"), key("export"))
+    )
+  end
 
   return out
 end

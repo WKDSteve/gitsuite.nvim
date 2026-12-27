@@ -140,6 +140,9 @@ default), or a configured `dashboard.groups` page. Row/marked-set/whole-
 page push, pull, fetch and sync (`p`/`P`/`f`/`gp`/`gP`/`gf`/`gu`/`gS`/`gs`), page
 navigation (`<C-l>`/`<C-h>`), and per-page path add/remove (`a`/`x`) --
 moved here from reposcope.nvim's former `:Reposcope dashboard`/`update`.
+`m` marks a row, `<Tab>`/`<S-Tab>` mark it and go down/up, `M` marks all or
+clears. With marks, `p`/`P`/`f` and every `g` key act on the marked
+repositories only, and say so in their question.
                                                       *gitsuite-dashboard-L*
 On a row, `L` opens lazygit (the same float as `:Git ui lazygit`,
 |gitsuite-commands|) in that row's repository -- not in Neovim's cwd --
@@ -181,7 +184,7 @@ mappings and does not touch these.
 Panel actions: stage, unstage, discard, stage_all, commit, amend, open,
 open_keep, toggle_section, scroll_down, scroll_up, op_menu, pull, push, fetch,
 log, reload, close, help.
-Dashboard actions: open, mark, mark_all, push, pull, fetch, push_all, pull_all,
+Dashboard actions: open, mark, mark_down, mark_up, mark_all, push, pull, fetch, push_all, pull_all,
 fetch_all, update_all, sync_pending, sync_all, status, lazygit, panel, sort,
 reread, rescan, next_page, prev_page, add, remove, export, yank, reveal, help.
 

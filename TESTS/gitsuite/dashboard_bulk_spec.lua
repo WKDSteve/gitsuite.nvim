@@ -221,6 +221,126 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     if buf ~= -1 then pcall(vim.api.nvim_buf_delete, buf, { force = true }) end
   end)
 
+  -- gitsuite.nvim/dashboard-tab-waehlt-repos-aus-und-die-g-tasten-gelten-nur
+  describe("with marked repositories", function()
+    local questions
+
+    ---r1 and r2 are ahead of their upstream, r3 and r4 behind it.
+    local function show_four()
+      local rows = {}
+      for i = 1, 4 do
+        rows[i] = record("r" .. i)
+        rows[i].has_upstream = true
+        rows[i].ahead = i <= 2 and 1 or 0
+        rows[i].behind = i > 2 and 1 or 0
+      end
+      view.show(rows, { output = "buffer" })
+    end
+
+    ---What `key` calls, after its question was answered with the first choice.
+    local function run(key)
+      press(key)
+      wait_for(function()
+        return state.bulk_verb() == nil
+      end, key .. " finished")
+      local done = vim.deepcopy(calls)
+      table.sort(done)
+      return done
+    end
+
+    local function of(verb, ...)
+      local out = {}
+      for i, name in ipairs({ ... }) do
+        out[i] = verb .. " /fake/" .. name
+      end
+      return out
+    end
+
+    before_each(function()
+      questions = {}
+      require("ui.kit").confirm = function(o)
+        questions[#questions + 1] = o.question
+        o.on_answer(o.choices and o.choices[1] or true)
+      end
+      for _, verb in ipairs({ "push", "pull", "fetch", "update", "sync" }) do
+        actions[verb] = fake(verb, 1)
+      end
+    end)
+
+    for _, case in ipairs({
+      { key = "gp", verb = "push", marked = { "r1" }, all = { "r1", "r2" } },
+      { key = "gP", verb = "pull", marked = { "r3" }, all = { "r3", "r4" } },
+      { key = "gf", verb = "fetch", marked = { "r1", "r3" }, all = { "r1", "r2", "r3", "r4" } },
+      { key = "gu", verb = "update", marked = { "r1", "r3" }, all = { "r1", "r2", "r3", "r4" } },
+      { key = "gs", verb = "sync", marked = { "r1", "r3" }, all = { "r1", "r2", "r3", "r4" } },
+      { key = "gS", verb = "sync", marked = { "r1", "r3" }, all = { "r1", "r2", "r3", "r4" } },
+    }) do
+      it(case.key .. " acts on the marked repositories only, and its question says so", function()
+        show_four()
+        press("m", 1)
+        press("m", 3)
+        assert.same(of(case.verb, unpack(case.marked)), run(case.key))
+        assert.equals(1, #questions)
+        assert.truthy(
+          questions[1]:find("Only the 2 marked of 4 repositories.", 1, true),
+          questions[1]
+        )
+      end)
+
+      it(case.key .. " acts on the whole page when nothing is marked", function()
+        show_four()
+        assert.same(of(case.verb, unpack(case.all)), run(case.key))
+        assert.is_nil(questions[1]:find("marked", 1, true), questions[1])
+      end)
+    end
+
+    for _, case in ipairs({
+      { key = "gp", row = 3, says = "Nothing to push" },
+      { key = "gs", row = 0, says = "Nothing to sync" },
+    }) do
+      it(case.key .. " with nothing to do among the marked ones says so", function()
+        show_four()
+        if case.row > 0 then
+          press("m", case.row)
+        else
+          -- A marked repository without an upstream has nothing to sync.
+          view.show({ record("a"), record("b") }, { output = "buffer" })
+          press("m", 1)
+        end
+        press(case.key)
+        assert.same({}, calls)
+        assert.truthy(last_message():find("marked of", 1, true), last_message())
+        assert.truthy(last_message():find(case.says, 1, true), last_message())
+      end)
+    end
+
+    it("<Tab> toggles the mark and goes down, <S-Tab> goes up", function()
+      show_four()
+      press("<Tab>", 1)
+      assert.equals(2, vim.api.nvim_win_get_cursor(0)[1])
+      press("<S-Tab>", 2)
+      assert.equals(1, vim.api.nvim_win_get_cursor(0)[1])
+      assert.truthy(view.summary({}) ~= nil)
+      assert.same(of("fetch", "r1", "r2"), run("gf"))
+      calls = {}
+      press("<Tab>", 1)
+      press("<Tab>", 2)
+      press("<Tab>", 4)
+      assert.equals(4, vim.api.nvim_win_get_cursor(0)[1], "stays on the last row")
+      assert.same(of("fetch", "r4"), run("gf"))
+    end)
+
+    it("<Tab> and <S-Tab> mark a Visual selection, as m does", function()
+      show_four()
+      local found = {}
+      for _, m in ipairs(vim.api.nvim_buf_get_keymap(bufnr(), "x")) do
+        found[m.lhs] = true
+      end
+      assert.is_true(found["<Tab>"])
+      assert.is_true(found["<S-Tab>"])
+    end)
+  end)
+
   it("refuses unsettled rows, runs a settled row in parallel, never two calls per repo", function()
     actions.fetch = fake("fetch")
     actions.pull = fake("pull")
@@ -617,7 +737,7 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     function()
       require("gitsuite.config").setup({ dashboard = { fetch_jobs = 2 } })
       actions.sync = fake("sync")
-      -- Marks are ignored, as with the other g-forms: nothing is marked here, and all four are synced.
+      -- Nothing is marked here: all four are synced.
       view.show({ record("r1"), record("r2"), record("r3"), record("r4") }, { output = "buffer" })
 
       press("gS")
@@ -1760,12 +1880,12 @@ describe("gitsuite.features.dashboard.view: context menu", function()
       "Pull",
       "Fetch",
       "Clear marks",
-      "Fetch all",
-      "Pull all…",
-      "Push all",
-      "Update all",
-      "Sync pending",
-      "Sync all",
+      "Fetch marked",
+      "Pull marked…",
+      "Push marked",
+      "Update marked",
+      "Sync pending marked",
+      "Sync marked",
       "Export…",
     }, names)
   end)

@@ -126,14 +126,16 @@ flickers, exclude the filetype `gitsuite-dashboard` in the plugin.
 | --- | --- | --- |
 | `<CR>`, `<2-LeftMouse>` | n | Ask, then open the repository's `README.md` or browse its files ("Browse files…"; without a `README.md` it browses straight away). `q` in a file opened this way returns to the dashboard on the same row |
 | `m` | n, x | Toggle the mark on the row; in Visual mode mark every row the selection spans |
+| `<Tab>` / `<S-Tab>` | n, x | Toggle the mark on the row and go one row down / up; in Visual mode mark the selection, as `m` does. A terminal without the extended keyboard protocol sends the same for `<Tab>` and `<C-i>` |
 | `M` | n | Mark every repository, or clear all marks when everything is already marked |
 | `p` / `P` / `f` | n | Push / pull (`--ff-only`) / fetch the marked repositories, or the row under the cursor when nothing is marked |
-| `gp` | n | Push the repositories on the current page that are ahead of their upstream, marks ignored: asks first with the commit counts; diverged ones and others that cannot be pushed are listed and left alone. One by one |
-| `gf` | n | Fetch **every** repository on the current page, marks ignored, `dashboard.fetch_jobs` (default 4) at once |
-| `gP` | n | Pull the page, marks ignored: asks "Only behind" (repos behind their upstream) or "All"; repos with unknown behind state (no upstream, never fetched) are named. Default focus: `dashboard.pull_scope` |
+| `g` keys below | n | With repositories marked on the page, `gp`, `gP`, `gf`, `gu`, `gs` and `gS` act on those only and their question (or message) says "Only the 3 marked of 42 repositories."; without a mark they act on the whole page. `M` twice clears every mark |
+| `gp` | n | Push the repositories on the current page that are ahead of their upstream: asks first with the commit counts; diverged ones and others that cannot be pushed are listed and left alone. One by one |
+| `gf` | n | Fetch **every** repository on the current page, `dashboard.fetch_jobs` (default 4) at once |
+| `gP` | n | Pull the page: asks "Only behind" (repos behind their upstream) or "All"; repos with unknown behind state (no upstream, never fetched) are named. Default focus: `dashboard.pull_scope` |
 | `gu` | n | Update every repository on the current page: `fetch --all --prune` + `pull --ff-only` |
 | `gS` | n | Sync every repository on the current page: fetch, then pull what is behind or push what is ahead; a diverged one is left alone and reported as failed. `dashboard.fetch_jobs` at once |
-| `gs` | n | The same sync, but only for the repositories the current status shows ahead or behind, so right after a `gf` the others are not fetched again. Each target is still fetched first, so a stale status cannot cause a wrong pull or push. The prompt names the targets and offers `Sync`, `Only pull` (just the behind ones) and `Only push` (just the ahead ones), the latter two running a plain pull or push without the extra fetch; diverged repositories and ones that look level with no fetch recorded are left out and named. Marks ignored |
+| `gs` | n | The same sync, but only for the repositories the current status shows ahead or behind, so right after a `gf` the others are not fetched again. Each target is still fetched first, so a stale status cannot cause a wrong pull or push. The prompt names the targets and offers `Sync`, `Only pull` (just the behind ones) and `Only push` (just the ahead ones), the latter two running a plain pull or push without the extra fetch; diverged repositories and ones that look level with no fetch recorded are left out and named |
 | `S` | n | Full `git status --short` plus the last five commits, in a nested popup |
 | `L` | n | Open lazygit (the `:Git ui lazygit` float) in the repository of the row under the cursor, not in Neovim's cwd. Needs `features.ui` (on by default), `launchers.lazygit = true` and `lazygit` on `$PATH`; without either it says which and opens nothing |
 | `c` | n | Open the status panel (`:Git ui panel`, see [below](#status-panel-keys-component-local)) in the repository of the row under the cursor. Needs `features.ui` (on by default) |
@@ -147,7 +149,7 @@ flickers, exclude the filetype `gitsuite-dashboard` in the plugin.
 | `T` | n | Show the repository in [filetree.nvim](https://github.com/WKDSteve/filetree.nvim) (optional; without it `T` says so and the context menu leaves the entry out) |
 | `q` | n | Close the dashboard. The popup (there `<Esc>` too) and a `--out=split\|vsplit` window are closed; with `--out=buffer`, and in a split that is the last window, the window stays and shows the buffer from before. Fetch on open stops, a running batch goes on. A `q` of your own on the dashboard's buffer (`FileType gitsuite-dashboard`) is kept there, except in the popup |
 | `?` | n | List every one of these keys |
-| `<RightMouse>` | n, x | Context menu. With marked repositories (or a Visual selection, which gets marked): push, pull, fetch, clear marks; else, for the row under the **mouse pointer**: open, show in filetree, push, pull, fetch, status, lazygit, re-read, mark, yank path, remove. Always: fetch, pull, push, update, sync pending and sync all of the page, and export. Disable with `dashboard.context_menu = false` (see [configuration.md](configuration.md#dashboard)) |
+| `<RightMouse>` | n, x | Context menu. With marked repositories (or a Visual selection, which gets marked): push, pull, fetch, clear marks, and the `g` entries for the marked ones; else, for the row under the **mouse pointer**: open, show in filetree, push, pull, fetch, status, lazygit, re-read, mark, yank path, remove. Always: fetch, pull, push, update, sync pending and sync all of the page, and export. Disable with `dashboard.context_menu = false` (see [configuration.md](configuration.md#dashboard)) |
 
 The nested popup of `S` closes with `q` or `<Esc>`. A dashboard with nothing to
 show has keys of its own instead: `a` searches for repositories, `R` retries the
@@ -212,7 +214,7 @@ dashboard = { keymaps = { push = "gx", sync_all = false } },
 | Window | Action = default key |
 | --- | --- |
 | panel | `stage` `s`, `unstage` `u`, `discard` `x`, `stage_all` `a`, `commit` `c`, `amend` `A`, `open` `<CR>`/`<2-LeftMouse>`, `open_keep` `O`, `toggle_section` `<Tab>`, `scroll_down` `<C-d>`, `scroll_up` `<C-u>`, `op_menu` `m`, `pull` `p`, `push` `P`, `fetch` `f`, `log` `l`, `reload` `R`, `close` `q`/`<Esc>`, `help` `?` |
-| dashboard | `open` `<CR>`/`<2-LeftMouse>`, `mark` `m`, `mark_all` `M`, `push` `p`, `pull` `P`, `fetch` `f`, `push_all` `gp`, `pull_all` `gP`, `fetch_all` `gf`, `update_all` `gu`, `sync_pending` `gs`, `sync_all` `gS`, `status` `S`, `lazygit` `L`, `panel` `c`, `sort` `s`, `reread` `r`, `rescan` `R`, `next_page` `<C-l>`/`<Right>`, `prev_page` `<C-h>`/`<Left>`, `add` `a`, `remove` `x`, `export` `E`, `yank` `y`, `reveal` `T`, `help` `?` |
+| dashboard | `open` `<CR>`/`<2-LeftMouse>`, `mark` `m`, `mark_down` `<Tab>`, `mark_up` `<S-Tab>`, `mark_all` `M`, `push` `p`, `pull` `P`, `fetch` `f`, `push_all` `gp`, `pull_all` `gP`, `fetch_all` `gf`, `update_all` `gu`, `sync_pending` `gs`, `sync_all` `gS`, `status` `S`, `lazygit` `L`, `panel` `c`, `sort` `s`, `reread` `r`, `rescan` `R`, `next_page` `<C-l>`/`<Right>`, `prev_page` `<C-h>`/`<Left>`, `add` `a`, `remove` `x`, `export` `E`, `yank` `y`, `reveal` `T`, `help` `?` |
 
 The dashboard's close keys (`q`, the popup also `<Esc>`) and `<RightMouse>`
 (`dashboard.context_menu`) are not among them.
