@@ -455,6 +455,83 @@ GIT_CEILING_DIRECTORIES="$root" bash "$hook" --compress 2>"$root/err"
 check "--compress outside a repository fails" test $? = 1
 check "--compress outside a repository says why" grep -q "not inside the work tree" "$root/err"
 
+# ---- while a merge, pick or rebase is stopped, the commit taken in counts as the repository ------------------
+# side_repo <name> <file>: main has base.txt, branch `side` adds the large <file>.
+side_repo() {
+  new_repo "$1"
+  git symbolic-ref HEAD refs/heads/main
+  echo base >base.txt && git add base.txt && git commit -qm base 2>/dev/null
+  git checkout -q -b side
+  big_text "$2"
+  git add -- "$2" && LARGE_FILE_OK=1 git commit -qm side 2>/dev/null
+  git checkout -q main
+}
+
+# refused <prefix>: neither way touches the file of the side branch.
+refused() {
+  LARGE_FILE_DELETE=1 bash "$hook" --compress 2>"$root/err"
+  check "$1: --compress fails" test $? = 1
+  check "$1: --compress writes no zip, keeps the file" test ! -e m.log.zip -a -f m.log
+  check "$1: the file stays staged" tracked m.log
+  check "$1: the reason is said" grep -q "already in the repository" "$root/err"
+  bash "$hook" --ignore 2>/dev/null
+  check "$1: --ignore fails" test $? = 1
+  check "$1: --ignore keeps the file staged, no .gitignore" test "$(staged | grep -cx m.log)" = 1 -a ! -e .gitignore
+}
+
+side_repo merge_one m.log
+git merge -q --no-ff --no-commit side >/dev/null 2>&1
+refused "merge"
+LARGE_FILE_ACTION=compress bash "$hook" 2>/dev/null
+check "merge: action=compress aborts, no zip" test $? = 1 -a ! -e m.log.zip
+
+side_repo merge_octopus m.log
+git checkout -q -b other main && echo o >o.txt && git add o.txt && git commit -qm other 2>/dev/null
+git checkout -q main
+git merge -q --no-ff --no-commit other side >/dev/null 2>&1
+check "octopus: the file's head is not the first MERGE_HEAD" test "$(head -n1 .git/MERGE_HEAD)" = "$(git rev-parse other)"
+refused "octopus"
+
+side_repo merge_worktree m.log
+git worktree add -q "$root/linked wt" -b linked main 2>/dev/null
+cd "$root/linked wt"
+git merge -q --no-ff --no-commit side >/dev/null 2>&1
+refused "merge in a linked worktree"
+
+# a tracked file changed by the merge: ignoring must not reset it to HEAD
+new_repo merge_tracked
+git symbolic-ref HEAD refs/heads/main
+big_text m.log && git add m.log && LARGE_FILE_OK=1 git commit -qm base 2>/dev/null
+git checkout -q -b side && echo theirs >>m.log && git add m.log && LARGE_FILE_OK=1 git commit -qm side 2>/dev/null
+git checkout -q main && git merge -q --no-ff --no-commit side >/dev/null 2>&1
+bash "$hook" --ignore 2>/dev/null
+check "merge, tracked file: --ignore keeps the merged content staged" test "$(git show :m.log | grep -c 'theirs$')" = 1
+
+# a file the merge does not have is still packed
+side_repo merge_new m.log
+git merge -q --no-ff --no-commit side >/dev/null 2>&1
+big_text mine.log && git add mine.log
+bash "$hook" --compress mine.log 2>/dev/null
+check "merge: a new file of one's own is still packed" tracked mine.log.zip
+
+# a stopped pick: the picked commit conflicts in base.txt and adds the large file
+pick_repo() {
+  side_repo "$1" m.log
+  git checkout -q side && echo theirs >base.txt && git add base.txt && LARGE_FILE_OK=1 git commit -qm s2 2>/dev/null
+  git reset -q --soft HEAD~2 && LARGE_FILE_OK=1 git commit -qm side-squashed 2>/dev/null
+  git checkout -q main && echo mine >base.txt && git add base.txt && git commit -qm mine 2>/dev/null
+}
+pick_repo cherry
+git cherry-pick side >/dev/null 2>&1
+git add base.txt
+refused "cherry-pick"
+
+pick_repo rebasing
+git checkout -q side
+git rebase main >/dev/null 2>&1
+git add base.txt
+refused "rebase"
+
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $((fails > 0))

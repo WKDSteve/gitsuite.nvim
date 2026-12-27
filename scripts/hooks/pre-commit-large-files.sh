@@ -20,6 +20,9 @@
 # archive (.zip, .gz, ...) is not offered for compression. A file the repository has
 # already (changed or renamed), or whose work tree differs from what is staged, is not
 # compressed either: the zip would replace it in the repository, or hold another state.
+# While a merge, cherry-pick or rebase is stopped, the commit taken in counts as the repository
+# too (MERGE_HEAD, CHERRY_PICK_HEAD, REBASE_HEAD): such a file, or one in HEAD, is neither
+# compressed nor ignored, the other side's content would be lost from the result.
 # Who is asked:
 #   * the terminal, when /dev/tty opens (Linux, macOS);
 #   * else the Neovim the commit runs under ($NVIM: lazygit in Neovim, a Neovim
@@ -111,6 +114,33 @@ collect_big() {
   done < <(printf '%s\n' "${ids[@]}" | git cat-file --batch-check='%(objectsize)')
 }
 
+# The commits besides HEAD whose files the repository has while an operation is stopped: everything being
+# merged (MERGE_HEAD has one line per head), picked or replayed. --git-path knows the git dir of a linked
+# worktree. REBASE_HEAD can outlive its rebase, so it counts only while one is under way.
+collect_other_heads() {
+  local file rev
+  other_heads=()
+  file="$(git rev-parse --git-path MERGE_HEAD)"
+  if [ -f "$file" ]; then
+    while read -r rev || [ -n "$rev" ]; do
+      [ -n "$rev" ] && other_heads+=("$rev")
+    done <"$file"
+  fi
+  git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null && other_heads+=(CHERRY_PICK_HEAD)
+  if [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
+    git rev-parse -q --verify REBASE_HEAD >/dev/null && other_heads+=(REBASE_HEAD)
+  fi
+}
+
+# Whether HEAD, or a commit being taken in, has the path.
+in_repository() {
+  local rev
+  for rev in HEAD "${other_heads[@]}"; do
+    git cat-file -e "$rev:$1" 2>/dev/null && return 0
+  done
+  return 1
+}
+
 # zip if installed, else a bsdtar (Windows ships one as System32/tar.exe; Git Bash's
 # own tar is GNU tar, which cannot write zip).
 find_archiver() {
@@ -139,7 +169,7 @@ compress_one() {
   fi
   # A file the repository has already (at its place, or under the name it was renamed from) is not
   # packed: untracking it below would delete it from the repository.
-  if git cat-file -e "HEAD:$file" 2>/dev/null || renamed_from "$file" >/dev/null; then
+  if in_repository "$file" || renamed_from "$file" >/dev/null; then
     echo "  skip: $file is already in the repository; ignore it or commit it as it is" >&2
     return 1
   fi
@@ -211,6 +241,12 @@ ignore_one() {
   local file="$1" top ignore entry old
   top="$(git rev-parse --show-toplevel)" || return 1
   ignore="$top/.gitignore"
+  # Mid-merge (pick, rebase) neither way below is safe: resetting to HEAD or untracking drops the other side's
+  # content from the result.
+  if [ ${#other_heads[@]} -gt 0 ] && { in_repository "$file" || renamed_from "$file" >/dev/null; }; then
+    echo "  skip: $file is already in the repository (HEAD or the commit being taken in); commit it as it is" >&2
+    return 1
+  fi
   # A file the repository tracks already would be deleted from it by `git rm --cached` (and an entry in
   # .gitignore does not untrack it anyway): leave only the staged change out of the commit.
   if git cat-file -e "HEAD:$file" 2>/dev/null; then
@@ -252,11 +288,11 @@ refuse_partial() {
 
 # Ignore the given large files.
 ignore_all() {
-  local f
+  local f rc=0
   refuse_partial ignore "--ignore" && return 1
   echo "pre-commit: ignoring:" >&2
-  for f in "$@"; do ignore_one "$f" || return 1; done
-  return 0
+  for f in "$@"; do ignore_one "$f" || rc=1; done
+  return "$rc"
 }
 
 # Compress the given large staged files (default all). $1 = delete originals (1), keep them (0) or ask.
@@ -297,6 +333,7 @@ recheck() {
   return 1
 }
 
+collect_other_heads
 collect_big
 
 if [ "$standalone" != 0 ]; then
