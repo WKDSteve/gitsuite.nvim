@@ -1705,7 +1705,10 @@ local function _export_to_file(lines, id)
     { prompt = "Export to file: ", default = default, completion = "file" },
     function(input)
       if not input or input == "" then return end
-      _write_file(expand_path(input), lines, { force = input == default })
+      -- The offered default is a path of this machine, not typed words: a `$name` in it is a folder's name,
+      -- and expanding it would write (without asking) somewhere else.
+      local is_default = input == default
+      _write_file(is_default and default or expand_path(input), lines, { force = is_default })
     end
   )
 end
