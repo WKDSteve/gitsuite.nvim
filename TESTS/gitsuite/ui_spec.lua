@@ -260,7 +260,10 @@ describe("gitsuite.features.ui", function()
       assert.equals(0, #errors, table.concat(errors, "\n"))
       assert.equals(1, #spawned)
       local argv = spawned[1].argv
-      assert.same({ "lazygit", "-p" }, { argv[1], argv[2] })
+      assert.same(
+        { "lazygit", "-p" },
+        { (argv[1] or ""):match("[^/\\]*$"):match("^[^.]*"), argv[2] }
+      )
       assert.equals(real(repo), real(argv[3]), "-p is the repo root, not the subdirectory")
       assert.equals(real(repo), real(spawned[1].opts.cwd), "the process cwd is the repo root")
       assert.is_true(real(repo) ~= real(original_cwd), "not the repo Neovim happens to be in")

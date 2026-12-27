@@ -51,7 +51,7 @@ describe("gitsuite.features.hooks (async, few git calls)", function()
   local function count_system()
     local count = { n = 0 }
     vim.system = function(cmd, ...)
-      if cmd[1] == "git" then count.n = count.n + 1 end
+      if (cmd[1] or ""):match("[^/\\]*$"):match("^[^.]*") == "git" then count.n = count.n + 1 end
       return real_system(cmd, ...)
     end
     return count
