@@ -27,6 +27,10 @@ see `lua/gitsuite/bindings/keymaps.lua`):
 | `gitsuite_panel` | `User ReplacerDone`, `FocusGained`, `BufWritePost` | An open status panel reloads (the replacer.nvim event only when it wrote files) |
 | `GitsuiteFetchPoll` | `FocusLost`, `FocusGained`, `VimLeavePre` | Pause and stop the background poller -- only with `dashboard.fetch_poll = true` |
 
+The conflict keys are fixed on purpose: they are those of git-conflict.nvim, kept
+for muscle memory, and resolve a conflict rather than open the plugin.
+`features.conflict = false` turns the whole feature off.
+
 The panels, the report tab and the dashboard create further groups of their own
 for their windows and buffers.
 

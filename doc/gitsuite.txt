@@ -91,6 +91,11 @@ nested in the base section -- the conflicting virtual ancestor of a criss-cross
 merge -- with longer markers, and the `conflict-marker-size` git attribute
 raises the length for a file.
 
+The buffer-local keys `co` `ct` `cb` `c0` `]x` `[x` are fixed on purpose: they
+are those of git-conflict.nvim, kept for muscle memory. They resolve a conflict
+and are not entry points of the plugin, so the `keymaps` table does not move
+them; `features.conflict = false` turns the whole feature off.
+
 A line that is exactly `=======` can be text (the underline of a Markdown
 setext heading). In a merge-style conflict that makes the separator
 impossible to tell from the text: the region is still highlighted (markers and
