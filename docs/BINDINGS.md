@@ -65,8 +65,8 @@ for their windows and buffers.
 | `:Git conflict prev` | Jump to the previous conflict marker in this buffer |
 | `:Git conflict refresh` | Re-scan the current buffer for conflict markers |
 | `:Git conflict theirs` | Resolve the conflict under the cursor: keep theirs |
-| `:Git dashboard [{dir:GITSUITE_DASHBOARD_DIR}] [--out=<popup\|buffer\|split\|vsplit\|clipboard\|path>] [--to=<value>] [--fetch] [--no-fetch]` | Show the git dashboard of every repository in dir/$REPOS_DIR (or one repository); <C-l>/<C-h> flip through dashboard.groups (`--fetch` / `--no-fetch`: fetch the page while it opens or not, whatever dashboard.fetch_on_open says; an existing `--to` file is replaced after a question, with `:Git!` without one) |
-| `:Git dashboard update [{dir:GITSUITE_DASHBOARD_DIR}]` | Update (fetch + ff-only pull) every repository in dir/$REPOS_DIR, headless |
+| `:Git dashboard [{dir:GITSUITE_DASHBOARD_DIR...}] [--out=<popup\|buffer\|split\|vsplit\|clipboard\|path>] [--to=<value>] [--fetch] [--no-fetch]` | Show the git dashboard of every repository in dir/$REPOS_DIR (or one repository); <C-l>/<C-h> flip through dashboard.groups (`--fetch` / `--no-fetch`: fetch the page while it opens or not, whatever dashboard.fetch_on_open says; an existing `--to` file is replaced after a question, with `:Git!` without one) |
+| `:Git dashboard update [{dir:GITSUITE_DASHBOARD_DIR...}]` | Update (fetch + ff-only pull) every repository in dir/$REPOS_DIR, headless |
 | `:Git diff close` | Close every open diff view and leave diff mode (diff.nvim :DiffClear) |
 | `:Git diff head` | Diff the current file against HEAD |
 | `:Git diff history` | Show file history (diff.nvim :DiffHistory) |
@@ -94,10 +94,10 @@ for their windows and buffers.
 | `:Git status todos` | Pre-commit gate: TODO/FIXME/... annotations in the changed files only |
 | `:Git ui diffview close` | Close the current diffview |
 | `:Git ui diffview open` | Open diffview |
-| `:Git ui lazygit [{dir:DIR}]` | Open lazygit in a floating terminal (optionally for the repo containing <dir>); opt-in: `launchers.lazygit` |
-| `:Git ui log [{dir:DIR}]` | Open the log panel: the commits of the current branch, their files, a file's diff in diff.nvim (optionally for the repo containing <dir>) |
+| `:Git ui lazygit [{dir:DIR...}]` | Open lazygit in a floating terminal (optionally for the repo containing <dir>); opt-in: `launchers.lazygit` |
+| `:Git ui log [{dir:DIR...}]` | Open the log panel: the commits of the current branch, their files, a file's diff in diff.nvim (optionally for the repo containing <dir>) |
 | `:Git ui neogit` | Open neogit; opt-in: `launchers.neogit` |
-| `:Git ui panel [{dir:DIR}]` | Open the status panel: stage, unstage and discard files with a diff preview (optionally for the repo containing <dir>) |
+| `:Git ui panel [{dir:DIR...}]` | Open the status panel: stage, unstage and discard files with a diff preview (optionally for the repo containing <dir>) |
 
 `--mode` ∈ `updated | pending`  
 `--out` ∈ `picker | buffer | clipboard`  

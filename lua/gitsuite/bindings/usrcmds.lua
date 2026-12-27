@@ -286,7 +286,7 @@ local function build_routes()
     -- never truly unavailable -- see `features/ui/init.lua`'s diffview_open/close.
     {
       path = { "ui", "lazygit" },
-      args = { { name = "dir", type = "DIR", optional = true } },
+      args = { { name = "dir", type = "DIR", optional = true, greedy = true } },
       desc = "Open lazygit in a floating terminal (optionally for the repo containing <dir>); opt-in: launchers.lazygit",
       available = function()
         return launcher_on("lazygit") and vim.fn.executable("lazygit") == 1
@@ -299,7 +299,7 @@ local function build_routes()
     -- panel: gitsuite's own status panel (stage, unstage, discard, preview), no binary needed.
     {
       path = { "ui", "panel" },
-      args = { { name = "dir", type = "DIR", optional = true } },
+      args = { { name = "dir", type = "DIR", optional = true, greedy = true } },
       desc = "Open the status panel: stage, unstage and discard files with a diff preview (optionally for the repo containing <dir>)",
       run = function(ctx)
         require("gitsuite.features.ui").panel(ctx.args.dir)
@@ -308,7 +308,7 @@ local function build_routes()
     -- log: gitsuite's own log panel (commits, their files, a file's diff in diff.nvim), read-only.
     {
       path = { "ui", "log" },
-      args = { { name = "dir", type = "DIR", optional = true } },
+      args = { { name = "dir", type = "DIR", optional = true, greedy = true } },
       desc = "Open the log panel: the commits of the current branch, their files, a file's diff in diff.nvim (optionally for the repo containing <dir>)",
       run = function(ctx)
         require("gitsuite.features.ui").log(ctx.args.dir)
@@ -395,6 +395,7 @@ local function build_routes()
           name = "dir",
           type = "GITSUITE_DASHBOARD_DIR",
           optional = true,
+          greedy = true,
           -- Own text: the dashboard also takes a single repository, `dashboard update` does not.
           desc = "A repository, or a directory of them; default: dashboard.base_dir",
         },
@@ -454,7 +455,7 @@ local function build_routes()
     },
     {
       path = { "dashboard", "update" },
-      args = { { name = "dir", type = "GITSUITE_DASHBOARD_DIR", optional = true } },
+      args = { { name = "dir", type = "GITSUITE_DASHBOARD_DIR", optional = true, greedy = true } },
       desc = "Update (fetch + ff-only pull) every repository in dir/$REPOS_DIR, headless",
       run = function(ctx)
         local notify = require("gitsuite.util.notify").notify
@@ -788,6 +789,9 @@ function M.register(cfg)
 
   composer.verb(cfg.commands.git, {
     desc = "[gitsuite.nvim] :" .. cfg.commands.git .. " <scope> <action> -- see docs/BINDINGS.md",
+    -- A word too many is refused instead of dropped: `hunk reset foo` must not reset the hunk, and
+    -- `hooks uninstall <path>` must not take the hooks out of the current repository.
+    strict = true,
     routes = routes,
   })
 end

@@ -4,6 +4,10 @@ Full sub-command reference: → [BINDINGS.md](BINDINGS.md)
 
 ## One command tree, one dispatch needle
 
+A word too many is refused and nothing runs (`:Git hunk reset foo` resets
+nothing). The folder of `dashboard`, `dashboard update` and `ui
+lazygit|panel|log` is the rest of the line, so it may hold blanks.
+
 Every `:Git <scope> <action>` invocation — `conflict`, `hunk`, `blame`,
 `diff`, `browse`, `branch`, `ui`, `status`, `plugins`, `dashboard`, `hooks` — is a leaf in a
 single route tree registered through `lib.nvim.bindings.usercmd.composer`.
