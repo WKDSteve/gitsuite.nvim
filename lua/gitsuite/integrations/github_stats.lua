@@ -25,9 +25,9 @@ function M.invalidate()
   cache = {}
 end
 
+---@param analytics table
 ---@param slug string
 ---@param metric "views"|"clones"
----@param analytics table
 ---@return integer|nil
 local function total(analytics, slug, metric)
   local ok, stats, err =
