@@ -405,7 +405,7 @@ describe("gitsuite.features.plugins.gitlog", function()
         "clone",
         "-q",
         "--filter=blob:none",
-        vim.uri_from_fname(origin),
+        require("lib.nvim.uri").from_fname(origin),
         clone,
       }, { allow_fail = true })
       if code ~= 0 then

@@ -232,7 +232,8 @@ describe("gitsuite.features.plugins.gitfs", function()
       local origin, _, b = two_commits("-clone-origin")
       F.git(origin, { "config", "uploadpack.allowFilter", "true" })
       local parent = F.tmpdir("-clone-parent")
-      F.git(parent, { "clone", "-q", vim.uri_from_fname(origin), "c" }, { allow_fail = true })
+      local url = require("lib.nvim.uri").from_fname(origin)
+      F.git(parent, { "clone", "-q", url, "c" }, { allow_fail = true })
       local clone = parent .. "/c"
       if not gitfs.is_clone(clone) then
         -- this git cannot clone from a file URL here (a skip must still assert)
