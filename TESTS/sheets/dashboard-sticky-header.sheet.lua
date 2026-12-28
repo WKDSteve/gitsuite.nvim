@@ -13,7 +13,8 @@ return {
   sizes = { { rows = 16, cols = 80 } },
   steps = {
     {
-      lua = [[vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
+      lua = [[dofile("TESTS/sheets/_float_frame.lua")
+      vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
       if vim.fn.exists("+messagesopt") == 1 then vim.o.messagesopt = "wait:0,history:500" end]],
       note = "no intro, no ruler, no hit-enter prompt",
     },

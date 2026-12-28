@@ -18,7 +18,8 @@ return {
   sizes = { { rows = 30, cols = 120 } },
   steps = {
     {
-      lua = [[vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
+      lua = [[dofile("TESTS/sheets/_float_frame.lua")
+      vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
       -- The status line Neovim 0.11 draws by itself has no [-] for a buffer that cannot be changed; 0.12's default
       -- 'statusline' has.
       if vim.fn.has("nvim-0.12") == 0 then

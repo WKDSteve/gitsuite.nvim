@@ -15,7 +15,8 @@ return {
   sizes = { { rows = 24, cols = 80 }, { rows = 30, cols = 100 }, { rows = 40, cols = 160 } },
   steps = {
     {
-      lua = [=[vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
+      lua = [=[dofile("TESTS/sheets/_float_frame.lua")
+      vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
       if vim.fn.exists("+messagesopt") == 1 then vim.o.messagesopt = "wait:0,history:500" end
       local root = vim.fs.normalize(vim.fn.tempname())
       vim.fn.mkdir(root .. "/short", "p")

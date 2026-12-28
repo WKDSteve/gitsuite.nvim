@@ -17,7 +17,8 @@ return {
   sizes = { { rows = 30, cols = 120 } },
   steps = {
     {
-      lua = [[vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
+      lua = [[dofile("TESTS/sheets/_float_frame.lua")
+      vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
       -- the fetch notifications pile up into a hit-enter prompt that would stop the child.
       -- 'messagesopt' exists from Neovim 0.11 on; the plugin promises 0.10+, so older ones keep
       -- the notifications in a list instead of on the screen (_G.said reads both)

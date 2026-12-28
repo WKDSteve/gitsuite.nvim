@@ -17,7 +17,8 @@ return {
   sizes = { { rows = 24, cols = 80 }, { rows = 30, cols = 120 } },
   steps = {
     {
-      lua = [=[vim.opt.shortmess:append("I"); vim.o.ruler = false
+      lua = [=[dofile("TESTS/sheets/_float_frame.lua")
+      vim.opt.shortmess:append("I"); vim.o.ruler = false
       _G.opt = vim.fn.exists("+messagesopt") == 1 and vim.o.messagesopt or nil
       if _G.opt then vim.o.messagesopt = "wait:0,history:500" end
       local root = vim.fs.normalize(vim.fn.tempname())
