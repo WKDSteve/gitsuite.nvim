@@ -463,6 +463,57 @@ local function in_the_way(root, path, new_path)
   return not one_entry(root, path, new_path --[[@as string]])
 end
 
+--- Whether the folder `root/dir` holds anything but the paths in `own`.
+---@param root string
+---@param dir string
+---@param own table<string, true>
+---@return boolean
+local function holds_other(root, dir, own)
+  local handle = vim.uv.fs_scandir(root .. "/" .. dir)
+  if not handle then return true end
+  while true do
+    local name, kind = vim.uv.fs_scandir_next(handle)
+    if not name then return false end
+    local rel = dir .. "/" .. name
+    if kind == "directory" then
+      if holds_other(root, rel, own) then return true end
+    elseif not own[rel] then
+      return true
+    end
+  end
+end
+
+--- Which of one row's `paths` git could only restore by removing something else: a folder with
+--- other files in it lies there, or a file lies where one of its folders has to be.
+---@param root string
+---@param paths string[]
+---@return string|nil
+local function obstructed(root, paths)
+  local own = {}
+  for _, path in ipairs(paths) do
+    own[path] = true
+  end
+  for _, path in ipairs(paths) do
+    local prefix, blocked = nil, false
+    for part in path:gmatch("[^/]+") do
+      prefix = prefix and (prefix .. "/" .. part) or part
+      local there = vim.uv.fs_lstat(root .. "/" .. prefix)
+      if not there then break end
+      if prefix == path then
+        -- (a folder with a `.git` is a submodule or a repository of its own, which git leaves alone)
+        blocked = there.type == "directory"
+          and not vim.uv.fs_lstat(root .. "/" .. path .. "/.git")
+          and holds_other(root, path, own)
+      elseif there.type ~= "directory" then
+        if not own[prefix] then return prefix end
+        break
+      end
+    end
+    if blocked then return path end
+  end
+  return nil
+end
+
 --- Apply `verb` to the lines `first`..`last`.
 ---@param verb "stage"|"unstage"|"discard"
 ---@param first integer
@@ -479,6 +530,8 @@ function M.act(verb, first, last)
   local function plan()
     local plans, skipped = model.plan(verb, targets, function(path, new_path)
       return in_the_way(root, path, new_path)
+    end, function(paths)
+      return obstructed(root, paths)
     end)
     if #plans == 0 then notify.warn(table.concat(skipped, "\n")) end
     return plans, skipped

@@ -311,13 +311,14 @@ local VERBS = {
 ---@param verb "stage"|"unstage"|"discard"
 ---@param targets { section: Gitsuite.Panel.SectionId, entry: Gitsuite.Panel.Entry }[]
 ---@param in_the_way? fun(path: string, new_path: string|nil): boolean whether a file that is not in the index lies at `path`
+---@param obstructed? fun(paths: string[]): string|nil which of one row's paths has other files where git would write
 ---@return Gitsuite.Panel.Plan[] plans
 ---@return string[] skipped reasons, one per section that was skipped
-function M.plan(verb, targets, in_the_way)
+function M.plan(verb, targets, in_the_way, obstructed)
   local rules = VERBS[verb]
   assert(rules, "unknown verb " .. tostring(verb))
   local per, skipped = {}, {}
-  local kept = {}
+  local kept, lost = {}, {}
   -- Discarding the staged change of a file takes its unstaged one along, and a newly added file is
   -- gone then: git refuses the whole second call (every other file in it too) for that one path.
   local gone = {}
@@ -347,6 +348,21 @@ function M.plan(verb, targets, in_the_way)
         kept[#kept + 1] = old
         rule = ("not discarded, git does not track the file that is there now and would write over it: %s"):format(
           table.concat(kept, ", ")
+        )
+      end
+    end
+    if
+      verb == "discard"
+      and obstructed
+      and type(rule) == "table"
+      and (t.section == "staged" or t.section == "unstaged")
+    then
+      -- git replaces a folder (or a file where a folder has to be) and everything untracked in it.
+      local hit = obstructed({ t.entry.path, t.entry.mark == "R" and t.entry.orig_path or nil })
+      if hit then
+        lost[#lost + 1] = hit
+        rule = ("not discarded, other files are in the way and would be lost: %s"):format(
+          table.concat(lost, ", ")
         )
       end
     end

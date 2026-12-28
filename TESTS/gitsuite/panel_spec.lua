@@ -262,6 +262,59 @@ describe("gitsuite.features.ui.panel", function()
     assert.equals(" M a.txt| M b.txt", status())
   end)
 
+  describe("untracked files where a discard would write", function()
+    local kit = require("ui.kit")
+    local notify = require("gitsuite.util.notify")
+    local real_confirm, real_warn = kit.confirm, notify.warn
+    local said
+
+    before_each(function()
+      said = {}
+      kit.confirm = function(opts)
+        opts.on_answer("Discard")
+      end
+      notify.warn = function(msg)
+        said[#said + 1] = msg
+      end
+    end)
+
+    after_each(function()
+      kit.confirm, notify.warn = real_confirm, real_warn
+    end)
+
+    local function folder_with_work()
+      vim.fn.mkdir(repo .. "/a.txt", "p")
+      write("a.txt/mine", "my work")
+    end
+
+    for _, case in ipairs({
+      {
+        what = "a staged deletion, a folder of that name since",
+        row = "  D  a.txt",
+        prepare = function()
+          F.git(repo, "rm", "-q", "a.txt")
+          folder_with_work()
+        end,
+      },
+      {
+        what = "a deletion in the work tree, a folder of that name since",
+        row = "  D  a.txt",
+        prepare = function()
+          vim.fn.delete(repo .. "/a.txt")
+          folder_with_work()
+        end,
+      },
+    }) do
+      it("@spawn keeps them: " .. case.what, function()
+        case.prepare()
+        open()
+        act("discard", case.row)
+        assert.same({ "my work" }, vim.fn.readfile(repo .. "/a.txt/mine"))
+        assert.truthy(table.concat(said, "\n"):find("would be lost: a.txt", 1, true))
+      end)
+    end
+  end)
+
   describe("git rm --cached: a staged deletion whose file is still there", function()
     local git = require("lib.nvim.git")
     local notify = require("gitsuite.util.notify")
