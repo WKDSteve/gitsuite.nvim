@@ -359,6 +359,9 @@ is never written through (`error`), and a `core.hooksPath` outside the work tree
 (a shared `~/hooks` folder) is not versioned with the repository: it stays
 `manual`, with or without the flag.
 
+A hook file that cannot be read or deleted (on Windows: while another program has
+it open) is reported as `error` and left as it is.
+
 ```vim
 :Git hooks install --repo=~/src/web-app --into-versioned
 :Git hooks uninstall --repo=~/src/web-app --into-versioned
