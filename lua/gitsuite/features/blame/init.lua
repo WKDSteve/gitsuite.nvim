@@ -178,7 +178,8 @@ function M.toggle()
       if not vim.api.nvim_buf_is_valid(bufnr) then return end
       if vim.b[bufnr].gitsuite_blame_epoch ~= epoch then return end
       vim.api.nvim_buf_clear_namespace(bufnr, NS, 0, -1)
-      if not entry then return end
+      -- The line may be gone by now (a delete or a reload while git ran).
+      if not entry or lnum > vim.api.nvim_buf_line_count(bufnr) then return end
       vim.api.nvim_buf_set_extmark(bufnr, NS, lnum - 1, -1, {
         virt_text = { { "  " .. format_entry(entry), "Comment" } },
         virt_text_pos = "eol",
