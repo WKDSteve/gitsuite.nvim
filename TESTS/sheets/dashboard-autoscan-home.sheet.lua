@@ -79,7 +79,7 @@ return {
       _G.suggested = function()
         local out = {}
         for _, line in ipairs(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(_G.ewin()), 0, -1, false)) do
-          local path = line:match("^%s+%d+  (.-)   %d+ repositor")
+          local path = line:match("^%s+%d+  (.-)   +%d+ repositor")
           if path then out[#out + 1] = (vim.fs.normalize(path):gsub("^" .. vim.pesc(_G.home), "~")) end
         end
         return out
