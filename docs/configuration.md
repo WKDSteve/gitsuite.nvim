@@ -323,7 +323,9 @@ panel`): a style name (`"none"`, `"single"`, `"double"`, `"rounded"`,
 or 8 border pieces, see `:help nvim_open_win()`. `"none"` also drops the title
 and the `:w commit` footer; the help lines in the buffer say the same. To
 follow Neovim's own setting, pass a style name from there:
-`border = vim.o.winborder` (empty, its default, means no border).
+`border = vim.o.winborder` (empty, its default, means no border). That
+works for a style name only: a `winborder` that spells out its own characters
+(`"+,-,+,|,..."`) is reported and the default stays; pass those as a list.
 
 `log_graph` draws the commit graph in `:Git ui log` (`t` toggles it while the
 panel is open). The graph is computed from the parents `git log` already

@@ -28,12 +28,27 @@ describe("gitsuite.config", function()
   it("panel.border takes what nvim_open_win takes, anything else is dropped", function()
     assert.equals("rounded", config.get().panel.border)
     local pieces = { { "+", "Special" }, "-", "+", "|" }
-    for _, border in ipairs({ "none", "", "single", "shadow", { "x" }, pieces }) do
+    for _, border in ipairs({ "none", "", "single", "shadow", { "x" }, { "" }, { "a", "" }, pieces }) do
       config.setup({ panel = { border = border } })
       assert.are.same({}, config.issues())
       assert.are.same(border, config.get().panel.border)
     end
-    local wrong = { "nope", 1, false, {}, { "a", "b", "c" }, { 1 }, { { 1 } }, { a = "x" } }
+    local wrong = {
+      "nope",
+      1,
+      false,
+      {},
+      { "a", "b", "c" },
+      { 1 },
+      { { 1 } },
+      { a = "x" },
+      { "ab" },
+      { "a", "漢" },
+      { { "x", "H", "y" } },
+      { {} },
+      { { "x", true } },
+      { "", "a" },
+    }
     for _, border in ipairs(wrong) do
       config.setup({ panel = { border = border } })
       assert.equals(1, #config.issues(), vim.inspect(border))
