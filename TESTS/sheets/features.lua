@@ -90,6 +90,7 @@ return {
     docs = "docs/commands.md",
     perf = "user",
   },
+  -- No feature sheet: needs filetree.nvim; TESTS/gitsuite/relink_spec.lua runs headless with a stand-in for it.
   {
     id = "gitsuite.relink",
     title = ":Git status relink offers to fix references to the files git status reports as renamed (filetree.nvim)",
