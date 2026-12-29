@@ -137,7 +137,7 @@ function M.check()
     )
   end
 
-  if vim.fn.executable("git") == 1 then
+  if require("gitsuite.util.program").installed("git") then
     vim.health.ok("git executable on PATH")
   else
     vim.health.error("git executable not on PATH -- gitsuite.nvim needs it for everything", {

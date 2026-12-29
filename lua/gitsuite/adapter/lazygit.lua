@@ -9,7 +9,7 @@ local M = { name = "lazygit" }
 
 ---@return boolean
 function M.is_available()
-  return vim.fn.executable("lazygit") == 1
+  return require("gitsuite.util.program").installed("lazygit")
 end
 
 return M

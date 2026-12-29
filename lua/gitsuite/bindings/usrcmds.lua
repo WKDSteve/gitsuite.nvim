@@ -289,7 +289,7 @@ local function build_routes()
       args = { { name = "dir", type = "DIR", optional = true, greedy = true } },
       desc = "Open lazygit in a floating terminal (optionally for the repo containing <dir>); opt-in: launchers.lazygit",
       available = function()
-        return launcher_on("lazygit") and vim.fn.executable("lazygit") == 1
+        return launcher_on("lazygit") and require("gitsuite.util.program").installed("lazygit")
       end,
       run = function(ctx)
         if not ensure_launcher("lazygit") then return end

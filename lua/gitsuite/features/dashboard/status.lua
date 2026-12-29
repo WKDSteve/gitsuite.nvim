@@ -518,7 +518,7 @@ function M.scan(path, on_complete, stream)
     end
   end
 
-  if vim.fn.executable("git") ~= 1 then
+  if not require("gitsuite.util.program").installed("git") then
     fail("Cannot read repository status: 'git' is not available in PATH", 4)
     return
   end
@@ -579,7 +579,7 @@ end
 ---@param page? string The group's name: repositories removed from that page with `x` are left out
 ---@return nil
 function M.scan_group(paths, on_complete, stream, page)
-  if vim.fn.executable("git") ~= 1 then
+  if not require("gitsuite.util.program").installed("git") then
     notify("Cannot read repository status: 'git' is not available in PATH", 4)
     on_complete({}, {})
     return
