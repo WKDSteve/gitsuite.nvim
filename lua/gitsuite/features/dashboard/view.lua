@@ -3252,6 +3252,7 @@ local function show_split(lines, hls, vertical, records, win)
   -- A window that already showed the dashboard is taken over as it is.
   if #vim.api.nvim_list_wins() > windows then vim.w[winid].gitsuite_dashboard_split = true end
   _set_table(bufnr, lines, hls)
+  vim.bo[bufnr].modifiable = false -- like the popup and the buffer: `i` or `dd` change nothing
   vim.api.nvim_set_option_value("winbar", WINBAR, { win = winid })
   vim.api.nvim_set_option_value("statusline", LEGEND_BAR, { win = winid })
   _attach_row_keymaps(bufnr, records)
