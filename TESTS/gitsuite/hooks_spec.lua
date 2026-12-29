@@ -914,9 +914,11 @@ end
 
     ---@param file string
     local function no_read(file)
+      -- git names the real path: the temp folder of macOS is a link (/var -> /private/var)
+      local real = vim.uv.fs_realpath(file)
       ---@diagnostic disable-next-line: duplicate-set-field
       io.open = function(path, mode)
-        if vim.fs.normalize(path) == vim.fs.normalize(file) and (mode or "r"):find("r") then
+        if vim.uv.fs_realpath(path) == real and (mode or "r"):find("r") then
           return nil, path .. ": Permission denied", 13
         end
         return io_open(path, mode)
