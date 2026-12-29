@@ -224,12 +224,12 @@ function M.scan(opts, on_done)
       return
     end
     if not typ then
-      local st = uv.fs_lstat(dir.path .. "/" .. name)
+      local st = uv.fs_lstat(util.child(dir.path, name))
       typ = st and st.type or nil
     end
     -- "link" covers symlinks and junctions: never followed.
     if typ ~= "directory" or skipped(name) then return end
-    local child = dir.path .. "/" .. name
+    local child = util.child(dir.path, name)
     local key = key_of(child)
     if seen[key] then return end
     seen[key] = true

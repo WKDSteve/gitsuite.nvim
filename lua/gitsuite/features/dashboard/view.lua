@@ -86,6 +86,8 @@ local write_to_file = require("lib.nvim.fs.write.to_file")
 local expand_path = require("lib.nvim.cross.fs.expand_path")
 local repo_actions = require("gitsuite.features.dashboard.actions")
 local comparison_key = require("gitsuite.util.repos").comparison_key
+local child = require("gitsuite.util.repos").child
+local repo_name = require("gitsuite.util.repos").name
 local literal = require("gitsuite.util.literal")
 local dashboard_one = require("gitsuite.features.dashboard.status").dashboard_one
 local repo_state = require("gitsuite.features.dashboard.repo_state")
@@ -698,7 +700,7 @@ local function _list_repo_entries(dir, repo_root)
         break
       end
       scanned = scanned + 1
-      local path = dir .. "/" .. name
+      local path = child(dir, name)
       local is_dir = typ == "directory"
       local include = true
       if typ == "link" then
@@ -867,7 +869,7 @@ local function _browse_repo(record, before_open, dir, label, place)
         _browse_repo(record, before_open, parent, parent_label, place)
         return
       end
-      local path = base_dir .. "/" .. entry.name
+      local path = child(base_dir, entry.name)
       if entry.is_dir then
         _browse_repo(record, before_open, path, entry.name, place)
       else
@@ -1383,7 +1385,7 @@ local function _run_bulk(bufnr, records, verb, action_fn, targets)
       names[target.path] = target.name
     end
     action_fn = worktrees.share_fetch(action_fn, function(path)
-      return names[path] or vim.fn.fnamemodify(path, ":t")
+      return names[path] or repo_name(path)
     end)
   end
 
@@ -2906,7 +2908,7 @@ local _live
 ---@return RepoDashboardRecord
 local function _placeholder_record(path)
   return {
-    name = vim.fn.fnamemodify(path, ":t"),
+    name = repo_name(path),
     path = path,
     branch = "",
     ahead = 0,

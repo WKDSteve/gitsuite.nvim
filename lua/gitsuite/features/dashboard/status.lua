@@ -172,7 +172,7 @@ local function parse_status(repo, out)
   end
 
   return {
-    name = fnamemodify(repo, ":t"),
+    name = require("gitsuite.util.repos").name(repo),
     path = repo,
     branch = branch,
     ahead = ahead,
@@ -461,7 +461,7 @@ local function read_statuses(repos, progress_text, on_complete, stream)
       if results[i] then
         records[#records + 1] = results[i]
       else
-        errors[#errors + 1] = fnamemodify(repos[i], ":t")
+        errors[#errors + 1] = require("gitsuite.util.repos").name(repos[i])
           .. ": "
           .. (failures[i] or "unknown error")
       end

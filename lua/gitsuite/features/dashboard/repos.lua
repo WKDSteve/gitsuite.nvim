@@ -40,7 +40,7 @@ M.normalize_path = util.normalize_path
 ---The override and the configured one are the user's words: `~` and `$VAR` are resolved here, once. The
 ---accepted one is a folder the search found and is taken as it is.
 ---@param override string|nil Explicit directory as typed on the command line
----@return string|nil base_dir Expanded path without trailing separator, or nil if unresolved
+---@return string|nil base_dir Expanded path, without trailing separator but on a root (`E:/`), or nil if unresolved
 function M.resolve_base_dir(override)
   local dir = override
 

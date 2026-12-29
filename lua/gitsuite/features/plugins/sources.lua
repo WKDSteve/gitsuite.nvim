@@ -284,7 +284,7 @@ function M.resolve(raw, opts)
         abs
       )
   end
-  return { kind = "path", name = vim.fs.basename(abs), dir = abs }, nil
+  return { kind = "path", name = repos.name(abs), dir = abs }, nil
 end
 
 ---The installed plugin that contains the current buffer's file, if any.

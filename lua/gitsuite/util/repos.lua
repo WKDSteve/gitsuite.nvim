@@ -14,16 +14,32 @@
 --- group resolution, which read `dashboard.*`, stay with the dashboard.
 
 local uv = vim.uv or vim.loop
--- Resolves any path spec to its absolute, trailing-separator-free,
--- comparison-ready form -- including the separator-only edge case ("/",
+-- Resolves any path spec to its absolute, comparison-ready form, without a
+-- trailing separator but on a root -- including the separator-only edge case ("/",
 -- "//", "\\\\", "\\/\\", ...). Centralized in lib.nvim so every consumer
 -- shares one tested implementation instead of re-deriving it.
 local to_absolute = require("lib.nvim.cross.fs.to_absolute")
-local collapse_dots = require("lib.nvim.cross.fs.separators.collapse_dots")
 local unify_slashes = require("lib.nvim.cross.fs.separators.unify_slashes")
 local is_windows = require("lib.nvim.cross.platform.is_windows")
 
 local M = {}
+
+---What lies in `dir` under `name`. The root of a drive or of the file system ends in `/` already (`E:/`, `/`):
+---`E://x` would open, but it is another key than `E:/x`.
+---@param dir string Absolute, forward slashes
+---@param name string
+---@return string
+function M.child(dir, name)
+  return (dir:sub(-1) == "/" and dir or dir .. "/") .. name
+end
+
+---What a repository is called: its folder, or the path itself at a root, which has no name.
+---@param path string
+---@return string
+function M.name(path)
+  local name = vim.fn.fnamemodify(path, ":t")
+  return name ~= "" and name or path
+end
 
 ---What `<path>/.git` is: `"directory"` (a normal clone), `"file"` (a worktree
 ---or a submodule checkout, whose `.git` points elsewhere) or `nil`.
@@ -54,7 +70,7 @@ function M.is_git_dir(path)
 end
 
 ---Collects all immediate subdirectories of `base_dir` that are git repositories.
----@param base_dir string Absolute path to scan (without trailing separator)
+---@param base_dir string Absolute path to scan
 ---@return string[] repos Absolute paths of discovered repositories
 function M.collect_repos(base_dir)
   ---@type string[]
@@ -71,7 +87,7 @@ function M.collect_repos(base_dir)
     -- (stow, `ln -s`) reports "link", a file system without d_type reports
     -- nothing. `is_git_repo` stats the candidate and decides.
     if typ ~= "file" then
-      local path = base_dir .. "/" .. name
+      local path = M.child(base_dir, name)
       if M.is_git_repo(path) then repos[#repos + 1] = path end
     end
   end
@@ -165,7 +181,7 @@ function M.origin_url(dir)
 end
 
 ---Normalizes a path for *comparison*: expanded (`~`, env vars), absolute,
----no trailing separator, slashes unified, and lowercased on Windows (whose
+---no trailing separator (but on a root), slashes unified, and lowercased on Windows (whose
 ---filesystem is itself case-insensitive). The one key any two spellings of
 ---"the same path" -- `~/repos/x`, `E:\repos\x`, `e:/repos/x/` -- resolve to
 ---the same value under.
@@ -183,7 +199,7 @@ end
 ---@param path string Absolute
 ---@return string
 function M.literal_key(path)
-  local key = collapse_dots(vim.fn.fnamemodify(collapse_dots(path), ":p"))
+  local key = to_absolute(path, { literal = true })
   if is_windows() then key = key:lower() end
   return key
 end
