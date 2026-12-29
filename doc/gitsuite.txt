@@ -264,7 +264,7 @@ marked "no marker convention recognized".
       fetch_on_open = false, fetch_precheck = false, fetch_poll = false, fetch_poll_interval = 900,
       context_menu = true, keymaps = {},
       autoscan = { roots = {}, depth = 3, timeout_ms = 3000 } },
-    panel = { commit_gates = {}, log_graph = true, keymaps = {} },
+    panel = { commit_gates = {}, border = "rounded", log_graph = true, keymaps = {} },
     plugins = { sources = "auto", roots = {}, log_limit = 50, timeout_ms = 30000,
       include_local = false, mode = "updated", max_commits = 1000, parallel = 4,
       fetch_jobs = 2, fetch_timeout_ms = 60000, fetch_confirm = 5,

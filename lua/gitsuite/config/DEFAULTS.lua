@@ -118,6 +118,9 @@ local DEFAULTS = {
     -- Gates (`:Git status todos|lint|spell`) run on the panel's repository when its
     -- commit buffer opens; they report, they do not block. Empty = none.
     commit_gates = {},
+    -- Border of the commit buffer's float (`c`/`A`): any border `nvim_open_win` takes, a style
+    -- name or a list of pieces. "none" also drops its title and its `:w commit` footer.
+    border = "rounded",
     -- `:Git ui log` draws the commit graph in a column of its own (`t` toggles it).
     log_graph = true,
   },

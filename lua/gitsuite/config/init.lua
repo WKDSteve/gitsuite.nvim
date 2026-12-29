@@ -184,6 +184,29 @@ local function is_gate_list(v)
   return true
 end
 
+---@internal
+---`panel.border`: a border of the shape `nvim_open_win` takes -- a style name this Neovim knows (it
+---completes them for 'winborder', "bold" is newer than the others), or a list of 1, 2, 4 or 8
+---pieces, each a character or `{ char, hl_group }`. What the characters are is left to
+---`nvim_open_win`.
+---@param v any
+---@return boolean
+local function is_border(v)
+  if type(v) == "string" then
+    return v == ""
+      or vim.list_contains({ "none", "single", "double", "rounded", "solid", "shadow" }, v)
+      or vim.list_contains(vim.fn.getcompletion("set winborder=", "cmdline"), v)
+  end
+  if type(v) ~= "table" or not is_proper_list(v) or not vim.list_contains({ 1, 2, 4, 8 }, #v) then
+    return false
+  end
+  for _, piece in ipairs(v) do
+    local char = type(piece) == "table" and piece[1] or piece
+    if type(char) ~= "string" then return false end
+  end
+  return true
+end
+
 ---`plugins.sources`: the word "auto", or a list naming plugin sources.
 ---@param v any
 ---@return boolean
@@ -279,6 +302,10 @@ local KNOWN = {
     commit_gates = {
       ok = is_gate_list,
       expect = 'a list of "todos", "lint", "spell" (may be empty)',
+    },
+    border = {
+      ok = is_border,
+      expect = "a border style name or a list of 1, 2, 4 or 8 border pieces",
     },
     log_graph = { ok = is_boolean, expect = "a boolean" },
     keymaps = { ok = is_keys, expect = "a table (action = key, list of keys or false) or false" },
