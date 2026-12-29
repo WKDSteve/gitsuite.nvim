@@ -33,6 +33,7 @@
 ---@class GitSuite.Config.Panel
 ---@field commit_gates ("todos"|"lint"|"spell")[]  Gates run on the panel's repository when its commit buffer opens (`:Git status todos|lint|spell`); they report, they do not block. Default empty.
 ---@field keymaps table<string, string|string[]|false>|false  Keys of the status panel per action (docs/BINDINGS.md); false binds none.
+---@field border? string|table  Border of the commit buffer's float, any border `nvim_open_win` takes. Unset: rounded, until 'winborder' is set.
 ---@field log_graph boolean  `:Git ui log` draws the commit graph (`t` toggles it). Default true.
 
 ---@class GitSuite.Config.Branch

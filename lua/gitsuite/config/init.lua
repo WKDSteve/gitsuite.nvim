@@ -184,6 +184,46 @@ local function is_gate_list(v)
   return true
 end
 
+---@internal
+---`panel.border`: a border of the shape `nvim_open_win` takes -- a style name this Neovim knows (it
+---completes them for 'winborder', "bold" is newer than the others), or a list of 1, 2, 4 or 8
+---pieces, each a character or `{ char, hl_group }`. A character is empty or one cell wide, and a
+---corner is only empty next to an empty edge: `nvim_open_win` raises on anything else, after
+---`setup()`.
+---@param v any
+---@return boolean
+local function is_border(v)
+  if type(v) == "string" then
+    return v == ""
+      or vim.list_contains({ "none", "single", "double", "rounded", "solid", "shadow" }, v)
+      or vim.list_contains(vim.fn.getcompletion("set winborder=", "cmdline"), v)
+  end
+  if type(v) ~= "table" or not is_proper_list(v) or not vim.list_contains({ 1, 2, 4, 8 }, #v) then
+    return false
+  end
+  local chars = {}
+  for i, piece in ipairs(v) do
+    local char, hl = piece, nil
+    if type(piece) == "table" then
+      if not is_proper_list(piece) or #piece > 2 then return false end
+      char, hl = piece[1], piece[2]
+    end
+    if type(char) ~= "string" or vim.api.nvim_strwidth(char) > 1 then return false end
+    if hl ~= nil and type(hl) ~= "string" and not (type(hl) == "number" and hl % 1 == 0) then
+      return false
+    end
+    chars[i] = char
+  end
+  -- The pieces repeat round the frame from the top-left corner: 1, 3, 5 and 7 are the corners.
+  local function at(i)
+    return chars[(i - 1) % #chars + 1]
+  end
+  for corner = 1, 7, 2 do
+    if at(corner) == "" and at(corner + 7) ~= "" and at(corner + 1) ~= "" then return false end
+  end
+  return true
+end
+
 ---`plugins.sources`: the word "auto", or a list naming plugin sources.
 ---@param v any
 ---@return boolean
@@ -279,6 +319,10 @@ local KNOWN = {
     commit_gates = {
       ok = is_gate_list,
       expect = 'a list of "todos", "lint", "spell" (may be empty)',
+    },
+    border = {
+      ok = is_border,
+      expect = "a border style name or a list of 1, 2, 4 or 8 border pieces",
     },
     log_graph = { ok = is_boolean, expect = "a boolean" },
     keymaps = { ok = is_keys, expect = "a table (action = key, list of keys or false) or false" },

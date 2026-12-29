@@ -122,7 +122,8 @@ local function open_window(bufnr, amend, enter)
     col = math.floor((vim.o.columns - width) / 2),
     width = width,
     height = height,
-    border = require("lib.nvim.window.border")("rounded"),
+    border = require("gitsuite.config").get().panel.border
+      or require("lib.nvim.window.border")("rounded"),
     title = amend and " Amend the last commit " or " Commit ",
     title_pos = "center",
     footer = " :w commit   :q! drop ",

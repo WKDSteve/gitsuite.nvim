@@ -303,6 +303,7 @@ mouse pointer — see [BINDINGS.md](BINDINGS.md#dashboard-keys-component-local).
 ```lua
 panel = {
   commit_gates = {}, -- e.g. { "todos", "spell" }
+  border = nil,      -- border of the commit buffer's float; unset: rounded, until 'winborder' is set
   log_graph = true,
   keymaps = {},      -- keys of the status panel per action, e.g. { discard = false }; false = none
 },
@@ -315,6 +316,14 @@ panel = {
 status panel's repository whenever its commit buffer opens (`c`/`A` in
 `:Git ui panel`). They report the way the commands do (quickfix list,
 notification) and do not block the commit. Empty by default.
+
+`border` is the border of the commit buffer's float (`c`/`A` in `:Git ui
+panel`): a style name (`"none"`, `"single"`, `"double"`, `"rounded"`,
+`"solid"`, `"shadow"`, and `"bold"` where Neovim knows it) or a list of 1, 2, 4
+or 8 border pieces, see `:help nvim_open_win()`. `"none"` also drops the title
+and the `:w commit` footer; the help lines in the buffer say the same. Unset,
+the border is rounded until `'winborder'` is set, see
+[Window borders](#window-borders).
 
 `log_graph` draws the commit graph in `:Git ui log` (`t` toggles it while the
 panel is open). The graph is computed from the parents `git log` already
@@ -452,6 +461,7 @@ prompt in the middle of the scan); with a notifier plugin it stays on `vim.notif
 
 The commit float of the status panel has a rounded border. It is a default: set `'winborder'` (Neovim 0.11) and the
 float gets that one.
+`panel.border` names a border for this window and wins over `'winborder'`.
 
 ## See also
 

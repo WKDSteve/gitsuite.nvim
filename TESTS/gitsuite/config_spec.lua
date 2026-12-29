@@ -25,6 +25,37 @@ describe("gitsuite.config", function()
     assert.are.same({}, config.issues())
   end)
 
+  it("panel.border takes what nvim_open_win takes, anything else is dropped", function()
+    assert.is_nil(config.get().panel.border) -- 'winborder' decides
+    local pieces = { { "+", "Special" }, "-", "+", "|" }
+    for _, border in ipairs({ "none", "", "single", "shadow", { "x" }, { "" }, { "a", "" }, pieces }) do
+      config.setup({ panel = { border = border } })
+      assert.are.same({}, config.issues())
+      assert.are.same(border, config.get().panel.border)
+    end
+    local wrong = {
+      "nope",
+      1,
+      false,
+      {},
+      { "a", "b", "c" },
+      { 1 },
+      { { 1 } },
+      { a = "x" },
+      { "ab" },
+      { "a", "漢" },
+      { { "x", "H", "y" } },
+      { {} },
+      { { "x", true } },
+      { "", "a" },
+    }
+    for _, border in ipairs(wrong) do
+      config.setup({ panel = { border = border } })
+      assert.equals(1, #config.issues(), vim.inspect(border))
+      assert.is_nil(config.get().panel.border)
+    end
+  end)
+
   it("shallow-overrides one field, keeps untouched siblings", function()
     config.setup({ features = { conflict = false } })
     local c = config.get()

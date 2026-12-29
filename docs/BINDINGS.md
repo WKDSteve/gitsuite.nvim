@@ -273,7 +273,8 @@ hooks run as usual. When the commit fails (a refusing hook, nothing staged)
 the buffer and its text stay, the float comes back if `:wq` closed it, and
 git's reason is shown. After a commit the panel reloads. `panel.commit_gates`
 (see [configuration.md](configuration.md#panel)) runs `:Git status
-todos|lint|spell` on the panel's repository when the buffer opens.
+todos|lint|spell` on the panel's repository when the buffer opens, and
+`panel.border` is the border of the float.
 
 Hunks and single lines are staged with gitsigns (`:Git hunk stage`), not in the
 panel. Paths go to git as literal file names (`lib.nvim.git`'s staging verbs),

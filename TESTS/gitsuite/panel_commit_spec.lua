@@ -418,6 +418,42 @@ describe("gitsuite.features.ui.panel.commit: :w commits", function()
     assert.equals(before, commit_count())
   end)
 
+  it("the float has the rounded border, or the one of panel.border", function()
+    ---@param opts table
+    ---@return any border as nvim_win_get_config reports it
+    local function border_with(opts)
+      require("gitsuite.config").setup(opts)
+      open_panel()
+      panel.commit(false)
+      local buf = commit_buffer()
+      local border = vim.api.nvim_win_get_config(vim.fn.bufwinid(buf)).border
+      vim.api.nvim_buf_delete(buf, { force = true })
+      panel.close()
+      return border
+    end
+    local has_option = vim.fn.exists("&winborder") == 1
+    local winborder = has_option and vim.o.winborder
+    local ok, err = pcall(function()
+      vim.fn.writefile({ "two" }, repo .. "/a.txt")
+      F.git(repo, "add", "a.txt")
+      assert.equals("╭", border_with({})[1])
+      assert.equals("╔", border_with({ panel = { border = "double" } })[1])
+      assert.equals("x", border_with({ panel = { border = { "x" } } })[1])
+      local none = border_with({ panel = { border = "none" } })
+      assert.is_true(none == nil or none == "none", vim.inspect(none))
+      if has_option then
+        vim.o.winborder = "double"
+        assert.equals("╔", border_with({})[1])
+        assert.equals("┌", border_with({ panel = { border = "single" } })[1])
+        local empty = border_with({ panel = { border = "" } })
+        assert.is_true(empty == nil or empty == "none", vim.inspect(empty))
+      end
+    end)
+    if has_option then vim.o.winborder = winborder end
+    require("gitsuite.config").setup({})
+    assert.is_true(ok, tostring(err))
+  end)
+
   it("a gate's quickfix list opens below without taking the focus from the message", function()
     require("gitsuite.config").setup({ panel = { commit_gates = { "spell" } } })
     local ok, err = pcall(function()
