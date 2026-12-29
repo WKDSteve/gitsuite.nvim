@@ -57,7 +57,7 @@ return {
       end
       local LABELS = {}
       for _, label in ipairs({ "<CR> Open", "m Mark", "p Push", "P Pull", "f Fetch", "S Status", "L Lazygit",
-        "s Sort", "^L/→ Next", "^H/← Prev", "a Add", "x Remove", "E Export", "? Keys" }) do
+        "s Sort", "<C-l>/→ Next", "<C-h>/← Prev", "a Add", "x Remove", "E Export", "? Keys" }) do
         LABELS[label] = true
       end
       -- The entries of the legend as drawn in the popup's bottom border; raises on a cut one.
