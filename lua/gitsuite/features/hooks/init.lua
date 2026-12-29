@@ -27,6 +27,7 @@
 --- Everything goes through argv-only `git` calls; no hook is executed here.
 
 local literal = require("gitsuite.util.literal")
+local repo_name = require("gitsuite.util.repos").name
 
 local M = {}
 
@@ -864,12 +865,7 @@ end
 function M.format(results)
   local lines = {}
   for _, r in ipairs(results) do
-    lines[#lines + 1] = ("%s  %s  %s: %s"):format(
-      r.status,
-      vim.fn.fnamemodify(r.repo, ":t"),
-      r.id,
-      r.message
-    )
+    lines[#lines + 1] = ("%s  %s  %s: %s"):format(r.status, repo_name(r.repo), r.id, r.message)
     if r.snippet then lines[#lines + 1] = "    " .. r.snippet end
   end
   return table.concat(lines, "\n")

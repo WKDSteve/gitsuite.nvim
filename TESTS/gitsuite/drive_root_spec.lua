@@ -242,10 +242,218 @@ describe("gitsuite: a root ends in a slash", function()
         answer("clone")
       end)
       uv.fs_realpath = realpath
-      vim.cmd("silent! only!")
+      -- the dashboard and the list are floats: close them, or they outlive the case
+      for _, win in ipairs(vim.api.nvim_list_wins()) do
+        if vim.api.nvim_win_get_config(win).relative ~= "" then
+          pcall(vim.api.nvim_win_close, win, true)
+        end
+      end
       assert.is_true(ok, tostring(err))
       assert.same({ ROOT, ROOT .. "clone" }, listed)
       assert.equals(ROOT .. "link", resolved[1])
+    end)
+  end)
+
+  describe("is called by its path in", function()
+    local git = require("lib.nvim.git")
+    local kit = require("ui.kit")
+    local real, said
+
+    before_each(function()
+      real = { run_async = git.run_async, confirm = kit.confirm, notify = vim.notify }
+      uv.fs_stat = function(path)
+        path = path:gsub("//+", "/")
+        return (path == ROOT or path == ROOT .. ".git") and { type = "directory" } or nil
+      end
+      said = {}
+      vim.notify = function(msg)
+        said[#said + 1] = tostring(msg)
+      end
+    end)
+
+    after_each(function()
+      git.run_async, kit.confirm, vim.notify = real.run_async, real.confirm, real.notify
+    end)
+
+    it("the update of every repository", function()
+      local dashboard = require("gitsuite.features.dashboard")
+      local actions = require("gitsuite.features.dashboard.actions")
+      local found = require("gitsuite.features.dashboard.repos")
+      local progress = require("gitsuite.util.progress")
+      local old = { actions.update, found.collect_repos, progress.create }
+      local shown, works = {}, true
+      found.collect_repos = function()
+        return { ROOT }
+      end
+      actions.update = function(_, on_done)
+        on_done(works, not works and "broken" or nil)
+      end
+      progress.create = function()
+        return {
+          on_cancel = function() end,
+          finish = function() end,
+          update = function(_, o)
+            shown[#shown + 1] = o.text
+          end,
+        }
+      end
+      local errors
+      local ok, err = pcall(function()
+        for _, w in ipairs({ true, false }) do
+          works, errors = w, nil
+          dashboard.update_all(ROOT, function(_, e)
+            errors = e
+          end)
+          vim.wait(5000, function()
+            return errors ~= nil
+          end, 5)
+        end
+      end)
+      actions.update, found.collect_repos, progress.create = old[1], old[2], old[3]
+      assert.is_true(ok, tostring(err))
+      assert.same({ ROOT, ROOT }, shown)
+      assert.same({ ROOT .. ": broken" }, errors)
+      local text = table.concat(said, "\n")
+      assert.is_not_nil(text:find("Updated " .. ROOT, 1, true), text)
+    end)
+
+    it("a fetch that another worktree shares", function()
+      local worktrees = require("gitsuite.features.dashboard.worktrees")
+      local common_dir = worktrees.common_dir
+      worktrees.common_dir = function()
+        return "one"
+      end
+      local where
+      local fetch = worktrees.share_fetch(function(_, on_done)
+        on_done(true)
+      end)
+      local ok, err = pcall(function()
+        fetch(ROOT, function() end)
+        fetch(ROOT .. "tree", function(_, _, _, skipped)
+          where = skipped
+        end)
+      end)
+      worktrees.common_dir = common_dir
+      assert.is_true(ok, tostring(err))
+      assert.equals("fetched with " .. ROOT, where)
+    end)
+
+    it("the answer of the command line", function()
+      local status = require("gitsuite.features.dashboard.status")
+      local dashboard_one, stdout = status.dashboard_one, io.stdout
+      local out = {}
+      status.dashboard_one = function(_, on_done)
+        on_done({ branch = "main", ahead = 0, behind = 0, dirty = 0, state = "clean" })
+      end
+      io.stdout = {
+        write = function(_, text)
+          out[#out + 1] = text
+        end,
+      }
+      local ok, code = pcall(require("gitsuite.cli").run, { "status", ROOT })
+      status.dashboard_one, io.stdout = dashboard_one, stdout
+      assert.is_true(ok, tostring(code))
+      local repo = vim.json.decode(out[1]).result.repos[1]
+      assert.same({ ROOT, ROOT }, { repo.name, repo.path })
+    end)
+
+    it("the report of the hooks", function()
+      local text = require("gitsuite.features.hooks").format({
+        { status = "ok", repo = ROOT, id = "pre-push", message = "installed" },
+      })
+      assert.equals("ok  " .. ROOT .. "  pre-push: installed", text)
+    end)
+
+    ---Opens `panel` on ROOT. git answers for the repository at once, for the rest when `answer` is called.
+    ---@param panel table
+    ---@param slot string The float with the name in its title
+    ---@return string first, string later The title it opens with, and the one after git has answered
+    local function titles(panel, slot)
+      local waiting = {}
+      git.run_async = function(args, _, on_done)
+        if args[2] == "--show-toplevel" then
+          on_done({ code = 0, stdout = ROOT .. "\n", stderr = "" })
+        else
+          waiting[#waiting + 1] = function()
+            on_done({ code = 0, stdout = "", stderr = "" })
+          end
+        end
+        return { stop = function() end }
+      end
+      local layout, first = require("ui.kit.layout"), nil
+      local mount = layout.mount
+      layout.mount = function(spec, o)
+        first = o.slot[slot].title
+        return mount(spec, o)
+      end
+      local ok, err = pcall(panel.open, ROOT)
+      layout.mount = mount
+      assert.is_true(ok, tostring(err))
+      local win = panel.state()[slot].winid
+      local function title()
+        local text = {}
+        for _, chunk in ipairs(vim.api.nvim_win_get_config(win).title) do
+          text[#text + 1] = chunk[1]
+        end
+        return table.concat(text)
+      end
+      vim.wait(5000, function()
+        while waiting[1] do
+          table.remove(waiting, 1)()
+        end
+        return panel.idle()
+      end, 5)
+      return first, title()
+    end
+
+    it("the title of the status panel, and what the panel says", function()
+      local panel = require("gitsuite.features.ui.panel")
+      local answer
+      kit.confirm = function(o)
+        answer = o.on_answer
+      end
+      local first, later
+      local ok, err = pcall(function()
+        first, later = titles(panel, "files")
+        panel.state().op = { kind = "merge", label = "merging" }
+        panel.op_menu()
+      end)
+      panel.close()
+      assert.is_true(ok, tostring(err))
+      assert.equals(" " .. ROOT .. " ", first)
+      assert.equals(" " .. ROOT .. " · ", later:sub(1, #ROOT + 5))
+      answer("Continue")
+      local text = table.concat(said, "\n")
+      assert.is_not_nil(text:find("no longer shows " .. ROOT .. ":", 1, true), text)
+    end)
+
+    it("the title of the log panel", function()
+      local log = require("gitsuite.features.ui.log")
+      local first, later
+      local ok, err = pcall(function()
+        first, later = titles(log, "list")
+      end)
+      log.close()
+      assert.is_true(ok, tostring(err))
+      assert.equals(" " .. ROOT .. " · log ", first)
+      assert.equals(" " .. ROOT .. " · log · ", later:sub(1, #ROOT + 12))
+    end)
+
+    it("the message of a push", function()
+      local actions = require("gitsuite.features.dashboard.actions")
+      local push = actions.push
+      actions.push = function(_, on_done)
+        on_done(true)
+      end
+      local ok, err = pcall(
+        require("gitsuite.features.ui.panel.ops").net,
+        ROOT,
+        "push",
+        function() end
+      )
+      actions.push = push
+      assert.is_true(ok, tostring(err))
+      assert.is_not_nil(said[1]:find(" " .. ROOT .. " …", 1, true), said[1])
     end)
   end)
 end)

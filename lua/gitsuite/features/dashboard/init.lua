@@ -14,6 +14,7 @@
 local config = require("gitsuite.config")
 local status = require("gitsuite.features.dashboard.status")
 local repos_util = require("gitsuite.features.dashboard.repos")
+local repo_name = require("gitsuite.util.repos").name
 local actions = require("gitsuite.features.dashboard.actions")
 local pages_state = require("gitsuite.state.dashboard_pages")
 local progress = require("gitsuite.util.progress")
@@ -280,15 +281,15 @@ function M.update_all(path, on_complete)
     -- Named before the call, not after: the indicator should show what is
     -- currently being fetched, not what was last finished.
     if handle then
-      handle:update({ text = vim.fn.fnamemodify(repo, ":t"), current = index - 1, total = #repos })
+      handle:update({ text = repo_name(repo), current = index - 1, total = #repos })
     end
 
     actions.update(repo, function(ok, err)
       if ok then
         updated = updated + 1
-        notify("Updated " .. vim.fn.fnamemodify(repo, ":t"), 2)
+        notify("Updated " .. repo_name(repo), 2)
       else
-        errors[#errors + 1] = vim.fn.fnamemodify(repo, ":t") .. ": " .. (err or "unknown error")
+        errors[#errors + 1] = repo_name(repo) .. ": " .. (err or "unknown error")
       end
 
       index = index + 1

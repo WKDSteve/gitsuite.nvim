@@ -304,7 +304,7 @@ local function cmd_status(args)
     end)
     if record then
       repos[#repos + 1] = {
-        name = vim.fs.basename(path),
+        name = require("gitsuite.util.repos").name(path),
         path = path,
         branch = record.branch,
         detached = record.branch == "(detached)",

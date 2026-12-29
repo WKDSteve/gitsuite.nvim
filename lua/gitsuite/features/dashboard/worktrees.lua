@@ -75,9 +75,7 @@ end
 ---@param name_of? fun(repo: string): string How the dashboard names a repository
 ---@return fun(repo: string, on_done: GitSuiteDashboardActionDone): nil
 function M.share_fetch(fetch, name_of)
-  name_of = name_of or function(repo)
-    return vim.fn.fnamemodify(repo, ":t")
-  end
+  name_of = name_of or require("gitsuite.util.repos").name
   ---@type table<string, { owner: string, done: boolean, ok: boolean, err: string|nil, waiting: fun()[] }>
   local groups = {}
 

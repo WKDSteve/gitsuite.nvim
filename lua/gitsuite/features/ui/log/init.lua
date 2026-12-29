@@ -17,6 +17,7 @@ local keytable = require("gitsuite.features.ui.keytable")
 local literal = require("gitsuite.util.literal")
 local model = require("gitsuite.features.ui.log.model")
 local notify = require("gitsuite.util.notify")
+local repo_name = require("gitsuite.util.repos").name
 
 local api = vim.api
 
@@ -206,7 +207,7 @@ local function draw()
     })
   end
   api.nvim_win_set_cursor(S.list.winid, { model.locate(items, old, cursor), 0 })
-  S.list:set_title((" %s · log · %s "):format(vim.fs.basename(S.root), S.head))
+  S.list:set_title((" %s · log · %s "):format(repo_name(S.root), S.head))
   keytable.set_footer(S.list.winid, footer_chunks())
   S.preview_key = nil
   schedule_preview()
@@ -551,7 +552,7 @@ local function mount(root, origin_win)
     enter = "list",
     slot = {
       list = {
-        title = " " .. vim.fs.basename(root) .. " · log ",
+        title = " " .. repo_name(root) .. " · log ",
         filetype = "gitsuite-log",
         wo = { cursorline = true, wrap = false },
       },

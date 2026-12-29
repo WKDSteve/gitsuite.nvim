@@ -14,6 +14,7 @@
 local git = require("lib.nvim.git")
 local model = require("gitsuite.features.ui.panel.model")
 local notify = require("gitsuite.util.notify")
+local repo_name = require("gitsuite.util.repos").name
 
 local M = {}
 
@@ -64,7 +65,7 @@ function M.net(root, verb, on_done)
     on_done(false)
     return
   end
-  notify.info(("%s %s …"):format(NET[verb].doing, vim.fs.basename(root)))
+  notify.info(("%s %s …"):format(NET[verb].doing, repo_name(root)))
   require("gitsuite.features.dashboard.actions")[verb](root, function(ok, err, detail, skipped)
     repo_state.unlock(root)
     if not ok then

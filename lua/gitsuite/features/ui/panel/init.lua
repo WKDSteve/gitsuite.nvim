@@ -19,6 +19,7 @@ local literal = require("gitsuite.util.literal")
 local model = require("gitsuite.features.ui.panel.model")
 local ops = require("gitsuite.features.ui.panel.ops")
 local notify = require("gitsuite.util.notify")
+local repo_name = require("gitsuite.util.repos").name
 
 local api = vim.api
 
@@ -243,7 +244,7 @@ local function draw()
   end
   local target = model.locate(items, spot, #lines)
   api.nvim_win_set_cursor(S.files.winid, { math.max(1, math.min(target, #lines)), 0 })
-  local title = (" %s · %s "):format(vim.fs.basename(S.root), S.head)
+  local title = (" %s · %s "):format(repo_name(S.root), S.head)
   -- Only the verb in capitals ("REBASING feat 2/5"): a branch name stays as it is spelled.
   if S.op then title = title .. ("· %s "):format((S.op.label:gsub("^%S+", string.upper))) end
   S.files:set_title(title)
@@ -387,7 +388,7 @@ end
 ---@return boolean
 local function still_shows(root)
   if valid() and S.root == root then return true end
-  notify.warn(("The panel no longer shows %s: nothing done"):format(vim.fs.basename(root)))
+  notify.warn(("The panel no longer shows %s: nothing done"):format(repo_name(root)))
   return false
 end
 
@@ -981,7 +982,7 @@ local function mount(root, origin_win)
     enter = "files",
     slot = {
       files = {
-        title = " " .. vim.fs.basename(root) .. " ",
+        title = " " .. repo_name(root) .. " ",
         filetype = "gitsuite-panel",
         wo = { cursorline = true, wrap = false },
       },
