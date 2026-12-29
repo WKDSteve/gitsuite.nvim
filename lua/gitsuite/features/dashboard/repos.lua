@@ -68,7 +68,9 @@ end
 function M.diagnose(override)
   local uv = vim.uv or vim.loop
   local base_dir = M.resolve_base_dir(override)
-  if vim.fn.executable("git") ~= 1 then return { reason = "no_git", base_dir = base_dir } end
+  if not require("gitsuite.util.program").installed("git") then
+    return { reason = "no_git", base_dir = base_dir }
+  end
   if not base_dir then return { reason = "unset" } end
   local stat = uv.fs_stat(base_dir)
   if not stat then return { reason = "missing", base_dir = base_dir } end

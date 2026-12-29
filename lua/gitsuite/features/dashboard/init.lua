@@ -218,7 +218,7 @@ end
 ---@param on_complete fun(updated: integer, errors: string[], elapsed_ms: number): nil|nil Called once on completion
 ---@return nil
 function M.update_all(path, on_complete)
-  if vim.fn.executable("git") ~= 1 then
+  if not require("gitsuite.util.program").installed("git") then
     notify("Cannot update repositories: 'git' is not available in PATH", 4)
     return
   end

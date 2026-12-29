@@ -341,7 +341,7 @@ describe("gitsuite.features.ui", function()
         assert.equals(#wins_before, #vim.api.nvim_list_wins(), "no own float is opened")
         assert.equals(1, #runs)
         local cmd, opts = runs[1].cmd, runs[1].opts
-        assert.same({ "lazygit", "-p" }, { cmd[1], cmd[2] })
+        assert.same({ "lazygit", "-p" }, { cmd[1]:match("[^/\\]*$"):match("^[^.]*"), cmd[2] })
         assert.equals(real(repo), real(cmd[3]), "-p is the repo root")
         assert.equals(real(repo), real(opts.cwd), "the job cwd is the repo root")
         assert.is_true(opts.direct)

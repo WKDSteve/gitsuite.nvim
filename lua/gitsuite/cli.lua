@@ -639,7 +639,7 @@ function M.run(argv)
     say(io.stderr, ("error: unknown command %s\n\n%s"):format(command, USAGE))
     return 2
   end
-  if vim.fn.executable("git") ~= 1 then
+  if not require("gitsuite.util.program").installed("git") then
     say(io.stderr, "error: git is not available in PATH")
     return 3
   end

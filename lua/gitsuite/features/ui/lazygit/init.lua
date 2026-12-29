@@ -14,6 +14,7 @@
 
 local literal = require("gitsuite.util.literal")
 local notify = require("gitsuite.util.notify")
+local program = require("gitsuite.util.program")
 local usercmd = require("lib.nvim.bindings.usercmd")
 
 local M = {}
@@ -25,10 +26,12 @@ local M = {}
 --- Windows "keep the shell open" concern (XP-04): there is no intermediate
 --- shell to keep open, only the lazygit process itself, and its own exit
 --- is what should close the float (see `on_exit` below).
+--- Named by its full path: terminal.nvim starts the argv as it is, in the
+--- repository, whose own lazygit.exe Windows would take first.
 ---@param repo_dir string
 ---@return string[]
 local function build_argv(repo_dir)
-  return { "lazygit", "-p", repo_dir }
+  return program.argv({ "lazygit", "-p", repo_dir })
 end
 
 ---@internal
@@ -268,7 +271,7 @@ end
 ---@param repo_dir? string a real path: `$NAME` in it is a name (a typed one is expanded by the command)
 ---@return nil
 function M.open(repo_dir)
-  if vim.fn.executable("lazygit") ~= 1 then
+  if not program.installed("lazygit") then
     notify.error(
       'ui lazygit: the "lazygit" executable is not on $PATH -- see https://github.com/jesseduffield/lazygit#installation'
     )
@@ -298,7 +301,7 @@ end
 ---`bindings.register`.
 ---@return nil
 function M.setup()
-  if vim.fn.executable("nvr") == 0 then
+  if not program.installed("nvr") then
     notify.warn(
       "lazygit: nvr not found on $PATH -- lazygit's O/<C-o> need neovim-remote (pip install neovim-remote)"
     )
