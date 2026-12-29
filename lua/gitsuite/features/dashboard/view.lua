@@ -1526,6 +1526,26 @@ end
 
 ---@private
 ---@internal
+---The message of a `g` key that found nothing to do. When only the marks kept it from
+---finding something, it says how much is left out and how the marks are cleared.
+---@param note string|nil The sentence of `_scope`; nil when nothing is marked
+---@param text string
+---@param total integer Repositories of the whole page the key would act on
+---@param what string "to sync", "to push"
+---@return string
+local function _nothing_marked(note, text, total, what)
+  local message = _with_note(note, text)
+  if not note or total == 0 then return message end
+  return ("%s\n\n%d unmarked repositor%s something %s: clear the marks with M (twice), then again."):format(
+    message,
+    total,
+    total == 1 and "y has" or "ies have",
+    what
+  )
+end
+
+---@private
+---@internal
 ---The `g`-prefixed forms: the marked repositories, every one when none is marked.
 ---@param ctx DashboardRowContext
 ---@param verb string
@@ -1571,7 +1591,19 @@ local function _push_all(ctx)
     end
   end
   if #indices == 0 then
-    notify(_with_note(note, "Nothing to push: no repository is ahead of its upstream"), 3)
+    local waiting = 0
+    for _, r in ipairs(note and ctx.records or {}) do
+      if (r.ahead or 0) > 0 and not confirm_table.problem(r) then waiting = waiting + 1 end
+    end
+    notify(
+      _nothing_marked(
+        note,
+        "Nothing to push: no repository is ahead of its upstream",
+        waiting,
+        "to push"
+      ),
+      3
+    )
     return
   end
   local targets = _targets_at(records, indices)
@@ -1641,9 +1673,11 @@ end
 local function _sync_pending(ctx)
   if _refuse_while_bulk() then return end
   local records, note = _scope(ctx.records)
-  local plan = require("gitsuite.features.dashboard.sync_scope").plan(records)
+  local sync_scope = require("gitsuite.features.dashboard.sync_scope")
+  local plan = sync_scope.plan(records)
   if #plan.targets == 0 then
-    notify(_with_note(note, plan.message), 3)
+    local waiting = note and #sync_scope.plan(ctx.records).targets or 0
+    notify(_nothing_marked(note, plan.message, waiting, "to sync"), 3)
     return
   end
   -- Resolve every choice to its repositories now: the answer must act on what the

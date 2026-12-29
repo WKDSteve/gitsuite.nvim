@@ -314,6 +314,31 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
       end)
     end
 
+    for _, case in ipairs({
+      { key = "gs", row = 5, says = "4 unmarked repositories have something to sync" },
+      { key = "gp", row = 3, says = "2 unmarked repositories have something to push" },
+    }) do
+      it(case.key .. " names what the marks left out, and how to clear them", function()
+        local rows = {}
+        for i = 1, 5 do
+          rows[i] = record("r" .. i)
+          rows[i].has_upstream = true
+          rows[i].ahead = i <= 2 and 1 or 0
+          rows[i].behind = (i == 3 or i == 4) and 1 or 0
+        end
+        view.show(rows, { output = "buffer" })
+        press("m", case.row)
+        press(case.key)
+        assert.same({}, calls)
+        assert.truthy(last_message():find(case.says, 1, true), last_message())
+        assert.truthy(last_message():find("M (twice)", 1, true), last_message())
+        -- as the message says: without the marks the same key finds them
+        press("M")
+        press("M")
+        assert.is_true(#run(case.key) > 0)
+      end)
+    end
+
     it("<Tab> toggles the mark and goes down, <S-Tab> goes up", function()
       show_four()
       press("<Tab>", 1)
