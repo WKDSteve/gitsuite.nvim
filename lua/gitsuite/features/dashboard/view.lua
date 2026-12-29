@@ -2330,7 +2330,7 @@ local ROW_KEYMAPS = {
   {
     id = "next_page",
     keys = { "<C-l>", "<Right>" },
-    label = "^L/→ Next",
+    label = "<C-l>/→ Next",
     desc = "Switch to the next configured dashboard page (dashboard.groups)",
     run = function(ctx)
       _switch_page(ctx, 1)
@@ -2339,7 +2339,7 @@ local ROW_KEYMAPS = {
   {
     id = "prev_page",
     keys = { "<C-h>", "<Left>" },
-    label = "^H/← Prev",
+    label = "<C-h>/← Prev",
     desc = "Switch to the previous configured dashboard page (dashboard.groups)",
     run = function(ctx)
       _switch_page(ctx, -1)

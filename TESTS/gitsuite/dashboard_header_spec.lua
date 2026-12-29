@@ -164,6 +164,21 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
     assert.is_true(vim.fn.strdisplaywidth(legend) <= 100, legend)
   end)
 
+  it("the legend writes Ctrl keys as Neovim does, <C-l> and not ^L", function()
+    -- Room for every entry: a float is never wider than the editor.
+    local columns = vim.o.columns
+    vim.o.columns = 240
+    local ok, err = pcall(function()
+      vim.api.nvim_win_set_config(win, { width = 240 })
+      local legend = vim.api.nvim_eval_statusline(vim.wo[win].statusline, { winid = win }).str
+      assert.truthy(legend:find("<C-l>/→ Next", 1, true), legend)
+      assert.truthy(legend:find("<C-h>/← Prev", 1, true), legend)
+      assert.is_nil(legend:find("^", 1, true), legend)
+    end)
+    vim.o.columns = columns
+    assert(ok, err)
+  end)
+
   it(
     "another buffer in the dashboard's window shows no dashboard bars, and :b brings them back",
     function()
