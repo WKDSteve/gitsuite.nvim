@@ -2,6 +2,7 @@
 --- The table the dashboard's bulk confirmations show: one row per repository that will
 --- be acted on, with how many commits it has to pull and to push, and under it the
 --- repositories that cannot be (diverged, no upstream, never fetched) with the reason.
+--- In both blocks the one with the most to do (pull plus push) is on top, then by name.
 ---
 --- The confirm dialog centres every line of its question on its own, so every line
 --- built here is padded to the same display width: that keeps the columns aligned.
@@ -61,6 +62,32 @@ local function count(n)
   return (n or 0) > 0 and tostring(n) or "-"
 end
 
+---@private
+---@internal
+---`items` in the order of the table: most commits to pull and push first, then by name. A copy: the caller's list
+---stays the order it acts in.
+---@generic T
+---@param records RepoDashboardRecord[]
+---@param items T[]
+---@param index_of fun(item: T): integer The record index of an item
+---@return T[]
+local function by_open(records, items, index_of)
+  local function open(r)
+    return (r.behind or 0) + (r.ahead or 0)
+  end
+  local out = vim.list_extend({}, items)
+  table.sort(out, function(a, b)
+    local i, j = index_of(a), index_of(b)
+    local ra, rb = records[i], records[j]
+    local na, nb = open(ra), open(rb)
+    if na ~= nb then return na > nb end
+    local la, lb = (ra.name or ""):lower(), (rb.name or ""):lower()
+    if la ~= lb then return la < lb end
+    return i < j
+  end)
+  return out
+end
+
 ---Builds the lines: a header and one row per `targets` index, then (if any) a
 ---second block for `skipped`, then a totals line for the targets.
 ---@param records RepoDashboardRecord[]
@@ -71,6 +98,12 @@ end
 function M.lines(records, targets, skipped, max_rows)
   skipped = skipped or {}
   max_rows = max_rows or M.row_budget(#skipped > 0)
+  targets = by_open(records, targets, function(i)
+    return i
+  end)
+  skipped = by_open(records, skipped, function(s)
+    return s.index
+  end)
   -- The dialog wraps a line wider than itself, which would wreck the columns: on a
   -- narrow window the name and branch columns give way first.
   local name_max = math.max(10, math.min(NAME_MAX, vim.o.columns - 60))

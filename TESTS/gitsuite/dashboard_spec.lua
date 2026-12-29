@@ -463,6 +463,36 @@ describe("gitsuite.features.dashboard", function()
       return records, idx
     end
 
+    it("lists the most open repository first, then by name", function()
+      vim.o.lines, vim.o.columns = 40, 120
+      local function rec(name, behind, ahead)
+        return { name = name, branch = "main", behind = behind, ahead = ahead, has_upstream = true }
+      end
+      local records = {
+        rec("alpha", 1, 0),
+        rec("desktop", 7, 3),
+        rec("zeta", 2, 0),
+        rec("beta", 0, 2),
+        rec("vault", 19, 0),
+      }
+      local targets = { 1, 2, 3, 4, 5 }
+      local skipped = { { index = 1, reason = "diverged" }, { index = 5, reason = "diverged" } }
+      local names, seen = {}, false
+      for _, l in ipairs(confirm_table.lines(records, targets, skipped)) do
+        local name = l:match("^(%S+)")
+        if name == "NOT" then seen = true end
+        if name and name ~= "REPOSITORY" and name ~= "TOTAL" and name ~= "NOT" then
+          names[#names + 1] = (seen and "skip:" or "") .. name
+        end
+      end
+      assert.same(
+        { "vault", "desktop", "beta", "zeta", "alpha", "skip:vault", "skip:alpha" },
+        names
+      )
+      assert.same({ 1, 2, 3, 4, 5 }, targets)
+      assert.equals(1, skipped[1].index)
+    end)
+
     it("keeps the not-synced block inside a small editor instead of cutting it", function()
       vim.o.lines = 30
       local records, idx = many(40, "r")
