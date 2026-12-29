@@ -248,6 +248,24 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
     assert(ok, err)
   end)
 
+  it("is read-only in a split too, also when the split is asked for again", function()
+    vim.api.nvim_win_close(win, true)
+    -- A buffer of its own: the one of `before_each` is read-only already.
+    vim.api.nvim_buf_delete(bufnr(), { force = true })
+    local split
+    local ok, err = pcall(function()
+      for _ = 1, 2 do
+        view.show(records, { output = "split" })
+        split = vim.fn.bufwinid(bufnr())
+        assert.is_true(split ~= -1, "a window of its own")
+        assert.is_true(line_of("alpha") > 0)
+        assert.is_false(vim.bo[bufnr()].modifiable)
+      end
+    end)
+    pcall(vim.api.nvim_win_close, split, true)
+    assert(ok, err)
+  end)
+
   it("in the popup the key legend is the border's footer, fitted to the width", function()
     view.show(records, { output = "popup" })
     local popup = vim.api.nvim_get_current_win()
