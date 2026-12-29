@@ -55,6 +55,20 @@ describe("gitsuite.features.dashboard: the empty state", function()
     return table.concat(out, "\n")
   end
 
+  ---@return string legend of the empty state's bottom border
+  local function footer()
+    for _, w in ipairs(vim.api.nvim_list_wins()) do
+      if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "gitsuite-dashboard-empty" then
+        local out = {}
+        for _, chunk in ipairs(vim.api.nvim_win_get_config(w).footer or {}) do
+          out[#out + 1] = chunk[1]
+        end
+        return vim.trim(table.concat(out))
+      end
+    end
+    return ""
+  end
+
   ---@param text string
   local function wait_text(text)
     local ok = vim.wait(WAIT_MS, function()
@@ -120,7 +134,7 @@ describe("gitsuite.features.dashboard: the empty state", function()
         if c.base ~= "" then assert.is_truthy(vim.fs.normalize(text):find(base, 1, true)) end
         assert.is_truthy(text:find("REPOS_DIR", 1, true))
         assert.is_truthy(text:find("dashboard = { base_dir", 1, true))
-        assert.is_truthy(text:find("a  search the usual places", 1, true))
+        assert.equals("a Search usual places  │  R Try again  │  q Close", footer())
         -- the window is the news: no second notification about the same refusal
         for _, n in ipairs(notes) do
           assert.is_falsy(n:find("could not be read", 1, true), n)
@@ -159,6 +173,7 @@ describe("gitsuite.features.dashboard: the empty state", function()
       vim.api.nvim_feedkeys("a", "x", false)
       wait_text("Suggested root")
       assert.is_truthy(vim.fs.normalize(floattext()):find("1  " .. root .. "/place", 1, true))
+      assert.equals("1 Use root  │  a Search again  │  R Try again  │  q Close", footer())
       -- shown, not taken over
       assert.is_nil(root_state.get())
       vim.api.nvim_feedkeys("1", "x", false)
@@ -202,16 +217,49 @@ describe("gitsuite.features.dashboard: the empty state", function()
     end)
   end)
 
-  describe("result_lines", function()
+  describe("the legend", function()
+    it("a window without a border gets the keys as its last line", function()
+      local surface = require("ui.kit").surface
+      local open = surface.open
+      surface.open = function(opts)
+        local surf = open(opts)
+        vim.api.nvim_win_set_config(surf.winid, { border = "none" })
+        return surf
+      end
+      config.setup({ dashboard = { base_dir = "" } })
+      local ok, err = pcall(empty.show, { reason = "unset" }, {})
+      surface.open = open
+      assert(ok, err)
+      assert.equals("", footer())
+      assert.is_truthy(
+        floattext():find("a Search usual places  │  R Try again  │  q Close", 1, true),
+        floattext()
+      )
+    end)
+
+    it("the highlights cover the words they name", function()
+      local text = empty.text({ reason = "unset" })
+      local seen = {}
+      for _, m in ipairs(text.marks) do
+        seen[text.lines[m[1] + 1]:sub(m[2] + 1, m[3])] = m[4]
+      end
+      assert.equals("GitSuiteDashboardHeader", seen["Set a root"])
+      assert.equals("GitSuiteDashboardDirty", seen[empty.REASONS.unset])
+      assert.equals("GitSuiteDashboardMuted", seen["Why:"])
+    end)
+  end)
+
+  describe("result_text", function()
     it("several suggestions: numbered, deeper ones counted, A offered", function()
-      local lines, map = empty.result_lines({ repos = { "a", "b", "c" }, locations = { "/x" } }, {
+      local out, map = empty.result_text({ repos = { "a", "b", "c" }, locations = { "/x" } }, {
         { root = "/x/r", repos = { "a", "b" }, direct = { "a" }, extra = { "b" } },
         { root = "/x/s", repos = { "c" }, direct = { "c" }, extra = {} },
       })
-      local text = table.concat(lines, "\n")
+      local text = table.concat(out.lines, "\n")
       assert.is_truthy(text:find("1  /x/r   2 repositories  (1 deeper", 1, true))
       assert.is_truthy(text:find("2  /x/s   1 repository", 1, true))
-      assert.is_truthy(text:find("A  use all", 1, true))
+      assert.same({ "1-2", "Use root" }, empty.result_keys(2)[1])
+      assert.same({ "A", "Use all" }, empty.result_keys(2)[2])
       local indices = {}
       for _, i in pairs(map) do
         indices[#indices + 1] = i
@@ -221,8 +269,8 @@ describe("gitsuite.features.dashboard: the empty state", function()
     end)
 
     it("a stopped walk says the list may be incomplete", function()
-      local lines = empty.result_lines({ repos = {}, locations = {}, truncated = "timeout" }, {})
-      assert.is_truthy(table.concat(lines, "\n"):find("time limit", 1, true))
+      local out = empty.result_text({ repos = {}, locations = {}, truncated = "timeout" }, {})
+      assert.is_truthy(table.concat(out.lines, "\n"):find("time limit", 1, true))
     end)
   end)
 end)

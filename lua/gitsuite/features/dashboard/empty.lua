@@ -13,7 +13,8 @@
 --- this session (`state/dashboard_root.lua`) and the dashboard reopens on it.
 --- To keep it, the window shows the line to put into the environment or the
 --- config -- it never writes either itself. `R` tries the configured root
---- again, `q` closes.
+--- again, `q` closes. The keys stand in the bottom border like the dashboard's
+--- own legend; a window without a border gets them as its last line.
 
 local kit = require("ui.kit")
 local N = require("gitsuite.util.notify")
@@ -33,6 +34,74 @@ M.REASONS = {
   no_repos = "The repository root holds no git repository (only its immediate subfolders are looked at).",
   read_failed = "Every repository below the root failed to read.",
 }
+
+local NS = vim.api.nvim_create_namespace("gitsuite_dashboard_empty")
+
+-- The dashboard's own groups; `features/dashboard/view.lua` defines them.
+local HL = {
+  header = "GitSuiteDashboardHeader",
+  key = "GitSuiteDashboardPending",
+  muted = "GitSuiteDashboardMuted",
+  path = "GitSuiteDashboardRepo",
+  warn = "GitSuiteDashboardDirty",
+}
+
+---One legend entry: the key and what it does.
+---@alias GitSuiteDashboardEmptyKey { [1]: string, [2]: string }
+
+---@type GitSuiteDashboardEmptyKey[]
+M.KEYS = { { "a", "Search usual places" }, { "R", "Try again" }, { "q", "Close" } }
+
+---The keys of the result list, for `count` suggestions.
+---@param count integer
+---@return GitSuiteDashboardEmptyKey[]
+function M.result_keys(count)
+  local keys = { { "a", "Search again" }, { "R", "Try again" }, { "q", "Close" } }
+  if count > 1 then table.insert(keys, 1, { "A", "Use all" }) end
+  if count > 0 then
+    table.insert(keys, 1, { count > 1 and ("1-%d"):format(math.min(count, 9)) or "1", "Use root" })
+  end
+  return keys
+end
+
+---The legend as `{ text, hl_group }` chunks, separated like the dashboard's.
+---@param keys GitSuiteDashboardEmptyKey[]
+---@return { [1]: string, [2]: string }[] chunks
+---@return integer width Display width of the chunks
+function M.legend_chunks(keys)
+  local chunks = { { " ", HL.muted } }
+  for i, k in ipairs(keys) do
+    if i > 1 then chunks[#chunks + 1] = { "  │  ", HL.muted } end
+    chunks[#chunks + 1] = { k[1], HL.key }
+    chunks[#chunks + 1] = { " " .. k[2], HL.muted }
+  end
+  chunks[#chunks + 1] = { " ", HL.muted }
+  local width = 0
+  for _, c in ipairs(chunks) do
+    width = width + vim.fn.strdisplaywidth(c[1])
+  end
+  return chunks, width
+end
+
+---Collects a window's lines together with their highlights.
+---@class GitSuiteDashboardEmptyText
+---@field lines string[]
+---@field marks { [1]: integer, [2]: integer, [3]: integer, [4]: string }[] row, start and end byte (0-based), group
+
+---Adds a line made of plain strings and `{ text, hl_group }` pieces.
+---@param text GitSuiteDashboardEmptyText
+---@param ... string|{ [1]: string, [2]: string }
+local function add(text, ...)
+  local line = ""
+  for _, piece in ipairs({ ... }) do
+    if type(piece) == "table" then
+      text.marks[#text.marks + 1] = { #text.lines, #line, #line + #piece[1], piece[2] }
+      piece = piece[1]
+    end
+    line = line .. piece
+  end
+  text.lines[#text.lines + 1] = line
+end
 
 ---@param path string
 ---@return string
@@ -55,80 +124,97 @@ end
 
 ---The window's text for `diag`, before any scan.
 ---@param diag { reason: string, base_dir: string|nil, errors?: string[] }
----@return string[]
-function M.lines(diag)
-  local lines = {
-    "",
-    "  The dashboard has nothing to show.",
-    "",
-    "  Why:   " .. (M.REASONS[diag.reason] or diag.reason),
-    "  Root:  " .. (diag.base_dir or "(none)"),
-  }
+---@return GitSuiteDashboardEmptyText
+function M.text(diag)
+  local text = { lines = {}, marks = {} }
+  add(text, "")
+  add(text, "  ", { "The dashboard has nothing to show", HL.header })
+  add(text, "")
+  add(text, "  ", { "Why:", HL.muted }, "   ", { M.REASONS[diag.reason] or diag.reason, HL.warn })
+  local root = diag.base_dir
+  add(text, "  ", { "Root:", HL.muted }, "  ", { root or "(none)", root and HL.path or HL.muted })
   for _, err in ipairs(diag.errors or {}) do
-    lines[#lines + 1] = "         " .. err
+    add(text, "         " .. err)
   end
-  vim.list_extend(lines, {
-    "",
-    "  Set a root:",
-    "    environment  REPOS_DIR=<dir> (read when Neovim starts)",
-    '    config       require("gitsuite").setup({ dashboard = { base_dir = "<dir>" } })',
-    "    once         :Git dashboard <dir>",
-    "",
-    "  a  search the usual places for git repositories",
-    "  R  try again    q  close",
-  })
-  return lines
+  add(text, "")
+  add(text, "  ", { "Set a root", HL.header })
+  add(text, "")
+  local env = "REPOS_DIR=<dir>"
+  add(
+    text,
+    "    ",
+    { "environment", HL.muted },
+    "  " .. env,
+    { "  (read when Neovim starts)", HL.muted }
+  )
+  local setup = 'require("gitsuite").setup({ dashboard = { base_dir = "<dir>" } })'
+  add(text, "    ", { "config", HL.muted }, "       " .. setup)
+  add(text, "    ", { "once", HL.muted }, "         :Git dashboard <dir>")
+  add(text, "")
+  return text
+end
+
+---@param n integer
+---@return string
+local function repositories(n)
+  return ("%d repositor%s"):format(n, n == 1 and "y" or "ies")
 end
 
 ---@param result GitSuiteAutoscanResult
 ---@param suggestions GitSuiteAutoscanSuggestion[]
----@return string[] lines
+---@return GitSuiteDashboardEmptyText text
 ---@return table<integer, integer> line_to_index Buffer line (1-based) -> suggestion index
-function M.result_lines(result, suggestions)
-  local lines = { "", ("  Searched %d place(s):"):format(#result.locations) }
+function M.result_text(result, suggestions)
+  local text = { lines = {}, marks = {} }
+  local map = {}
+  add(text, "")
+  add(text, "  ", { "Searched", HL.header })
+  add(text, "")
   if #result.locations == 0 then
-    lines[#lines + 1] = "    none of the usual places exists (dashboard.autoscan.roots sets them)"
+    add(text, "    none of the usual places exists (dashboard.autoscan.roots sets them)")
   end
   for _, loc in ipairs(result.locations) do
-    lines[#lines + 1] = "    " .. loc
+    add(text, "    ", { loc, HL.path })
   end
   if result.truncated then
-    lines[#lines + 1] = result.truncated == "timeout"
-        and "  Stopped at the time limit (dashboard.autoscan.timeout_ms): the list may be incomplete."
-      or "  Stopped at the directory limit: the list may be incomplete."
+    local why = result.truncated == "timeout"
+        and "Stopped at the time limit (dashboard.autoscan.timeout_ms): the list may be incomplete."
+      or "Stopped at the directory limit: the list may be incomplete."
+    add(text, "")
+    add(text, "  ", { why, HL.warn })
   end
-  lines[#lines + 1] = ""
-  local map = {}
+  add(text, "")
   if #suggestions == 0 then
-    lines[#lines + 1] = "  No git repository found there."
-    lines[#lines + 1] = "  dashboard.autoscan.roots names other places to search."
-    lines[#lines + 1] = ""
-    lines[#lines + 1] = "  a  search again    R  try again    q  close"
-    return lines, map
+    add(text, "  ", { "No git repository found there.", HL.warn })
+    add(text, "  ", { "dashboard.autoscan.roots names other places to search.", HL.muted })
+    add(text, "")
+    return text, map
   end
-  lines[#lines + 1] = ("  Found %d repositor%s. Suggested root%s:"):format(
-    #result.repos,
-    #result.repos == 1 and "y" or "ies",
-    #suggestions == 1 and "" or "s"
+  add(
+    text,
+    "  ",
+    { #suggestions == 1 and "Suggested root" or "Suggested roots", HL.header },
+    { ("  (%s found)"):format(repositories(#result.repos)), HL.muted }
   )
+  add(text, "")
+  local root_width = 0
+  for _, s in ipairs(suggestions) do
+    root_width = math.max(root_width, vim.fn.strdisplaywidth(s.root))
+  end
   for i, s in ipairs(suggestions) do
-    local note = #s.extra > 0 and ("  (%d deeper, added as extra paths)"):format(#s.extra) or ""
-    lines[#lines + 1] = ("  %d  %s   %d repositor%s%s"):format(
-      i,
-      s.root,
-      #s.repos,
-      #s.repos == 1 and "y" or "ies",
-      note
-    )
-    map[#lines] = i
+    local note = repositories(#s.repos)
+    if #s.extra > 0 then note = note .. ("  (%d deeper, added as extra paths)"):format(#s.extra) end
+    local pad = (" "):rep(root_width - vim.fn.strdisplaywidth(s.root) + 3)
+    add(text, "    ", { tostring(i), HL.key }, "  ", { s.root, HL.path }, pad, { note, HL.muted })
+    map[#text.lines] = i
   end
-  lines[#lines + 1] = ""
-  lines[#lines + 1] = "  1-9 or <CR> on a line: use that root for this session"
+  add(text, "")
+  add(text, "  ", { "<CR> on a line uses it too. The choice holds for this session.", HL.muted })
   if #suggestions > 1 then
-    lines[#lines + 1] = "  A  use all of them (the first as root, the rest as extra paths)"
+    add(text, "  ", { "A takes the first as root, the rest as extra paths.", HL.muted })
   end
-  lines[#lines + 1] = "  a  search again    R  try again    q  close"
-  return lines, map
+  add(text, "")
+  return text, map
 end
 
 ---@type { surf: Lib.UI.Kit.Surface, scan: { cancel: fun() }|nil }|nil
@@ -140,16 +226,25 @@ function M.is_open()
   return current ~= nil and current.surf:is_valid()
 end
 
+---Shows `text` with the legend of `keys` and fits the window to both.
 ---@param surf Lib.UI.Kit.Surface
----@param lines string[]
-local function draw(surf, lines)
-  surf:set_lines(lines)
-  local width = 0
-  for _, l in ipairs(lines) do
+---@param text GitSuiteDashboardEmptyText
+---@param keys GitSuiteDashboardEmptyKey[]
+local function draw(surf, text, keys)
+  local chunks, width = M.legend_chunks(keys)
+  pcall(vim.api.nvim_win_set_config, surf.winid, { footer = chunks, footer_pos = "center" })
+  -- A window without a border has no footer: Neovim drops it, without an error.
+  if not vim.api.nvim_win_get_config(surf.winid).footer then add(text, " ", unpack(chunks)) end
+  surf:set_lines(text.lines)
+  vim.api.nvim_buf_clear_namespace(surf.bufnr, NS, 0, -1)
+  for _, m in ipairs(text.marks) do
+    vim.api.nvim_buf_set_extmark(surf.bufnr, NS, m[1], m[2], { end_col = m[3], hl_group = m[4] })
+  end
+  for _, l in ipairs(text.lines) do
     width = math.max(width, vim.fn.strdisplaywidth(l))
   end
   width = math.min(width + 2, math.max(20, vim.o.columns - 4))
-  local height = math.min(#lines, math.max(3, vim.o.lines - 4))
+  local height = math.min(#text.lines, math.max(3, vim.o.lines - 4))
   pcall(vim.api.nvim_win_set_config, surf.winid, {
     relative = "editor",
     width = width,
@@ -165,19 +260,20 @@ end
 ---@return boolean shown
 function M.show(diag, opts)
   if current and current.surf:is_valid() then current.surf:close() end
-  local lines = M.lines(diag)
+  require("gitsuite.features.dashboard.view") -- defines the highlight groups
+  local text = M.text(diag)
   local surf = kit.surface.open({
-    lines = lines,
+    lines = text.lines,
     title = "GitSuite Dashboard — empty",
     filetype = "gitsuite-dashboard-empty",
     nice_quit = true,
     enter = true,
     focusable = true,
-    height = #lines,
+    height = #text.lines,
     wo = { wrap = false, cursorline = false },
   })
   if not surf then return false end
-  draw(surf, lines)
+  draw(surf, text, M.KEYS)
   local state = { surf = surf, scan = nil }
   current = state
   ---@type GitSuiteAutoscanSuggestion[]
@@ -206,14 +302,18 @@ function M.show(diag, opts)
     if state.scan then state.scan.cancel() end
     local ac = config.get().dashboard.autoscan or {}
     local locations = autoscan.locations(ac.roots)
-    draw(surf, {
-      "",
+    local searching = { lines = {}, marks = {} }
+    add(searching, "")
+    add(
+      searching,
       ("  Searching %d place(s) for git repositories (depth %d, at most %d s) ..."):format(
         #locations,
         ac.depth or 3,
         math.ceil((ac.timeout_ms or 3000) / 1000)
-      ),
-    })
+      )
+    )
+    add(searching, "")
+    draw(surf, searching, { { "q", "Close" } })
     surf:set_title("GitSuite Dashboard — searching")
     state.scan = autoscan.scan(
       { roots = ac.roots, depth = ac.depth, timeout_ms = ac.timeout_ms },
@@ -222,8 +322,8 @@ function M.show(diag, opts)
         if not surf:is_valid() then return end
         suggestions = autoscan.common_roots(result.repos)
         local out
-        out, line_to_index = M.result_lines(result, suggestions)
-        draw(surf, out)
+        out, line_to_index = M.result_text(result, suggestions)
+        draw(surf, out, M.result_keys(#suggestions))
         surf:set_title(
           ("GitSuite Dashboard — %d suggestion%s"):format(
             #suggestions,

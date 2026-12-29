@@ -78,11 +78,11 @@ return {
     { keys = "q", note = "q closes it" },
     { wait = [[_G.ftext("gitsuite-dashboard-empty") == ""]] },
     { lua = [[vim.cmd("Git dashboard")]] },
-    { wait = [[_G.has("gitsuite-dashboard-empty", "R  try again    q  close")]], timeout = 10000 },
+    { wait = [[_G.has("gitsuite-dashboard-empty", "Set a root")]], timeout = 10000 },
     { keys = "<Esc>", note = "so does <Esc>" },
     { wait = [[_G.ftext("gitsuite-dashboard-empty") == ""]] },
     { lua = [[vim.cmd("Git dashboard")]] },
-    { wait = [[_G.has("gitsuite-dashboard-empty", "R  try again    q  close")]], timeout = 10000 },
+    { wait = [[_G.has("gitsuite-dashboard-empty", "Set a root")]], timeout = 10000 },
     { lua = [[_G.first = vim.api.nvim_get_current_buf()]] },
     { keys = "R", note = "R: look again" },
     {
