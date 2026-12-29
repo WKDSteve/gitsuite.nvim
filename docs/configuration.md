@@ -448,6 +448,11 @@ no-op in practice.
 still the stock one gets `"echo"` (one rewritten command-line line, no "Press ENTER"
 prompt in the middle of the scan); with a notifier plugin it stays on `vim.notify`.
 
+## Window borders
+
+The commit float of the status panel has a rounded border. It is a default: set `'winborder'` (Neovim 0.11) and the
+float gets that one.
+
 ## See also
 
 - [What you get with the defaults](what-you-get.md) — the short version of this page.
