@@ -82,6 +82,25 @@ describe("gitsuite.features.blame", function()
     end
   )
 
+  it("toggle(): an answer for a line that is gone by then is dropped without an error", function()
+    local answer
+    blame.for_location = function(_, _, _, cb)
+      answer = cb
+      return { stop = function() end }
+    end
+    local last = vim.api.nvim_buf_line_count(bufnr)
+    vim.api.nvim_win_set_cursor(0, { last, 0 })
+    blame.toggle()
+    vim.api.nvim_buf_set_lines(bufnr, 1, -1, false, {})
+    local entry = { sha = ("a"):rep(40), line = last, author = "A", summary = "s", author_time = 0 }
+    local ok, err = pcall(answer, entry)
+    local ns = vim.api.nvim_create_namespace("gitsuite_blame")
+    local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})
+    blame.toggle()
+    assert.is_true(ok, tostring(err))
+    assert.equals(0, #marks)
+  end)
+
   it("full() opens a synced split with one line per source line", function()
     local src_win = vim.api.nvim_get_current_win()
     local expected = #vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
