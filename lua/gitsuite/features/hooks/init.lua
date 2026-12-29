@@ -146,6 +146,8 @@ local function shquote(s)
   return "'" .. s:gsub("'", "'\\''") .. "'"
 end
 
+---The text of a file, "" when it cannot be read: only for telling whose hook it is. Code that writes the text back
+---uses `read_whole`.
 ---@param path string
 ---@return string
 local function read(path)
@@ -153,7 +155,32 @@ local function read(path)
   if not f then return "" end
   local text = f:read("*a")
   f:close()
-  return text
+  return text or ""
+end
+
+---The text of an existing hook file that is about to be changed. One that cannot be read (locked by another program,
+---no permission) is an error, not an empty file: writing it back would drop everything in it.
+---@param path string
+---@return string|nil text
+---@return string|nil err
+local function read_whole(path)
+  local f, why = io.open(path, "rb")
+  local text
+  if f then
+    text, why = f:read("*a")
+    f:close()
+  end
+  if text then return text, nil end
+  return nil, ("cannot read %s: left alone (%s)"):format(path, tostring(why))
+end
+
+---Delete a hook file. On Windows a file another program has open stays.
+---@param path string
+---@return string|nil err
+local function unlink(path)
+  local ok, why, code = vim.uv.fs_unlink(path)
+  if ok or code == "ENOENT" then return nil end
+  return ("cannot remove %s: %s"):format(path, tostring(why))
 end
 
 ---The third line of a wrapper: runs the script (`quoted`: its path as one shell word). Without the script a hook
@@ -498,7 +525,14 @@ local function add_to_versioned(info, entry, r, writes)
     return
   end
   local exists = vim.uv.fs_lstat(file) ~= nil
-  local text = exists and read(file) or NEW_HOOK
+  local text, unread = NEW_HOOK, nil
+  if exists then
+    text, unread = read_whole(file)
+  end
+  if not text then
+    r.status, r.message = "error", unread
+    return
+  end
   if not is_shell(text) then
     r.status, r.message =
       "error", file .. " is not a shell script: left alone, the line would break every commit"
@@ -573,10 +607,17 @@ local function remove_from_versioned(info, entry, r, writes)
     r.status, r.message = "error", why
     return
   end
+  local text, unread = "", nil
+  if vim.uv.fs_lstat(file) then
+    text, unread = read_whole(file)
+  end
+  if not text then
+    r.status, r.message = "error", unread
+    return
+  end
   if info.hook_config[M.config_key(entry):lower()] ~= nil then
     writes[#writes + 1] = { args = { "config", "--local", "--unset", M.config_key(entry) }, r = r }
   end
-  local text = read(file)
   if count_our_lines(entry, text) == 0 then
     r.status, r.message = "absent", "not in " .. file
     return
@@ -587,8 +628,12 @@ local function remove_from_versioned(info, entry, r, writes)
   end
   local rest = table.concat(kept, "\n")
   if rest == NEW_HOOK then
-    vim.uv.fs_unlink(file)
-    r.status, r.message = "removed", "removed " .. file .. " (it held only gitsuite's line)"
+    local err = unlink(file)
+    if err then
+      r.status, r.message = "error", err
+    else
+      r.status, r.message = "removed", "removed " .. file .. " (it held only gitsuite's line)"
+    end
     return
   end
   local err = write(file, rest)
@@ -684,8 +729,8 @@ local function apply_uninstall(info, ids, opts, writes)
       if info.hooks_path_local and info.versioned_dir and opts and opts.into_versioned then
         remove_from_versioned(info, e, r, writes)
       elseif state == "ours" then
-        vim.uv.fs_unlink(file)
-        r.status, r.message = "removed", "removed " .. file
+        local err = unlink(file)
+        r.status, r.message = err and "error" or "removed", err or ("removed " .. file)
       elseif state == "foreign" then
         r.status, r.message = "foreign", file .. " is not gitsuite's: left alone"
       else

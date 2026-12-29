@@ -886,4 +886,83 @@ end
     put((read(file):gsub("exit 0", "make lint; exit 0")))
     assert.equals("foreign", hooks.install(repo, { "large-files" })[1].status)
   end)
+
+  -- On Windows a file that another program has open can neither be deleted nor, opened exclusively, be read.
+  describe("a hook file that is held by another program", function()
+    local fs_unlink, io_open = vim.uv.fs_unlink, io.open
+
+    after_each(function()
+      vim.uv.fs_unlink, io.open = fs_unlink, io_open
+    end)
+
+    ---@param name string
+    ---@return string repo
+    ---@return string file its versioned pre-commit hook
+    local function husky(name)
+      local repo = new_repo(name)
+      git(repo, "config", "core.hooksPath", ".husky")
+      vim.fn.mkdir(repo .. "/.husky", "p")
+      return repo, repo .. "/.husky/pre-commit"
+    end
+
+    local function no_unlink()
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.uv.fs_unlink = function(path)
+        return nil, "EPERM: operation not permitted: " .. path, "EPERM"
+      end
+    end
+
+    ---@param file string
+    local function no_read(file)
+      ---@diagnostic disable-next-line: duplicate-set-field
+      io.open = function(path, mode)
+        if vim.fs.normalize(path) == vim.fs.normalize(file) and (mode or "r"):find("r") then
+          return nil, path .. ": Permission denied", 13
+        end
+        return io_open(path, mode)
+      end
+    end
+
+    it("is not reported as removed when it could not be deleted", function()
+      local repo = new_repo("held")
+      hooks.install(repo, { "large-files" })
+      no_unlink()
+      local res = hooks.uninstall(repo, { "large-files" })[1]
+      assert.equals("error", res.status)
+      assert.truthy(res.message:find("EPERM", 1, true), res.message)
+      vim.uv.fs_unlink = fs_unlink
+      assert.equals("removed", hooks.uninstall(repo, { "large-files" })[1].status)
+    end)
+
+    it("is not reported as removed in a versioned folder either", function()
+      local repo, file = husky("held-husky")
+      hooks.install(repo, { "large-files" }, { into_versioned = true })
+      no_unlink()
+      local res = hooks.uninstall(repo, { "large-files" }, { into_versioned = true })[1]
+      assert.equals("error", res.status)
+      assert.is_not_nil(vim.uv.fs_stat(file))
+    end)
+
+    it("keeps its text when it cannot be read: install and uninstall write nothing", function()
+      local repo, file = husky("unread")
+      vim.fn.writefile({ "#!/bin/sh", "npm test" }, file, "b")
+      local before = read(file)
+      no_read(file)
+      local res = hooks.install(repo, { "large-files" }, { into_versioned = true })[1]
+      io.open = io_open
+      assert.equals(before, read(file))
+      assert.equals("error", res.status)
+      assert.truthy(res.message:find("cannot read", 1, true), res.message)
+
+      hooks.install(repo, { "large-files" }, { into_versioned = true })
+      local installed = read(file)
+      no_read(file)
+      res = hooks.uninstall(repo, { "large-files" }, { into_versioned = true })[1]
+      io.open = io_open
+      assert.equals("error", res.status, "not 'absent': the line is still there")
+      assert.equals(installed, read(file))
+      -- the key the line reads stays with it
+      assert.truthy(hooks.inspect(repo).hook_config["gitsuite.hook.large-files"])
+    end)
+  end)
 end)
