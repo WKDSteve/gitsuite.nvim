@@ -1,6 +1,6 @@
 -- TESTS/sheets/minit-extra.lua -- the minimal_init of the sheets that need gitsuite's OPTIONAL plugins
 -- (open.nvim for :Git browse, insights.nvim for :Git status todos and :Git conflict list, gitsigns.nvim
--- for :Git hunk). It runs TESTS/minimal_init.lua and then puts each optional plugin on the runtimepath
+-- for :Git hunk, diffview.nvim for :Git ui diffview). It runs TESTS/minimal_init.lua and then puts each optional plugin on the runtimepath
 -- when it can be found (sibling checkout, .deps/<name>, or the plugin manager's directory); one that is
 -- missing is not an error here: the sheet says so with `requires` and is reported as a skip.
 
@@ -24,7 +24,7 @@ do
   main_root = gitdir and vim.fs.normalize(gitdir):match("^(.*)/%.git/worktrees/[^/]+$")
 end
 
-for _, name in ipairs({ "open.nvim", "insights.nvim", "gitsigns.nvim" }) do
+for _, name in ipairs({ "open.nvim", "insights.nvim", "gitsigns.nvim", "diffview.nvim" }) do
   local env = vim.env[(name:upper():gsub("[^%w]", "_")) .. "_DIR"]
   local places = {
     env or "",

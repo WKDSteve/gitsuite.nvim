@@ -46,8 +46,8 @@ end
 ---Resolve one named adapter. Returns nil if the name is unknown or the
 ---adapter reports `is_available() == false` (e.g. the foreign plugin isn't
 ---loaded) -- per `LUA-91`, availability is checked via `is_available()`
----(which itself must only read `package.loaded[...]`), never by `require`ing
----the foreign plugin.
+---(which itself must only read `package.loaded[...]` or look for a command the
+---plugin defines), never by `require`ing the foreign plugin.
 ---@param name string
 ---@return GitSuite.Adapter|nil
 function M.resolve(name)
