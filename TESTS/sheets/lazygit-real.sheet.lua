@@ -5,7 +5,7 @@
 -- program; no `feature`, because no runner has them and a skipped feature sheet is red under CI.
 return {
   id = "gitsuite.lazygit-real",
-  title = ":Git ui lazygit with the real lazygit: O and <C-o> open the file here through nvr, q closes",
+  title = ":Git ui lazygit with the real lazygit: O and <C-o> open the file here through nvr, <Esc> goes back, q closes",
   task = "gitsuite.nvim/live-test-checklist",
   sizes = { { rows = 40, cols = 120 } },
   requires = {
@@ -70,6 +70,23 @@ return {
       note = "<C-o>: the window behind shows the file",
     },
     { expect = [[_G.float() ~= nil]], note = "lazygit is still there" },
+    { input = "4", note = "lazygit's commits panel" },
+    { input = "<CR>", note = "into the files of the commit" },
+    {
+      wait = [[_G.term():find("notes.txt", 1, true) ~= nil]],
+      timeout = 10000,
+      note = "the file of the commit is listed",
+    },
+    { input = "<Esc>" },
+    {
+      wait = [[_G.term():find("notes.txt", 1, true) == nil]],
+      timeout = 10000,
+      note = "<Esc>: lazygit goes back to the commits",
+    },
+    {
+      expect = [[vim.api.nvim_get_mode().mode == "t" and vim.api.nvim_get_current_win() == _G.float()]],
+      note = "the float is still in terminal mode, the next key reaches lazygit",
+    },
     { input = "q" },
     {
       wait = [[_G.float() == nil]],
