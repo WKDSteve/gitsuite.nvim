@@ -125,7 +125,7 @@ describe("gitsuite.features.plugins.report_ui", function()
       local tel, row = line_of(r, "telescope.nvim")
       assert.truthy(tel:find("! breaking", 1, true), tel)
       assert.truthy(tel:find("1111111..2222222 (v0.2.0)", 1, true), tel)
-      assert.truthy(tel:find("3 commits, • 3 unseen", 1, true), tel)
+      assert.truthy(tel:find("3 commits  • 3 unseen", 1, true), tel)
       assert.is_true(hls(r, row - 1).GitSuitePluginsBreaking == true)
 
       assert.truthy(line_of(r, "broken.nvim"):find("✗ error", 1, true))

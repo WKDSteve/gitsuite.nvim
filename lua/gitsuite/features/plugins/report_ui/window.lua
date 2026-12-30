@@ -223,6 +223,17 @@ local function relayout()
   if vim.api.nvim_win_get_width(S.list_win) ~= S.width then M.redraw() end
 end
 
+---One legend entry as winbar items: the key stands out, like in the dashboard.
+---@param key string
+---@param words string
+---@return string
+local function paint_entry(key, words)
+  return ("%%#GitSuitePluginsKey#%s%%#GitSuitePluginsDim#%s"):format(
+    (key:gsub("%%", "%%%%")),
+    (words:gsub("%%", "%%%%"))
+  )
+end
+
 ---The winbar legend of the list window (called by the `winbar` expression).
 ---@return string
 function M.legend()
@@ -236,7 +247,7 @@ function M.legend()
     local i, n = render.position(S.model, it.name, it.sha)
     if i then pos = ("c %d/%d "):format(i, n) end
   end
-  local legend = keys.legend(view, width - #pos - 1):gsub("%%", "%%%%")
+  local legend = keys.legend(view, width - #pos - 1, paint_entry)
   if pos == "" then return "%#GitSuitePluginsDim#" .. legend end
   return "%#GitSuitePluginsDim#" .. legend .. "%=%#GitSuitePluginsSha#" .. pos
 end
@@ -712,11 +723,11 @@ ACTIONS.close = function()
 end
 
 ACTIONS.help = function()
-  require("ui.kit").viewer({
+  require("gitsuite.features.ui.keytable").mark_row(require("ui.kit").viewer({
     lines = keys.help_lines(),
     title = keys.HELP_TITLE,
     filetype = "gitsuite-help",
-  })
+  }))
 end
 
 ---Bind the keys of `keys.KEYS` on the list buffer.
