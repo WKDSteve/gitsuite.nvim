@@ -290,15 +290,43 @@ describe("gitsuite.features.plugins.report_ui window", function()
 
   it("the winbar legend shows the keys of the current view", function()
     ui.open(report)
-    local overview = window.legend()
+    local function legend_text()
+      return vim.api.nvim_eval_statusline(window.legend(), { winid = S().list_win }).str
+    end
+    local overview = legend_text()
     assert.truthy(overview:find("s sort", 1, true), overview)
     assert.truthy(overview:find("? keys", 1, true), overview)
     press("D")
-    local digest = window.legend()
+    local digest = legend_text()
     assert.is_nil(digest:find("s sort", 1, true), digest)
     assert.truthy(digest:find("<BS> back", 1, true), digest)
     -- Narrow: entries go from the right, "? keys" stays.
     assert.equals(" ? keys", keys.legend("overview", 10))
+  end)
+
+  it("the winbar legend shows a key in another colour than its words", function()
+    ui.open(report)
+    local legend =
+      vim.api.nvim_eval_statusline(window.legend(), { winid = S().list_win, highlights = true })
+    local group = {}
+    for i, h in ipairs(legend.highlights) do
+      local next_start = legend.highlights[i + 1] and legend.highlights[i + 1].start
+      group[vim.trim(legend.str:sub(h.start + 1, next_start or -1))] = h.group
+    end
+    assert.equals("GitSuitePluginsKey", group["<CR>"], vim.inspect(group))
+    assert.equals("GitSuitePluginsKey", group["?"], vim.inspect(group))
+    assert.equals("GitSuitePluginsDim", group["keys"], vim.inspect(group))
+  end)
+
+  it("the ? list marks the whole row of the cursor, in the colour of the kit's menus", function()
+    ui.open(report)
+    press("?")
+    local win = vim.api.nvim_get_current_win()
+    assert.equals("gitsuite-help", vim.bo[vim.api.nvim_win_get_buf(win)].filetype)
+    local on, whl = vim.wo[win].cursorline, vim.wo[win].winhighlight
+    vim.api.nvim_win_close(win, true)
+    assert.is_true(on)
+    assert.truthy(whl:find("CursorLine:KitSelection", 1, true), whl)
   end)
 
   it("the ? list names every key", function()

@@ -167,11 +167,12 @@ local SEP = "  │  "
 
 ---The winbar legend for `view`, fitted to `width` cells: entries are dropped
 ---from the right until it fits, except the last one (`? keys`), which says
----how to reach everything dropped. Plain text (the window adds highlights).
+---how to reach everything dropped. Plain text, unless `paint` is given.
 ---@param view string
 ---@param width integer
+---@param paint? fun(key: string, words: string): string Writes one entry (the window adds highlights)
 ---@return string
-function M.legend(view, width)
+function M.legend(view, width, paint)
   local labels = {}
   for _, k in ipairs(M.KEYS) do
     if k.label and M.applies(k, view) then labels[#labels + 1] = k.label end
@@ -188,6 +189,11 @@ function M.legend(view, width)
     used = used + cost
   end
   kept[#kept + 1] = pinned
+  if paint then
+    for i, l in ipairs(kept) do
+      kept[i] = paint(l:match("^(%S+)(.*)$"))
+    end
+  end
   return " " .. table.concat(kept, SEP)
 end
 

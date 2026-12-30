@@ -258,7 +258,7 @@ function M.render_overview(m, opts)
       end
       local unseen = model.unseen(m, e)
       if unseen > 0 then
-        parts[#parts + 1] = ", "
+        parts[#parts + 1] = "  "
         parts[#parts + 1] =
           { ("%s %d unseen"):format(glyph(m, "unseen"), unseen), "GitSuitePluginsUnseen" }
       end

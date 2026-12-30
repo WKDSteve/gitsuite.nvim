@@ -2458,13 +2458,13 @@ _show_keymap_help = function()
   for _, l in ipairs(lines) do
     width = math.max(width, vim.fn.strdisplaywidth(l))
   end
-  kit.viewer({
+  require("gitsuite.features.ui.keytable").mark_row(kit.viewer({
     lines = lines,
     title = "GitSuite Dashboard Keys",
     filetype = "gitsuite-help",
     width = math.min(width + 2, math.floor(vim.o.columns * 0.9)),
     height = math.min(#lines, math.floor(vim.o.lines * 0.8)),
-  })
+  }))
 end
 
 _row_keys = function()

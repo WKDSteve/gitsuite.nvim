@@ -150,6 +150,17 @@ function M.help_lines(keys, heading)
   return lines
 end
 
+--- Mark the whole row the cursor is on in a `?` list, in the colour the kit's
+--- own menus mark theirs with.
+---@param surf Lib.UI.Kit.Surface|nil the list's float
+function M.mark_row(surf)
+  if not surf then return end
+  vim.wo[surf.winid].cursorline = true
+  require("lib.nvim.ui.winhighlight").update(surf.winid, {
+    CursorLine = require("lib.nvim.ui.kit.theme").scoped_group(surf.winid, "KitSelection"),
+  })
+end
+
 --- Show the `?` list in a viewer float.
 ---@param keys Gitsuite.Ui.Key[]
 ---@param heading string first line of the list
@@ -160,13 +171,13 @@ function M.help(keys, heading, title)
   for _, l in ipairs(lines) do
     width = math.max(width, vim.fn.strdisplaywidth(l))
   end
-  require("ui.kit").viewer({
+  M.mark_row(require("ui.kit").viewer({
     lines = lines,
     title = title,
     filetype = "gitsuite-help",
     width = math.min(width + 2, math.floor(vim.o.columns * 0.9)),
     height = math.min(#lines, math.floor(vim.o.lines * 0.8)),
-  })
+  }))
 end
 
 --- Map every key of the table on `bufnr` (Normal mode, and Visual where the

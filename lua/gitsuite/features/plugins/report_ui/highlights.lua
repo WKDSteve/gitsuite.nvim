@@ -15,6 +15,7 @@ M.LINKS = {
   GitSuitePluginsName = "Directory",
   GitSuitePluginsSha = "Number",
   GitSuitePluginsDim = "Comment",
+  GitSuitePluginsKey = "Special",
   GitSuitePluginsGroup = "Special",
   GitSuitePluginsBreaking = "DiagnosticError",
   GitSuitePluginsProbable = "DiagnosticWarn",
