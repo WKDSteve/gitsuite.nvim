@@ -360,7 +360,7 @@ it, labelled as generated and not verified.
 
 | Where | Key | Mode | Action |
 | --- | --- | --- | --- |
-| lazygit window of `:Git ui lazygit` | `<Esc>` | t | Leave terminal mode |
+| lazygit window of `:Git ui lazygit` | `<Esc>` | t | Goes to lazygit ("back"); with `lazygit.map_esc = true` it leaves terminal mode |
 | lazygit window of `:Git ui lazygit` | `q` | n | Close the window |
 | `:Git plugins log --out=buffer`, `:Git plugins report --out=buffer` | `q` | n | Close the window |
 | `:Git plugins report --out=buffer`, only with a `plugins.summarize` hook | `plugins.summarize_key` (default `gS`) | n | AI summary of the plugin whose section the cursor is in |

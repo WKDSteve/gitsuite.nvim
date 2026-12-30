@@ -96,12 +96,17 @@
 ---@field force? string[]   Commit hashes (7+ hex digits, a prefix is enough) that are always breaking.
 ---@field style? "none"|"conventional"  The project does not / does use conventional commits (instead of guessing from its last 100 subjects).
 
+--- `lazygit`: the window of `:Git ui lazygit`.
+---@class GitSuite.Config.Lazygit
+---@field map_esc boolean  `<Esc>` leaves terminal mode (true) instead of reaching lazygit (false, the default).
+
 --- The **resolved** configuration, as `config.get()` returns it: DEFAULTS
 --- deep-merged with the user's `setup()` table. Every field below is
 --- therefore always present.
 ---@class GitSuite.Config
 ---@field features GitSuite.Config.Features
 ---@field launchers GitSuite.Config.Launchers
+---@field lazygit  GitSuite.Config.Lazygit
 ---@field commands GitSuite.Config.Commands
 ---@field keymaps  GitSuite.Config.Keymaps
 ---@field browse   GitSuite.Config.Browse
@@ -114,6 +119,8 @@
 --- The partial shape a caller hands to `require("gitsuite").setup(opts)`.
 ---@class GitSuite.Opts
 ---@field features? table
+---@field launchers? table
+---@field lazygit? table
 ---@field commands? table
 ---@field keymaps?  table
 ---@field browse?   table

@@ -24,6 +24,12 @@ local DEFAULTS = {
     lazygit = false,
     neogit = false,
   },
+  -- The window of `:Git ui lazygit`.
+  lazygit = {
+    -- Who gets `<Esc>` in it: false = lazygit, where it means "back"; true = Neovim, which leaves
+    -- terminal mode (until `i`, lazygit then gets no key at all). `<C-\><C-n>` leaves it either way.
+    map_esc = false,
+  },
   commands = {
     git = "Git",
   },
