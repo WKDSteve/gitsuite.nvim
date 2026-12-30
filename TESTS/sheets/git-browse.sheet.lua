@@ -39,6 +39,22 @@ return {
       wait = [[_G.opened[1] == "browser:https://github.com/me/proj/blob/main/notes.txt#L1-L2"]],
       note = "browse selection carries the line range",
     },
+    { lua = [[_G.forget(); vim.api.nvim_win_set_cursor(0, { 2, 0 })]] },
+    {
+      keys = "Vj:Git browse selection<CR>",
+      note = "right from Visual mode, Neovim adds the range",
+    },
+    {
+      wait = [[_G.opened[1] == "browser:https://github.com/me/proj/blob/main/notes.txt#L2-L3"]],
+      note = "the lines of the selection",
+    },
+    { lua = [[_G.forget()]] },
+    { keys = "Vk:Git browse file<CR>", note = "a command that takes no range" },
+    {
+      wait = [[_G.noted("browse file takes no line range")]],
+      note = "says so",
+    },
+    { expect = [[#_G.opened == 0]], note = "and opens nothing" },
   },
   manual = { ":Git browse in a real browser" },
 }

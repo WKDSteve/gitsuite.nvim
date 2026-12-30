@@ -55,7 +55,7 @@ for their windows and buffers.
 | `:Git branch switch` | Switch to another local branch |
 | `:Git browse file` | Open the current file on its web host |
 | `:Git browse repo` | Open the repository root on its web host |
-| `:Git browse selection` | Open the current visual selection (with line range) on its web host |
+| `:Git browse selection` | Open the current visual selection (with line range) on its web host; also right from Visual mode or with a range (`:'<,'>`, `:3,7`). No other `:Git` route takes a range |
 | `:Git conflict base` | Resolve the conflict under the cursor: keep the common ancestor (diff3/zdiff3 only) |
 | `:Git conflict both` | Resolve the conflict under the cursor: keep both |
 | `:Git conflict list` | List every file with unresolved conflicts in the quickfix list |

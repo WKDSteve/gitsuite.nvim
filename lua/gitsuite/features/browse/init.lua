@@ -208,12 +208,14 @@ function M.file()
   end)
 end
 
----Open the current visual selection (line range from the `'<`/`'>` marks)
----on its web host. The marks are read now, not when git answered.
+---Open the current visual selection on its web host: the lines given (a command's range), else those of the
+---`'<`/`'>` marks. The marks are read now, not when git answered.
+---@param first? integer
+---@param last? integer
 ---@return nil
-function M.selection()
-  local first = vim.fn.getpos("'<")[2]
-  local last = vim.fn.getpos("'>")[2]
+function M.selection(first, last)
+  first = first or vim.fn.getpos("'<")[2]
+  last = last or vim.fn.getpos("'>")[2]
   if first > last then
     first, last = last, first
   end
