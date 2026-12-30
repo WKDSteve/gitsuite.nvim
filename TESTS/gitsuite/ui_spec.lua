@@ -129,6 +129,45 @@ describe("gitsuite.features.ui", function()
       assert.same({ { "close" } }, calls)
     end)
 
+    it(
+      "opens a diffview.nvim that is installed but not loaded yet, and closing loads nothing",
+      function()
+        -- what lazy.nvim leaves of a plugin with `cmd = { "DiffviewOpen" }`: the command, and the module on demand
+        local calls, loads = {}, 0
+        package.loaded["diffview"] = nil
+        package.preload["diffview"] = function()
+          loads = loads + 1
+          return {
+            open = function(args)
+              calls[#calls + 1] = { "open", args }
+            end,
+          }
+        end
+        vim.api.nvim_create_user_command("DiffviewOpen", function() end, {})
+        local real_diff = package.loaded["gitsuite.features.diff"]
+        package.loaded["gitsuite.features.diff"] = {
+          split = function()
+            calls[#calls + 1] = { "diff.nvim split" }
+          end,
+          close = function()
+            calls[#calls + 1] = { "diff.nvim close" }
+          end,
+        }
+
+        local ok, err = pcall(function()
+          ui.diffview_close()
+          assert.equals(0, loads)
+          ui.diffview_open()
+        end)
+
+        package.loaded["gitsuite.features.diff"] = real_diff
+        package.preload["diffview"] = nil
+        vim.api.nvim_del_user_command("DiffviewOpen")
+        assert(ok, err)
+        assert.same({ { "open", {} } }, calls)
+      end
+    )
+
     it(":Git ui diffview open|close route to diffview_open()/diffview_close()", function()
       require("gitsuite.bindings.usrcmds").register({ commands = { git = "Git" } })
       local calls = {}
