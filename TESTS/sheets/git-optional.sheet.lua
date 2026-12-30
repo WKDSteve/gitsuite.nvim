@@ -65,8 +65,24 @@ return {
       note = "hunk preview shows the added line",
     },
     { keys = "<Esc>" },
+    {
+      lua = [[_G.inline = function()
+        local ns = vim.api.nvim_get_namespaces().gitsigns_preview_inline
+        return ns and #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {}) or 0
+      end]],
+    },
     { keys = ":Git hunk inline<CR>" },
-    { keys = ":Git hunk inline<CR>", note = "twice: on and off without an error" },
+    {
+      wait = [[_G.inline() > 0 and require("gitsigns.config").config.word_diff and require("gitsigns.config").config.linehl]],
+      timeout = 8000,
+      note = "hunk inline marks the change in the buffer, word by word",
+    },
+    { keys = ":Git hunk inline<CR>" },
+    {
+      wait = [[_G.inline() == 0 and not require("gitsigns.config").config.word_diff and not require("gitsigns.config").config.linehl]],
+      timeout = 8000,
+      note = "a second time: off, and nothing is left in the buffer",
+    },
     { keys = "<Esc>" },
     {
       -- In WSL2 the preview and inline steps leave gitsigns recomputing its hunks for a moment; a stage that
