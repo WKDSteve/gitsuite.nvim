@@ -167,6 +167,19 @@ describe("gitsuite.features.browse", function()
       assert.equals("https://codeberg.org/o/r/src/commit/" .. short .. "/a.md", (file()))
     end)
 
+    it("selection() links the lines it is given, in either order", function()
+      F.git(dir, "remote", "add", "origin", "https://github.com/o/r.git")
+      editor_scope.open_file(dir .. "/a.md")
+      for _, lines in ipairs({ { 2, 4 }, { 4, 2 } }) do
+        opened = nil
+        browse.selection(lines[1], lines[2])
+        vim.wait(5000, function()
+          return opened ~= nil or #errors > 0
+        end, 10)
+        assert.equals("https://github.com/o/r/blob/main/a.md#L2-L4", opened)
+      end
+    end)
+
     it("a remote URL that cannot be read is named without its credentials", function()
       for _, url in ipairs({
         "https://me:s3cret@example.org/only-a-name",

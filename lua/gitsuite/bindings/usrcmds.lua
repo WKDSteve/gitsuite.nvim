@@ -261,8 +261,15 @@ local function build_routes()
     {
       path = { "browse", "selection" },
       desc = "Open the current visual selection (with line range) on its web host",
-      run = function()
-        require("gitsuite.features.browse").selection()
+      -- `:` typed in Visual mode puts `'<,'>` before the command
+      range = true,
+      run = function(ctx)
+        local r = ctx.range
+        if r.range > 0 then
+          require("gitsuite.features.browse").selection(r.line1, r.line2)
+        else
+          require("gitsuite.features.browse").selection()
+        end
       end,
     },
     {
@@ -774,6 +781,23 @@ local function register_plugin_target_type()
   })
 end
 
+---Neovim knows "takes a range" only for the whole command, so one route with a range lets it through to all
+---of them. The others refuse it: `:'<,'>Git hunk reset` must not reset the whole hunk without a word.
+---@param route table
+---@return table route
+local function refuse_range(route)
+  if route.range then return route end
+  local run = route.run
+  route.run = function(ctx)
+    if ctx.range.range > 0 then
+      require("gitsuite.util.notify").error(table.concat(route.path, " ") .. " takes no line range")
+      return
+    end
+    return run(ctx)
+  end
+  return route
+end
+
 ---Register `:Git` (or the configured command name) with the full route tree.
 ---Idempotent at the nvim level (re-creates cleanly).
 ---@param cfg GitSuite.Config
@@ -786,6 +810,7 @@ function M.register(cfg)
   local routes = vim.tbl_filter(function(route)
     return features[route.path[1]] ~= false
   end, build_routes())
+  routes = vim.tbl_map(refuse_range, routes)
 
   composer.verb(cfg.commands.git, {
     desc = "[gitsuite.nvim] :" .. cfg.commands.git .. " <scope> <action> -- see docs/BINDINGS.md",
