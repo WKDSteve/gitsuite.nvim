@@ -273,6 +273,56 @@ describe("gitsuite.features.hunk", function()
       end
     )
 
+    it("inline() switched off takes the preview away and shows no new one", function()
+      local previews, on = 0, false
+      local ns = vim.api.nvim_create_namespace("gitsigns_preview_inline")
+      local buf = vim.api.nvim_get_current_buf()
+      package.loaded["gitsigns"] = {
+        toggle_word_diff = function() end,
+        toggle_linehl = function()
+          on = not on
+          return on
+        end,
+        preview_hunk_inline = function()
+          previews = previews + 1
+          vim.api.nvim_buf_set_extmark(buf, ns, 0, 0, { virt_lines = { { { "old line" } } } })
+        end,
+      }
+
+      hunk.inline()
+      assert.equals(1, #vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}))
+      hunk.inline()
+      assert.equals(0, #vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}))
+      assert.equals(1, previews)
+    end)
+
+    it("inline() switched off also takes away a preview that comes late", function()
+      local on, late = false, nil
+      local ns = vim.api.nvim_create_namespace("gitsigns_preview_inline")
+      local buf = vim.api.nvim_get_current_buf()
+      package.loaded["gitsigns"] = {
+        toggle_word_diff = function() end,
+        toggle_linehl = function()
+          on = not on
+          return on
+        end,
+        preview_hunk_inline = function(callback)
+          late = function()
+            vim.api.nvim_buf_set_extmark(buf, ns, 0, 0, { virt_lines = { { { "old line" } } } })
+            callback()
+          end
+        end,
+      }
+
+      hunk.inline()
+      hunk.inline()
+      assert(late)()
+      assert.equals(1, #vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}))
+      assert.is_true(vim.wait(1000, function()
+        return #vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0
+      end, 5))
+    end)
+
     -- Without a callback gitsigns raises the error of its async task: a traceback on the screen and a
     -- hit-enter prompt, whenever the buffer got shorter while the preview waited for the hunks.
     it("inline() reports a preview that failed late as one short line", function()
