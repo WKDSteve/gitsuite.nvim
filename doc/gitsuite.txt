@@ -255,6 +255,7 @@ marked "no marker convention recognized".
     features = { conflict = true, hunk = true, blame = true, diff = true,
       browse = true, branch = true, ui = true, status = true },
     launchers = { lazygit = false, neogit = false },
+    lazygit = { map_esc = false }, -- true: <Esc> leaves terminal mode
     commands = { git = "Git" },
     keymaps = { blame_full = "<leader>gb", ui_lazygit = "<leader>lg", hunk_inline = "<leader>di",
       diffview_open = "<leader>dv", diffview_close = "<leader>dc", diff_history = "<leader>dh" },

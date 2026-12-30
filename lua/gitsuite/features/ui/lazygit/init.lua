@@ -35,14 +35,17 @@ local function build_argv(repo_dir)
 end
 
 ---@internal
+--- `<Esc>` is mapped either way: a global terminal-mode map of it (terminal.nvim has one) would
+--- otherwise keep it from lazygit.
 ---@param bufnr integer
 local function setup_terminal_keymaps(bufnr)
-  vim.keymap.set(
-    "t",
-    "<Esc>",
-    [[<C-\><C-n>]],
-    { buffer = bufnr, silent = true, desc = "[gitsuite] Exit terminal mode" }
-  )
+  local leave = require("gitsuite.config").get().lazygit.map_esc
+  vim.keymap.set("t", "<Esc>", leave and [[<C-\><C-n>]] or "<Esc>", {
+    buffer = bufnr,
+    nowait = true,
+    silent = true,
+    desc = leave and "[gitsuite] Exit terminal mode" or "[gitsuite] <Esc> for lazygit",
+  })
   vim.keymap.set(
     "n",
     "q",

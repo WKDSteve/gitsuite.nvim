@@ -47,6 +47,19 @@ route is neither offered in `:Git ui <Tab>` nor run (`:Git ui lazygit` says how 
 created. `:Git ui panel`, `:Git ui log` and `:Git ui diffview` are gitsuite's own and need no switch.
 Switching one on still needs what it launches: the `lazygit` executable, the neogit plugin.
 
+## `lazygit`
+
+```lua
+lazygit = {
+  map_esc = false,  -- true: <Esc> leaves terminal mode instead of reaching lazygit
+},
+```
+
+In lazygit `<Esc>` means "back", so by default it goes to lazygit, also when another plugin maps `<Esc>`
+in terminal mode. With `map_esc = true` it leaves terminal mode; lazygit then gets no key until you press
+`i`, and `q` hides (terminal.nvim) or closes the window. `<C-\><C-n>` leaves terminal mode with either
+setting. A change applies to the next lazygit that is started, not to one that is still running.
+
 ## `commands`
 
 ```lua

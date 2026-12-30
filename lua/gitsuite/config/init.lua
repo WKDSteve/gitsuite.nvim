@@ -227,6 +227,9 @@ local KNOWN = {
     lazygit = { ok = is_boolean, expect = "a boolean" },
     neogit = { ok = is_boolean, expect = "a boolean" },
   },
+  lazygit = {
+    map_esc = { ok = is_boolean, expect = "a boolean" },
+  },
   commands = {
     git = { ok = is_string, expect = "a non-empty string" },
   },

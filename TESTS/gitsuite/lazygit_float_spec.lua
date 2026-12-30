@@ -67,6 +67,42 @@ describe("gitsuite.features.ui.lazygit own float", function()
     vim.api.nvim_buf_delete(calls.bufnr, { force = true })
   end)
 
+  it(
+    "gives <Esc> to lazygit, past a global terminal-mode map, unless map_esc asks for it",
+    function()
+      local config = require("gitsuite.config")
+      local esc = {}
+      libterm.spawn = function(opts)
+        local bufnr = vim.api.nvim_create_buf(false, true)
+        opts.on_open(bufnr, 0, 1)
+        esc[#esc + 1] = vim.api.nvim_buf_call(bufnr, function()
+          return vim.fn.maparg("<Esc>", "t", false, true)
+        end)
+        vim.api.nvim_buf_delete(bufnr, { force = true })
+        return { bufnr = bufnr, winid = 0, job = 1 }
+      end
+      vim.keymap.set("t", "<Esc>", [[<C-\><C-n>]])
+      local ok, err = pcall(function()
+        for _, opts in ipairs({ {}, { lazygit = { map_esc = true } } }) do
+          config.setup(opts)
+          lazygit.open()
+          assert(vim.wait(10000, require("gitsuite.util.gitq").idle), "git did not answer")
+        end
+      end)
+      vim.keymap.del("t", "<Esc>")
+      config.setup({})
+      assert(ok, err)
+
+      assert.equals(2, #esc)
+      for _, map in ipairs(esc) do
+        assert.equals(1, map.buffer)
+        assert.equals(1, map.noremap)
+      end
+      assert.equals("<Esc>", esc[1].rhs)
+      assert.equals([[<C-\><C-N>]], (esc[2].rhs:upper()))
+    end
+  )
+
   it("starts lazygit without the variables of the git command that started Neovim", function()
     -- What the editor of `git commit -a` inherits (lib.nvim.git.session_env lists them).
     local session = {
