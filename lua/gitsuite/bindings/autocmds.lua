@@ -82,6 +82,14 @@ function M.register(cfg)
       M.attach_conflict(args.buf)
     end,
   })
+  vim.api.nvim_create_autocmd("ColorScheme", {
+    group = group,
+    desc = "[gitsuite] Re-define the conflict colours, which a colorscheme clears",
+    callback = function()
+      local highlights = package.loaded["gitsuite.features.conflict.highlights"]
+      if highlights then highlights.on_colorscheme() end
+    end,
+  })
 end
 
 ---Highlights the conflict regions of `bufnr` and, when it has any, binds the conflict keys on it
