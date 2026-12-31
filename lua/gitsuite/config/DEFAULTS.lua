@@ -24,6 +24,17 @@ local DEFAULTS = {
     lazygit = false,
     neogit = false,
   },
+  -- The colours of a merge conflict in a buffer.
+  conflict = {
+    colors = {
+      -- The hue of each side: "auto" picks one that is clear on the colorscheme's background, else a
+      -- name ("green", "blue", "violet", "magenta", "amber") or a colour "#rrggbb".
+      ours = "auto",
+      theirs = "auto",
+      -- How much of the hue is mixed into the background: "auto", or a number from 0.05 to 1.
+      strength = "auto",
+    },
+  },
   -- The window of `:Git ui lazygit`.
   lazygit = {
     -- Who gets `<Esc>` in it: false = lazygit, where it means "back"; true = Neovim, which leaves

@@ -64,6 +64,24 @@ describe("gitsuite.config", function()
     end
   end)
 
+  it(
+    "conflict.colors: auto by default, names, #rrggbb and a strength; anything else is dropped",
+    function()
+      local auto = { ours = "auto", theirs = "auto", strength = "auto" }
+      assert.same(auto, config.get().conflict.colors)
+      config.setup({ conflict = { colors = { ours = "blue", theirs = "#FFaa00", strength = 0.3 } } })
+      assert.same(
+        { ours = "blue", theirs = "#FFaa00", strength = 0.3 },
+        config.get().conflict.colors
+      )
+      assert.same({}, config.issues())
+      config.setup({ conflict = { colors = { ours = "bleu", theirs = 5, strength = 2 } } })
+      assert.same(auto, config.get().conflict.colors)
+      assert.equals(3, #config.issues())
+      assert.truthy(table.concat(config.issues(), " "):find("conflict.colors.ours", 1, true))
+    end
+  )
+
   it("drops an unknown top-level key and records it in issues() (ERR-50)", function()
     config.setup({ not_a_real_key = true })
     local issues = config.issues()
