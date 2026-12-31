@@ -380,6 +380,10 @@ plugins = {
   max_age_days = 365,    -- older stored reports are dropped (the newest never is)
   seen_ttl_days = 180,   -- the report tab's seen marks (m/M) are kept this many days
   ascii = false,         -- the report tab's glyphs as ^ v x @ * (the words stay)
+  preview = {            -- the report tab's preview of a commit
+    share = "auto",      -- "auto", or the share of the tab it takes: 0.2 to 0.8
+    beside_from = 140,   -- beside the list from this many columns on, else below it
+  },
   after_sync = "off",    -- after :Lazy sync: "off" | "toast" | "open"
   summarize = false,     -- function(input, done) for an AI summary of one plugin; see integrations.md
   summarize_key = "gS",  -- the key in the report buffer that asks for it
@@ -434,6 +438,13 @@ report is always kept. The report store is **per machine** (clones, reflogs and
 the lock file are machine-local); a store written on another host is kept
 aside, not used. An unknown key or a wrong-typed value is dropped with a
 warning, like everywhere else.
+
+`preview` places the report tab's preview. With `share = "auto"` it takes 55 %
+of the tab; beside the list it takes less when the rows of the overview need the
+room (a commit count or `unseen` is not cut off), but never fewer than 50 columns
+for that. A number from 0.2 to 0.8 is a fixed share, beside the list and below it.
+`beside_from` (1–100000) is the number of columns from which on the preview is
+beside the list; a large value keeps it below, always.
 
 `after_sync` is the optional `:Lazy sync` hook. `"off"` (default) registers
 nothing: a report is built only when you ask for one. `"toast"` builds and

@@ -115,6 +115,82 @@ describe("gitsuite.features.plugins.report_ui window", function()
     assert.is_true(pp[1] > lp[1], "below")
   end)
 
+  local function list_width()
+    return vim.api.nvim_win_get_width(S().list_win)
+  end
+
+  local function preview_width()
+    return vim.api.nvim_win_get_width(S().preview_win)
+  end
+
+  ---Every row of a readable plugin is whole in the list.
+  local function assert_rows_fit()
+    local seen = 0
+    for i, l in ipairs(lines(S().list_buf)) do
+      local it = S().rendered.items[i]
+      if it.kind == "plugin" and it.name ~= "broken.nvim" then
+        seen = seen + 1
+        assert.is_true(vim.fn.strdisplaywidth(l) <= list_width(), l)
+      end
+    end
+    assert.equals(4, seen)
+  end
+
+  it("beside the preview the list is as wide as the rows of the overview", function()
+    vim.o.columns = 200
+    -- a reason of git's own is no row to make room for
+    report.plugins[4].reason = string.rep("reason ", 30)
+    ui.open(report)
+    assert_rows_fit()
+    assert.equals(110, preview_width(), "short rows: 55 %")
+
+    -- another report in the open tab is laid out for its own rows
+    local other = vim.deepcopy(report)
+    other.id = "r-long"
+    other.plugins[1].name = "telescope-" .. string.rep("x", 30) .. ".nvim"
+    ui.open(other)
+    assert_rows_fit()
+    local width = list_width()
+    assert.is_true(preview_width() >= 50 and preview_width() < 110)
+
+    -- a plugin's detail keeps the width, and so does a preview opened there
+    press("<CR>")
+    assert.equals("detail", S().model.view.kind)
+    assert.equals(width, list_width())
+    press("p")
+    press("p")
+    assert.equals(width, list_width())
+  end)
+
+  it("a very long row leaves the preview 50 columns", function()
+    vim.o.columns = 160
+    report.plugins[1].name = string.rep("x", 150)
+    ui.open(report)
+    assert.equals(50, preview_width())
+  end)
+
+  it("plugins.preview sets the share and from how many columns on it is beside", function()
+    local config = require("gitsuite.config")
+    config.setup({ plugins = { preview = { share = 0.3, beside_from = 170 } } })
+    local ok, err = pcall(function()
+      vim.o.columns = 180
+      ui.open(report)
+      assert.equals(54, preview_width())
+      window.reset()
+      pcall(vim.cmd, "silent! tabonly")
+
+      vim.o.columns = 160
+      ui.open(report)
+      local win = vim.api.nvim_win_get_position(S().preview_win)
+      assert.equals(0, win[2], "below")
+      assert.is_true(
+        vim.api.nvim_win_get_height(S().preview_win) < vim.api.nvim_win_get_height(S().list_win)
+      )
+    end)
+    config.setup({})
+    assert.is_true(ok, err)
+  end)
+
   it("D, <CR>, <BS> and s change the view and keep the cursor on its key", function()
     ui.open(report)
     goto_key({ name = "mason.nvim" })

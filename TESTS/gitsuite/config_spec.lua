@@ -82,6 +82,17 @@ describe("gitsuite.config", function()
     end
   )
 
+  it("plugins.preview: auto beside from 140 columns by default, a share, a width", function()
+    local default = { share = "auto", beside_from = 140 }
+    assert.same(default, config.get().plugins.preview)
+    config.setup({ plugins = { preview = { share = 0.4, beside_from = 200 } } })
+    assert.same({ share = 0.4, beside_from = 200 }, config.get().plugins.preview)
+    assert.same({}, config.issues())
+    config.setup({ plugins = { preview = { share = 0.9, beside_from = 0 } } })
+    assert.same(default, config.get().plugins.preview)
+    assert.equals(2, #config.issues())
+  end)
+
   it("drops an unknown top-level key and records it in issues() (ERR-50)", function()
     config.setup({ not_a_real_key = true })
     local issues = config.issues()

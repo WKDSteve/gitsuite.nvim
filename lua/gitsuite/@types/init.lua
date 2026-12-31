@@ -89,9 +89,15 @@
 ---@field keep_reports integer Stored reports (newest first).
 ---@field seen_ttl_days integer Days a seen mark of the report tab is kept.
 ---@field ascii boolean The report tab's glyphs in plain ASCII.
+---@field preview GitSuite.Config.PluginsPreview  The report tab's preview.
 ---@field max_age_days integer Stored reports older than this are dropped.
 ---@field after_sync "off"|"toast"|"open"  After `:Lazy sync`: nothing (default), a toast with the `updated` report's summary, or the toast plus the report.
 ---@field breaking GitSuite.Config.PluginsBreaking  The breaking-change heuristic of the report.
+
+--- `plugins.preview`: where the report tab's preview is and how much of the tab it takes.
+---@class GitSuite.Config.PluginsPreview
+---@field share "auto"|number  Share of the tab, 0.2 to 0.8; "auto" leaves the list room for its rows.
+---@field beside_from integer  Beside the list from this many columns on, below it otherwise.
 
 --- `plugins.breaking`: how the report flags commits that may break the setup.
 ---@class GitSuite.Config.PluginsBreaking

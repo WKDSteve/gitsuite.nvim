@@ -184,6 +184,14 @@ local DEFAULTS = {
     -- The report tab draws its state glyphs (↑ ↓ ✗ ↻ •) in plain ASCII
     -- (^ v x @ *) for a terminal or font without them; the words stay.
     ascii = false,
+    -- The report tab's preview of the commit under the cursor.
+    preview = {
+      -- The share of the tab it takes, 0.2 to 0.8. "auto" = 0.55, and beside the
+      -- list less where the list needs the room to show its rows whole.
+      share = "auto",
+      -- From this many columns on it is beside the list, below it otherwise.
+      beside_from = 140,
+    },
     -- After `:Lazy sync` (`User LazySync`): "off" = nothing (no listener at
     -- all); "toast" = build and store the `updated` report, show a corner toast
     -- that never takes focus; "open" = also open the report.
