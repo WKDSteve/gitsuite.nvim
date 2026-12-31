@@ -47,6 +47,31 @@ route is neither offered in `:Git ui <Tab>` nor run (`:Git ui lazygit` says how 
 created. `:Git ui panel`, `:Git ui log` and `:Git ui diffview` are gitsuite's own and need no switch.
 Switching one on still needs what it launches: the `lazygit` executable, the neogit plugin.
 
+## `conflict`
+
+```lua
+conflict = {
+  colors = {
+    ours = "auto",      -- "auto", "green", "blue", "violet", "magenta", "amber" or "#rrggbb"
+    theirs = "auto",    -- the same
+    strength = "auto",  -- "auto", or how much of the colour is mixed into the background (0.05 to 1)
+  },
+},
+```
+
+The colours of a merge conflict in a buffer. There is nothing to set: with `"auto"` gitsuite measures the
+background of your colorscheme and takes two colours that can be told from it, from each other and from the text,
+and does so again when the colorscheme changes. A value you set is used as it is, on every colorscheme; what stays
+`"auto"` is chosen to go with it. For example always blue and amber:
+
+```lua
+opts = { conflict = { colors = { ours = "blue", theirs = "amber" } } },
+```
+
+For full control set the highlight groups themselves, which always win: `GitSuiteConflictOurs`,
+`GitSuiteConflictOursMarker` (the `<<<<<<<` line), `GitSuiteConflictTheirs`, `GitSuiteConflictTheirsMarker`
+(`>>>>>>>`), `GitSuiteConflictBase` and `GitSuiteConflictMarker` (`=======`).
+
 ## `lazygit`
 
 ```lua

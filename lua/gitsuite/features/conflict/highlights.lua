@@ -4,87 +4,86 @@
 --- between them neutral. The Diff* groups are not used: `DiffDelete` on every marker line cut a short conflict into
 --- alternating stripes, and many colorschemes give `DiffChange` hardly any background, so one side had no colour.
 ---
---- The tints are mixed into the background of `Normal`, so they fit a dark and a light colorscheme alike. They are
---- defined on the first refresh and after every `ColorScheme` (which clears them; `bindings/autocmds.lua`), not on every
---- refresh: `nvim_set_hl` forces a full redraw. `default = true` on every group: a user's own highlight always wins.
+--- The hues are chosen for the background of `Normal` (`palette.lua` measures that they can be told apart). That is
+--- looked at whenever a conflict is shown, and the groups are only set when `Normal` changed (or a `ColorScheme`
+--- cleared them, `bindings/autocmds.lua`): `nvim_set_hl` forces a full redraw. `conflict.colors` of the config fixes a
+--- hue or the strength; a user's own highlight of a group always wins.
+
+local palette = require("gitsuite.features.conflict.palette")
 
 local M = {}
 
-local OURS, THEIRS = 0x3FB950, 0xA371F7
+---What `Normal` and the config were when the groups were set; nil before the first conflict.
+---@type string|nil
+local seen
+---The background each group got from here: a group that has another one now is the user's.
+---@type table<string, integer>
+local own = {}
 
----@class GitSuite.Conflict.Tint
----@field hue integer|nil the colour mixed in; nil: the text colour (neutral)
----@field amount number 0..1, how much of it
----@field marker? boolean a marker line: bold, in the plain text colour
----@field cterm { dark: integer, light: integer } for a terminal without 'termguicolors'
-
----@type table<string, GitSuite.Conflict.Tint>
-local TINTS = {
-  GitSuiteConflictOursMarker = {
-    hue = OURS,
-    amount = 0.40,
-    marker = true,
-    cterm = { dark = 28, light = 114 },
-  },
-  GitSuiteConflictOurs = { hue = OURS, amount = 0.18, cterm = { dark = 22, light = 194 } },
-  GitSuiteConflictBase = { amount = 0.07, cterm = { dark = 236, light = 254 } },
-  GitSuiteConflictMarker = { amount = 0.20, marker = true, cterm = { dark = 240, light = 250 } },
-  GitSuiteConflictTheirs = { hue = THEIRS, amount = 0.18, cterm = { dark = 53, light = 225 } },
-  GitSuiteConflictTheirsMarker = {
-    hue = THEIRS,
-    amount = 0.40,
-    marker = true,
-    cterm = { dark = 91, light = 183 },
-  },
-}
-
-local defined = false
-
----@param from integer
----@param to integer
----@param amount number 0 = `from`, 1 = `to`
----@return integer
-local function mix(from, to, amount)
-  local out = 0
-  for _, unit in ipairs({ 0x10000, 0x100, 1 }) do
-    local a, b = math.floor(from / unit) % 0x100, math.floor(to / unit) % 0x100
-    out = out + math.floor(a + (b - a) * amount + 0.5) * unit
-  end
-  return out
+---@return integer bg, integer fg, "dark"|"light" shade
+local function normal()
+  local shade = vim.o.background == "light" and "light" or "dark"
+  local hl = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
+  -- A transparent colorscheme has no background to mix into.
+  return hl.bg or (shade == "light" and 0xFFFFFF or 0x1E1E1E),
+    hl.fg or (shade == "light" and 0x202020 or 0xE0E0E0),
+    shade
 end
 
----(Re)define every group from the current `Normal`.
+---@return string everything the colours are made from
+local function fingerprint()
+  local wish = require("gitsuite.config").get().conflict.colors
+  local bg, fg, shade = normal()
+  return table.concat({ bg, fg, shade, wish.ours, wish.theirs, wish.strength }, " ")
+end
+
+---(Re)define every group for the current `Normal`.
 ---@return nil
 function M.define()
-  local shade = vim.o.background == "light" and "light" or "dark"
-  local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
-  -- A transparent colorscheme has no background to mix into.
-  local bg = normal.bg or (shade == "light" and 0xFFFFFF or 0x1E1E1E)
-  local fg = normal.fg or (shade == "light" and 0x202020 or 0xE0E0E0)
-  for group, tint in pairs(TINTS) do
+  local bg, fg, shade = normal()
+  seen = fingerprint()
+  local choice = palette.choose(bg, fg, require("gitsuite.config").get().conflict.colors)
+
+  ---@param name string
+  ---@param colour integer
+  ---@param cterm integer
+  ---@param marker? boolean a marker line: bold, in a text colour that is readable on it
+  local function set(name, colour, cterm, marker)
+    local group = "GitSuiteConflict" .. name
+    local now = vim.api.nvim_get_hl(0, { name = group })
     vim.api.nvim_set_hl(0, group, {
-      bg = mix(bg, tint.hue or fg, tint.amount),
-      fg = tint.marker and fg or nil,
-      bold = tint.marker,
-      ctermbg = tint.cterm[shade],
-      cterm = tint.marker and { bold = true } or nil,
-      default = true,
+      bg = colour,
+      fg = marker and palette.readable(colour, fg) or nil,
+      bold = marker,
+      ctermbg = cterm,
+      cterm = marker and { bold = true } or nil,
+      -- `default` leaves a group alone that is set: right for the user's, wrong for the one from the last background.
+      default = not (own[group] and now.bg == own[group]),
     })
+    own[group] = colour
   end
+
+  for side, hue in pairs({ Ours = choice.ours, Theirs = choice.theirs }) do
+    local colour = palette.hue(hue) --[[@as GitSuite.Conflict.Hue]]
+    set(side, palette.mix(bg, colour.rgb, choice.amount), colour.cterm[shade][1])
+    local strong =
+      palette.mix(bg, colour.rgb, math.min(2.2 * choice.amount, math.max(0.6, choice.amount)))
+    set(side .. "Marker", strong, colour.cterm[shade][2], true)
+  end
+  set("Base", palette.mix(bg, fg, 0.07), shade == "light" and 254 or 236)
+  set("Marker", palette.mix(bg, fg, 0.20), shade == "light" and 250 or 240, true)
 end
 
----Define the groups once.
+---Before a conflict is drawn: define the groups, unless they are there for the `Normal` and config of now.
 ---@return nil
 function M.setup()
-  if defined then return end
-  defined = true
-  M.define()
+  if seen ~= fingerprint() then M.define() end
 end
 
 ---After a `ColorScheme`: the groups are gone or belong to the old one. Nothing before the first conflict.
 ---@return nil
 function M.on_colorscheme()
-  if defined then M.define() end
+  if seen then M.define() end
 end
 
 return M

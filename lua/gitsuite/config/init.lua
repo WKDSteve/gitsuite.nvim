@@ -16,6 +16,9 @@ DEFAULTS.dashboard.base_dir = require("lib.nvim.system.env").get().repo_base
 
 local M = {}
 
+local CONFLICT_COLOUR =
+  '"auto", "green", "blue", "violet", "magenta", "amber" or a colour "#rrggbb"'
+
 ---@internal
 ---@param v any
 ---@return boolean
@@ -202,6 +205,13 @@ local function is_keys(v)
   return v == false or type(v) == "table"
 end
 
+---`conflict.colors.ours|theirs`: "auto", the name of a hue, or "#rrggbb".
+---@param v any
+---@return boolean
+local function is_conflict_colour(v)
+  return v == "auto" or require("gitsuite.features.conflict.palette").hue(v) ~= nil
+end
+
 ---Schema for `setup()`'s top-level and one-level-nested keys (ERR-50/ERR-22):
 ---an unknown key or a value that fails its check is dropped before the merge
 ---so the built-in default underneath actually applies, instead of silently
@@ -226,6 +236,18 @@ local KNOWN = {
   launchers = {
     lazygit = { ok = is_boolean, expect = "a boolean" },
     neogit = { ok = is_boolean, expect = "a boolean" },
+  },
+  conflict = {
+    colors = {
+      ours = { ok = is_conflict_colour, expect = CONFLICT_COLOUR },
+      theirs = { ok = is_conflict_colour, expect = CONFLICT_COLOUR },
+      strength = {
+        ok = function(v)
+          return v == "auto" or (type(v) == "number" and v >= 0.05 and v <= 1)
+        end,
+        expect = '"auto" or a number from 0.05 to 1',
+      },
+    },
   },
   lazygit = {
     map_esc = { ok = is_boolean, expect = "a boolean" },

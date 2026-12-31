@@ -16,6 +16,14 @@
 ---@field lazygit boolean  Opt-in, default false: `:Git ui lazygit` and its key `keymaps.ui_lazygit`.
 ---@field neogit  boolean  Opt-in, default false: `:Git ui neogit`.
 
+---@class GitSuite.Config.Conflict
+---@field colors GitSuite.Config.Conflict.Colors
+
+---@class GitSuite.Config.Conflict.Colors
+---@field ours? string  Hue of our side: "auto" (default, chosen for the colorscheme's background), "green", "blue", "violet", "magenta", "amber" or "#rrggbb".
+---@field theirs? string  Hue of the other side, the same values.
+---@field strength? "auto"|number  How much of the hue is mixed into the background, 0.05 to 1.
+
 ---@class GitSuite.Config.Commands
 ---@field git string  Name of the compound user command (default "Git").
 
@@ -106,6 +114,7 @@
 ---@class GitSuite.Config
 ---@field features GitSuite.Config.Features
 ---@field launchers GitSuite.Config.Launchers
+---@field conflict GitSuite.Config.Conflict
 ---@field lazygit  GitSuite.Config.Lazygit
 ---@field commands GitSuite.Config.Commands
 ---@field keymaps  GitSuite.Config.Keymaps
@@ -120,6 +129,7 @@
 ---@class GitSuite.Opts
 ---@field features? table
 ---@field launchers? table
+---@field conflict? table
 ---@field lazygit? table
 ---@field commands? table
 ---@field keymaps?  table
