@@ -294,6 +294,27 @@ function M.render_overview(m, opts)
   return r
 end
 
+---How wide the list must be to show every plugin row of the overview whole,
+---whatever view `m` is in. A row that says why a clone could not be read is
+---left out: its reason may be a sentence of git's.
+---@param m GitSuite.ReportUi.Model
+---@return integer
+function M.overview_width(m)
+  local status = {}
+  for _, e in ipairs(model.entries(m)) do
+    status[e.name] = e.status
+  end
+  local rendered = M.render(model.show(m, { kind = "overview" }))
+  local width = 0
+  for i, line in ipairs(rendered.lines) do
+    local it = rendered.items[i]
+    if it.kind == "plugin" and status[it.name] ~= "error" and status[it.name] ~= "no_git" then
+      width = math.max(width, vim.fn.strdisplaywidth(line))
+    end
+  end
+  return width
+end
+
 ---One commit row: seen glyph, short SHA, subject; `with_name` puts the
 ---plugin's name in front (the digest is flat over all plugins).
 ---@param m GitSuite.ReportUi.Model

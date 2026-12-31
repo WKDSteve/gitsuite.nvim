@@ -8,7 +8,7 @@
 ---   * `winfixbuf` on both windows: `:bnext` or a picker cannot swap another
 ---     buffer into them. The tab never swaps its own buffers either; only
 ---     `close` in the last tab hands the window back (and unfixes it first).
----   * Preview to the right from `WIDE` columns on, below otherwise; it follows
+---   * Preview to the right from `plugins.preview.beside_from` columns on, below otherwise; it follows
 ---     the cursor. Closing the list closes the preview; closing only the preview
 ---     turns it off until `p`.
 ---
@@ -22,11 +22,12 @@ local render = require("gitsuite.features.plugins.report_ui.render")
 
 local M = {}
 
----From this many editor columns on the preview is to the right of the list.
-M.WIDE = 140
-
----Share of the tab the preview takes.
+---Share of the tab the preview takes with `plugins.preview.share = "auto"`.
 local PREVIEW_SHARE = 0.55
+
+---Beside the list, "auto" narrows the preview down to this many columns so the
+---rows of the overview fit into the list.
+local PREVIEW_MIN = 50
 
 M.LIST_NAME = "gitsuite://plugins/report"
 M.PREVIEW_NAME = "gitsuite://plugins/preview"
@@ -254,15 +255,39 @@ end
 
 local WINBAR = "%!v:lua.require'gitsuite.features.plugins.report_ui.window'.legend()"
 
+---The preview's width beside the list, out of the `total` columns of both. The
+---overview decides in every view, so nothing jumps between a plugin and the list.
+---@param total integer
+---@return integer
+local function preview_width(total)
+  local share = require("gitsuite.config").get().plugins.preview.share
+  if type(share) == "number" then return math.floor(total * share) end
+  local width = math.floor(total * PREVIEW_SHARE)
+  -- one column for the line between the windows, one of air after the longest row
+  local left = total - render.overview_width(S.model) - 2
+  return math.min(width, math.max(left, PREVIEW_MIN))
+end
+
+---Lay the open preview out again for the rows of another report.
+local function refit_preview()
+  if not valid_win(S.preview_win) or not valid_win(S.list_win) then return end
+  local api = vim.api
+  if api.nvim_win_get_position(S.preview_win)[2] == 0 then return end -- below the list
+  local total = api.nvim_win_get_width(S.list_win) + 1 + api.nvim_win_get_width(S.preview_win)
+  api.nvim_win_set_width(S.preview_win, preview_width(total))
+end
+
 ---Open the preview window next to the list, right or below by the width.
 local function open_preview()
   if valid_win(S.preview_win) or not valid_win(S.list_win) then return end
-  local wide = vim.o.columns >= M.WIDE
+  local opts = require("gitsuite.config").get().plugins.preview
+  local wide = vim.o.columns >= opts.beside_from
   local cfg = { split = wide and "right" or "below", win = S.list_win }
   if wide then
-    cfg.width = math.floor(vim.api.nvim_win_get_width(S.list_win) * PREVIEW_SHARE)
+    cfg.width = preview_width(vim.api.nvim_win_get_width(S.list_win))
   else
-    cfg.height = math.floor(vim.api.nvim_win_get_height(S.list_win) * PREVIEW_SHARE)
+    local share = type(opts.share) == "number" and opts.share or PREVIEW_SHARE
+    cfg.height = math.floor(vim.api.nvim_win_get_height(S.list_win) * share)
   end
   local ok, win = pcall(vim.api.nvim_open_win, S.preview_buf, false, cfg)
   if not ok then return end
@@ -950,6 +975,8 @@ function M.open(m, place)
     end
     furnish()
   end
+  -- A tab that was open already was laid out for the report before this one.
+  if not same_report then refit_preview() end
   M.redraw(S.cursor)
 end
 
