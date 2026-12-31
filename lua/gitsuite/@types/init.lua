@@ -165,6 +165,7 @@
 ---@field branch? string
 ---@field tag? string
 ---@field commit? string
+---@field ref? string       A branch, a tag or a commit hash: `vim.pack` does not say which (looked up in its order).
 ---@field version? string|boolean|table  A version range string (`"1.*"`), `false`, or a `vim.VersionRange`.
 ---@field pin boolean
 

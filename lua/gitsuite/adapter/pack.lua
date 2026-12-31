@@ -49,8 +49,9 @@ local function entries()
           name = name,
           dir = dir,
           src = type(info) == "table" and type(info.src) == "string" and info.src or nil,
-          -- A branch or tag is stored quoted ('main'); anything else is a
-          -- serialised version range ("1.0.0 - 2.0.0"), which is not a ref name.
+          -- A branch, tag or commit hash is stored quoted ('main'), without
+          -- saying which of them it is; anything else is a serialised version
+          -- range ("1.0.0 - 2.0.0"), which is not a ref name.
           version = version and version:match("^'(.*)'$") or nil,
           range = version and not version:match("^'.*'$") and version or nil,
         }
@@ -82,7 +83,7 @@ function M.list(_opts)
       url = plugin.src,
       managed_by = "pack",
       is_local = false,
-      spec = { branch = plugin.version, version = plugin.range, pin = false },
+      spec = { ref = plugin.version, version = plugin.range, pin = false },
     }
   end
   table.sort(refs, function(a, b)

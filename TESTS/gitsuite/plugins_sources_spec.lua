@@ -219,9 +219,9 @@ describe("gitsuite plugin sources", function()
         local refs = assert(pack.list())
         assert.equals(2, #refs, "only plugins that are on disk")
         assert.equals("x.nvim", refs[1].name)
-        assert.equals("main", refs[1].spec.branch)
+        assert.equals("main", refs[1].spec.ref)
         assert.equals("https://github.com/o/x.nvim", refs[1].url)
-        assert.is_nil(refs[2].spec.branch)
+        assert.is_nil(refs[2].spec.ref)
         assert.equals("pack", refs[1].managed_by)
         assert.equals(
           vim.fs.normalize(data .. "/site/pack/core/opt/x.nvim"),
@@ -235,6 +235,47 @@ describe("gitsuite plugin sources", function()
       if vim.pack then vim.pack.get = original_get end
       assert(ok, err)
       assert.equals(0, calls, "vim.pack.get synchronises the lockfile and must not be called")
+    end)
+
+    it("a version may be a branch, a tag or a commit hash", function()
+      local config, data, restore = fake_stdpath()
+      local ok, err = pcall(function()
+        local tip, tagged, hash = ("f"):rep(40), ("1"):rep(40), ("c"):rep(40)
+        local cases = {
+          { version = "main", tier = "branch", rev = tip },
+          { version = "v1.0.0", tier = "tag", rev = "refs/tags/v1.0.0^{commit}", sha = tagged },
+          -- a branch wins over a tag of the same name, as in vim.pack
+          { version = "both", tier = "branch", rev = tip },
+          { version = hash, tier = "commit", rev = hash },
+          { version = hash:sub(1, 7), tier = "commit", rev = hash:sub(1, 7) },
+          { version = "gone", tier = "unknown" },
+          { version = "../../x", tier = "unknown" },
+        }
+        local plugins = {}
+        for i, case in ipairs(cases) do
+          local name = ("p%d"):format(i)
+          plugins[name] = { rev = "abc", version = "'" .. case.version .. "'" }
+          local git = data .. "/site/pack/core/opt/" .. name .. "/.git/"
+          F.write(git .. "HEAD", ("a"):rep(40) .. "\n")
+          F.write(git .. "refs/remotes/origin/HEAD", "ref: refs/remotes/origin/main\n")
+          F.write(git .. "refs/remotes/origin/main", tip .. "\n")
+          F.write(git .. "refs/remotes/origin/both", tip .. "\n")
+          F.write(git .. "refs/tags/both", tagged .. "\n")
+          F.write(git .. "refs/tags/v1.0.0", tagged .. "\n")
+        end
+        F.write(config .. "/nvim-pack-lock.json", vim.json.encode({ plugins = plugins }))
+        local target = require("gitsuite.features.plugins.target")
+        for i, ref in ipairs(assert(require("gitsuite.adapter.pack").list())) do
+          local case = cases[i]
+          -- lazy's option says nothing about a plugin of vim.pack that names its version
+          local got = target.resolve(ref, { defaults_version = "*" })
+          assert.equals(case.tier, got.tier, case.version .. ": " .. tostring(got.reason))
+          assert.equals(case.rev, got.rev, case.version)
+          if case.sha then assert.equals(case.sha, got.sha, case.version) end
+        end
+      end)
+      restore()
+      assert(ok, err)
     end)
 
     it("a version range is the plugin's target, not the tip of its default branch", function()

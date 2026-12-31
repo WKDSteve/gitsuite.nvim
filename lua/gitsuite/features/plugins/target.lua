@@ -11,6 +11,9 @@
 ---                    origin has no such ref), `<branch>` being the spec's
 ---                    `branch` or the clone's default branch.
 ---
+--- `vim.pack` names one ref without saying what it is (`ref`); it is looked up as
+--- `vim.pack` does: a branch of origin, else a tag, else a commit hash.
+---
 --- A pinned plugin is not moved at all. When none of this can be decided the
 --- answer is `unknown` with the reason -- never "compare with origin/HEAD":
 --- for a plugin on a tag range that compares against a branch lazy will never
@@ -67,6 +70,20 @@ local function tag_target(dir, tag, tier)
   }
 end
 
+---A commit hash, full or abbreviated, as a target; `nil` when `c` is none.
+---@param c any
+---@return GitSuite.Plugins.TargetResolution|nil
+local function commit_target(c)
+  if type(c) ~= "string" or #c < 7 or #c > 64 or not c:match("^%x+$") then return nil end
+  return {
+    tier = "commit",
+    rev = c,
+    sha = gitfs.valid_sha(c) and c or nil,
+    certain = gitfs.valid_sha(c),
+    label = c:sub(1, 8),
+  }
+end
+
 ---@param ref GitSuite.Plugins.Ref
 ---@param opts? GitSuite.Plugins.TargetOpts
 ---@return GitSuite.Plugins.TargetResolution
@@ -104,17 +121,7 @@ function M.resolve(ref, opts)
   if spec.pin then return { tier = "pin", reason = "pinned in the plugin spec" } end
 
   if spec.commit then
-    local c = spec.commit
-    if type(c) ~= "string" or #c < 7 or #c > 64 or not c:match("^%x+$") then
-      return unknown("the spec's commit is not a hash")
-    end
-    return {
-      tier = "commit",
-      rev = c,
-      sha = gitfs.valid_sha(c) and c or nil,
-      certain = gitfs.valid_sha(c),
-      label = c:sub(1, 8),
-    }
+    return commit_target(spec.commit) or unknown("the spec's commit is not a hash")
   end
 
   if spec.tag then
@@ -127,6 +134,20 @@ function M.resolve(ref, opts)
       return unknown(("tag '%s' is not in the clone (not fetched yet)"):format(spec.tag))
     end
     return tag_target(dir, spec.tag, "tag")
+  end
+
+  if spec.ref then
+    local name = spec.ref
+    if not valid_branch(name) then return unknown("the spec's version is not a usable name") end
+    if gitfs.ref(dir, "refs/remotes/origin/" .. name) then return branch_target(name) end
+    -- (a full hash is one whatever the refs are called; for anything else an
+    -- unread ref could be the branch or the tag of that name)
+    local incomplete = not gitfs.valid_sha(name) and gitfs.refs_incomplete(dir)
+    if incomplete then return unknown("too many refs to read without git: " .. incomplete) end
+    if gitfs.ref(dir, "refs/tags/" .. name) then return tag_target(dir, name, "tag") end
+    if gitfs.ref(dir, "refs/heads/" .. name) then return branch_target(name) end
+    return commit_target(name)
+      or unknown(("'%s' is no branch, tag or commit known locally"):format(name))
   end
 
   local version = spec.version

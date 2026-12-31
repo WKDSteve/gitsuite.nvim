@@ -203,7 +203,9 @@ window you asked in and the focus stays where you are.
 - `--mode=pending`: what the **next update would bring** — the installed
   commit against the one lazy.nvim would check out for that plugin: its
   `commit`, `tag`, the highest tag matching its `version` range
-  (`defaults.version` included) or the tip of its branch. A pinned plugin is
+  (`defaults.version` included) or the tip of its branch. For a plugin of
+  `vim.pack` it is what its `version` names: a branch, a tag, a commit hash or
+  the highest tag in a range. A pinned plugin is
   listed as pinned; one whose target cannot be told is listed as such, never
   compared with some other branch. This is the state **as of the last fetch**
   (`:Lazy check` fetches; gitsuite only with `--fetch`) and the report says how
