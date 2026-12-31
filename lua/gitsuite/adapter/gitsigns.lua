@@ -54,6 +54,31 @@ end
 
 ---Whether the last `toggle_inline_diff` switched it on.
 local inline_on = false
+---The number of the last `toggle_inline_diff`: a preview that still waits for an earlier one gives up.
+local inline_turn = 0
+local HUNKS_POLL_MS, HUNKS_WAIT_MS = 20, 3000
+
+---Run `show` as soon as gitsigns has hunks for `bufnr`. It is asked again and again, for a limited time: its event
+---`GitSignsUpdate` does not come in every version when the new hunks equal the old ones.
+---@param gs table gitsigns
+---@param bufnr integer
+---@param show fun()
+---@return nil
+local function with_hunks(gs, bufnr, show)
+  local turn = inline_turn
+  local deadline = vim.uv.now() + HUNKS_WAIT_MS
+  local function try()
+    if turn ~= inline_turn or vim.api.nvim_get_current_buf() ~= bufnr then return end
+    local hunks = type(gs.get_hunks) == "function" and gs.get_hunks(bufnr) or nil
+    -- After the time gitsigns is asked all the same: a buffer with staged hunks only has none here.
+    if not hunks or #hunks > 0 or vim.uv.now() >= deadline then
+      show()
+    else
+      vim.defer_fn(try, HUNKS_POLL_MS)
+    end
+  end
+  try()
+end
 
 ---Toggle inline diff: invert word_diff & linehl, then preview the hunk under
 ---the cursor inline (temporary) -- the old `:ToggleInlineDiff` combo from
@@ -64,15 +89,19 @@ local inline_on = false
 ---keeps it until the cursor moves, and one still waiting for the hunks would
 ---come after the switch.
 ---
----`callback` matters: the toggles drop gitsigns' hunks, so the inline preview
----waits for the next update. A buffer that gets shorter in the meantime makes
----it fail, and without a callback gitsigns raises that as an unhandled error.
+---The toggles drop gitsigns' hunks, and a preview without hunks shows nothing:
+---`with_hunks` waits for the new ones.
+---
+---`callback` matters: the preview comes later than the command. A buffer that
+---gets shorter in the meantime makes it fail, and without a callback gitsigns
+---raises that as an unhandled error.
 ---@param callback? fun(err?: string)
 ---@return nil
 function M.toggle_inline_diff(callback)
   local gs = require("gitsigns")
   gs.toggle_word_diff()
   inline_on = gs.toggle_linehl() ~= false
+  inline_turn = inline_turn + 1
   local bufnr = vim.api.nvim_get_current_buf()
   local function clear_when_off()
     if inline_on or not vim.api.nvim_buf_is_valid(bufnr) then return end
@@ -84,9 +113,11 @@ function M.toggle_inline_diff(callback)
     return
   end
   if type(gs.preview_hunk_inline) == "function" then
-    gs.preview_hunk_inline(function(err)
-      vim.schedule(clear_when_off)
-      if callback then callback(err) end
+    with_hunks(gs, bufnr, function()
+      gs.preview_hunk_inline(function(err)
+        vim.schedule(clear_when_off)
+        if callback then callback(err) end
+      end)
     end)
   else
     gs.preview_hunk()

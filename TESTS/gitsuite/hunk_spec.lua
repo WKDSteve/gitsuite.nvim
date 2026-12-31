@@ -323,6 +323,41 @@ describe("gitsuite.features.hunk", function()
       end, 5))
     end)
 
+    -- gitsigns drops the hunks when linehl is toggled, and its preview shows nothing without them.
+    it("inline() waits for the hunks that the toggle dropped", function()
+      local on, hunks, previews = false, {}, 0
+      package.loaded["gitsigns"] = {
+        toggle_word_diff = function() end,
+        toggle_linehl = function()
+          on, hunks = not on, {}
+          return on
+        end,
+        get_hunks = function()
+          return hunks
+        end,
+        preview_hunk_inline = function()
+          if #hunks > 0 then previews = previews + 1 end
+        end,
+      }
+      local function shown(n, ms)
+        return vim.wait(ms, function()
+          return previews == n
+        end, 5)
+      end
+
+      hunk.inline()
+      assert.equals(0, previews, "no hunks yet")
+      hunks = { {} }
+      assert.is_true(shown(1, 2000))
+      assert.is_false(shown(2, 100), "once only")
+
+      hunk.inline() -- off
+      hunk.inline() -- on, waits
+      hunk.inline() -- off before the hunks came
+      hunks = { {} }
+      assert.is_false(shown(2, 100), "switched off while it waited")
+    end)
+
     -- Without a callback gitsigns raises the error of its async task: a traceback on the screen and a
     -- hit-enter prompt, whenever the buffer got shorter while the preview waited for the hunks.
     it("inline() reports a preview that failed late as one short line", function()
