@@ -24,6 +24,7 @@ describe("gitsuite.features.conflict", function()
   end
 
   before_each(function()
+    package.loaded["gitsuite.features.conflict.highlights"] = nil
     package.loaded["gitsuite.features.conflict"] = nil
     conflict = require("gitsuite.features.conflict")
     bufnr = vim.api.nvim_create_buf(false, true)
@@ -32,6 +33,160 @@ describe("gitsuite.features.conflict", function()
 
   after_each(function()
     pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
+  end)
+
+  describe("the colours of a region", function()
+    local NS = vim.api.nvim_create_namespace("gitsuite_conflict")
+    local lines = {
+      "a",
+      "<<<<<<< HEAD",
+      "ours",
+      "||||||| base",
+      "old",
+      "=======",
+      "theirs",
+      ">>>>>>> topic",
+      "b",
+    }
+
+    ---The highlighted rows (0-indexed) with their mark details, without the marks that conceal or fill the line.
+    local function rows()
+      local out = {}
+      for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, { details = true })) do
+        if mark[4].hl_group and not mark[4].conceal then out[mark[2]] = mark[4] end
+      end
+      return out
+    end
+
+    local function bg(group)
+      return vim.api.nvim_get_hl(0, { name = group, link = false }).bg
+    end
+
+    it(
+      "each side is one block: its marker line belongs to it, only the middle is neutral",
+      function()
+        set_lines(lines)
+        conflict.refresh(bufnr)
+        local groups = {}
+        for row, mark in pairs(rows()) do
+          groups[row] = mark.hl_group
+        end
+        assert.same({
+          [1] = "GitSuiteConflictOursMarker",
+          [2] = "GitSuiteConflictOurs",
+          [3] = "GitSuiteConflictMarker",
+          [4] = "GitSuiteConflictBase",
+          [5] = "GitSuiteConflictMarker",
+          [6] = "GitSuiteConflictTheirs",
+          [7] = "GitSuiteConflictTheirsMarker",
+        }, groups)
+      end
+    )
+
+    it(
+      "every group has a background of its own, also after :hi clear and another colorscheme",
+      function()
+        local before = vim.g.colors_name
+        require("gitsuite.bindings.autocmds").register({ features = { conflict = true } })
+        set_lines(lines)
+        conflict.refresh(bufnr)
+        for _, scheme in ipairs({ "default", "habamax", "morning" }) do
+          vim.cmd.colorscheme(scheme)
+          local seen =
+            { [vim.api.nvim_get_hl(0, { name = "Normal", link = false }).bg or -1] = "Normal" }
+          for _, name in ipairs({ "OursMarker", "Ours", "Base", "Marker", "Theirs", "TheirsMarker" }) do
+            local colour = bg("GitSuiteConflict" .. name)
+            assert.is_number(colour, scheme .. ": " .. name)
+            assert.is_nil(seen[colour], scheme .. ": " .. name)
+            seen[colour] = name
+          end
+        end
+        vim.o.background = "dark"
+        vim.cmd.colorscheme(before or "default")
+        vim.api.nvim_del_augroup_by_name("gitsuite_conflict_scan")
+        vim.api.nvim_del_augroup_by_name("gitsuite_repo_cloned")
+      end
+    )
+
+    it("a highlight of the user wins", function()
+      vim.api.nvim_set_hl(0, "GitSuiteConflictOurs", { bg = 0x123456 })
+      require("gitsuite.features.conflict.highlights").define()
+      local got = bg("GitSuiteConflictOurs")
+      vim.api.nvim_set_hl(0, "GitSuiteConflictOurs", {})
+      vim.cmd("highlight clear GitSuiteConflictOurs")
+      require("gitsuite.features.conflict.highlights").define()
+      assert.equals(0x123456, got)
+    end)
+
+    it(
+      "stays above what another plugin draws, and keeps >>>>>>> readable under 'conceallevel'",
+      function()
+        -- Drawn in a Neovim of its own, so 'termguicolors' and the colour log do not reach other specs.
+        local script = vim.fn.tempname() .. ".lua"
+        vim.fn.writefile(
+          vim.split(
+            [[
+vim.o.termguicolors = true
+vim.o.rtp = vim.env.GITSUITE_SPEC_RTP
+vim.api.nvim_buf_set_lines(0, 0, -1, false,
+  { "a", "<<<<<<< HEAD", "ours", "||||||| base", "old", "=======", "theirs", ">>>>>>> topic", "b" })
+require("gitsuite.features.conflict").refresh(0)
+-- What a Markdown renderer does to a heading (a bar over the whole line) and a quote, drawn after the conflict.
+local other = vim.api.nvim_create_namespace("renderer")
+for row = 1, 7 do
+  vim.api.nvim_buf_set_extmark(0, other, row, 0, { line_hl_group = "DiffAdd" })
+  vim.api.nvim_buf_set_extmark(0, other, row, 0, { end_col = 2, hl_group = "DiffAdd" })
+end
+for col = 0, 6 do
+  vim.api.nvim_buf_set_extmark(0, other, 7, col, { end_col = col + 1, conceal = "|" })
+end
+vim.wo.conceallevel = 2
+vim.api.nvim__inspect_cell(1, 0, 0) -- the first call starts the colour log and empties the table: draw after it
+vim.cmd("redraw!")
+local out = { shown = "", want = {}, got = {} }
+for col = 1, 7 do out.shown = out.shown .. vim.fn.screenstring(8, col) end
+local names = { "OursMarker", "Ours", "Marker", "Base", "Marker", "Theirs", "TheirsMarker" }
+local cells = {}
+for i = 1, #names do
+  for _, col in ipairs({ 0, 3, 40 }) do
+    cells[#cells + 1] = (vim.api.nvim__inspect_cell(1, i, col)[2] or {}).background or -1
+  end
+end
+out.got = cells
+for _, name in ipairs(names) do
+  local want = vim.api.nvim_get_hl(0, { name = "GitSuiteConflict" .. name, link = false }).bg
+  vim.list_extend(out.want, { want, want, want })
+end
+io.stdout:write(vim.json.encode(out))
+vim.cmd("qa!")
+]],
+            "\n"
+          ),
+          script
+        )
+        local run = vim
+          .system({
+            vim.v.progpath,
+            "--clean",
+            "-n",
+            "--headless",
+            "-c",
+            ("lua local ok, err = pcall(dofile, %q) if not ok then io.stderr:write(err) vim.cmd('cquit') end"):format(
+              vim.fs.normalize(script)
+            ),
+          }, {
+            text = true,
+            timeout = 10000,
+            env = { GITSUITE_SPEC_RTP = vim.o.runtimepath },
+          })
+          :wait()
+        vim.fn.delete(script)
+        local ok, out = pcall(vim.json.decode, run.stdout)
+        assert.is_true(ok, (run.stdout or "") .. (run.stderr or ""))
+        assert.equals(">>>>>>>", out.shown)
+        assert.same(out.want, out.got)
+      end
+    )
   end)
 
   describe("fenced-block filtering (color_my_ascii.nvim, optional)", function()
@@ -189,8 +344,8 @@ describe("gitsuite.features.conflict", function()
       local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
       local rows = {}
       for _, mark in ipairs(marks) do
-        rows[#rows + 1] = mark[2]
-        assert.equals("GitSuiteConflictMarker", mark[4].hl_group)
+        if mark[4].hl_group and not mark[4].conceal then rows[#rows + 1] = mark[2] end
+        assert.equals("GitSuiteConflictMarker", mark[4].hl_group or mark[4].line_hl_group)
       end
       table.sort(rows)
       assert.same(
@@ -367,7 +522,9 @@ describe("gitsuite.features.conflict", function()
     set_lines({ "<<<<<<< HEAD", "ours", "=======", "theirs", ">>>>>>> branch" })
     conflict.refresh(bufnr)
     local ns = vim.api.nvim_create_namespace("gitsuite_conflict")
-    local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})
+    local marks = vim.tbl_filter(function(mark)
+      return mark[4].hl_group and not mark[4].conceal -- not the line fill, not the concealed characters
+    end, vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true }))
     -- start marker, ours, sep marker, theirs, end marker = 5
     assert.equals(5, #marks)
   end)

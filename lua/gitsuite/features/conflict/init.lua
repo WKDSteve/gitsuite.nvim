@@ -17,6 +17,10 @@ local M = {}
 
 local NS = vim.api.nvim_create_namespace("gitsuite_conflict")
 
+-- Above the default of an extmark (4096): in Markdown the text over `=======` reads as a heading and `>>>>>>>` as a
+-- quote, and a plugin that draws those would otherwise paint over the conflict.
+local PRIORITY = 5000
+
 ---@internal
 --- Drop marker-shaped regions that sit entirely inside a fenced code block
 --- (color_my_ascii.nvim, optional): a fence showing conflict markers as a
@@ -65,7 +69,38 @@ local function highlight_range(bufnr, first, last, hl_group)
     end_row = last + 1,
     hl_group = hl_group,
     hl_eol = true,
+    priority = PRIORITY,
   })
+  -- A `line_hl_group` of another plugin (the bar behind a Markdown heading) lies over every `hl_group`, whatever the
+  -- priority; only another one with a higher priority beats it.
+  for row = first, last do
+    vim.api.nvim_buf_set_extmark(
+      bufnr,
+      NS,
+      row,
+      0,
+      { line_hl_group = hl_group, priority = PRIORITY }
+    )
+  end
+end
+
+---@internal
+--- Highlight one marker line, and keep its seven marker characters readable where a plugin conceals them (the `>` of a
+--- Markdown quote): each is concealed by itself. Without 'conceallevel' this changes nothing.
+---@param bufnr integer
+---@param row integer
+---@param hl_group string
+local function highlight_marker(bufnr, row, hl_group)
+  highlight_range(bufnr, row, row, hl_group)
+  local marker = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1]:match("^>>>>>>>")
+  for col = 0, marker and #marker - 1 or -1 do
+    vim.api.nvim_buf_set_extmark(bufnr, NS, row, col, {
+      end_col = col + 1,
+      conceal = ">",
+      hl_group = hl_group,
+      priority = PRIORITY,
+    })
+  end
 end
 
 ---@internal
@@ -74,23 +109,26 @@ end
 local function apply_highlight(bufnr, regions)
   vim.api.nvim_buf_clear_namespace(bufnr, NS, 0, -1)
   for _, r in ipairs(regions) do
-    highlight_range(bufnr, r.start_line, r.start_line, "GitSuiteConflictMarker")
     if r.ambiguous then
+      highlight_marker(bufnr, r.start_line, "GitSuiteConflictMarker")
       -- No section boundaries are known: mark every line that could be the
       -- separator and leave the text unhighlighted rather than colour it as
       -- "ours"/"theirs" on a guess.
       for _, row in ipairs(r.separators) do
-        highlight_range(bufnr, row, row, "GitSuiteConflictMarker")
+        highlight_marker(bufnr, row, "GitSuiteConflictMarker")
       end
+      highlight_marker(bufnr, r.end_line, "GitSuiteConflictMarker")
     else
+      highlight_marker(bufnr, r.start_line, "GitSuiteConflictOursMarker")
       highlight_range(bufnr, r.ours_first, r.ours_last, "GitSuiteConflictOurs")
       if r.base_first then
+        highlight_marker(bufnr, r.base_first - 1, "GitSuiteConflictMarker")
         highlight_range(bufnr, r.base_first, r.base_last, "GitSuiteConflictBase")
       end
-      highlight_range(bufnr, r.sep_line, r.sep_line, "GitSuiteConflictMarker")
+      highlight_marker(bufnr, r.sep_line, "GitSuiteConflictMarker")
       highlight_range(bufnr, r.theirs_first, r.theirs_last, "GitSuiteConflictTheirs")
+      highlight_marker(bufnr, r.end_line, "GitSuiteConflictTheirsMarker")
     end
-    highlight_range(bufnr, r.end_line, r.end_line, "GitSuiteConflictMarker")
   end
 end
 
