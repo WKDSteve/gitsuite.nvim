@@ -293,7 +293,8 @@ end
 local function refit_preview()
   if not valid_win(S.preview_win) or not valid_win(S.list_win) then return end
   local api = vim.api
-  if api.nvim_win_get_position(S.preview_win)[2] == 0 then return end -- below the list
+  local list_col = api.nvim_win_get_position(S.list_win)[2]
+  if api.nvim_win_get_position(S.preview_win)[2] == list_col then return end -- below the list
   local total = api.nvim_win_get_width(S.list_win) + 1 + api.nvim_win_get_width(S.preview_win)
   api.nvim_win_set_width(S.preview_win, preview_width(total))
 end

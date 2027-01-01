@@ -162,6 +162,21 @@ describe("gitsuite.features.plugins.report_ui window", function()
     assert.equals(width, list_width())
   end)
 
+  it("another report leaves a preview below the list as wide, beside a sidebar too", function()
+    vim.o.columns = 120
+    ui.open(report)
+    vim.cmd("topleft 20vnew")
+    local sidebar = vim.api.nvim_get_current_win()
+    local width = list_width()
+    assert.equals(width, preview_width())
+    local other = vim.deepcopy(report)
+    other.id = "r-other"
+    ui.open(other)
+    local after = { vim.api.nvim_win_get_width(sidebar), list_width(), preview_width() }
+    vim.api.nvim_win_close(sidebar, true)
+    assert.same({ 20, width, width }, after)
+  end)
+
   it("a very long row leaves the preview 50 columns", function()
     vim.o.columns = 160
     report.plugins[1].name = string.rep("x", 150)
