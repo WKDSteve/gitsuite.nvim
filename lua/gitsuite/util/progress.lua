@@ -45,6 +45,21 @@ function M.resolve_style(style)
   return "echo"
 end
 
+---The style a handle created now gets: `progress_style` of the configuration, resolved.
+---@return string
+local function current_style()
+  local ok_cfg, config = pcall(require, "gitsuite.config")
+  return M.resolve_style(ok_cfg and config.get().progress_style or "auto")
+end
+
+---True when the progress is one line in the command line. A caller then leaves out its own "starting ..." message:
+---the progress line says the same at once, and with the stock `vim.notify` a message wider than the screen (a long
+---directory) wraps and raises a "Press ENTER" prompt.
+---@return boolean
+function M.in_cmdline()
+  return ok_progress and current_style() == "echo"
+end
+
 ---Starts a progress handle, or returns nil when lib.nvim isn't installed.
 ---@param text string Initial message, shown after the "[gitsuite]" title
 ---@param total integer|nil Total unit count, when the operation is countable
@@ -52,11 +67,7 @@ end
 function M.create(text, total)
   if not ok_progress then return nil end
 
-  local style = "auto"
-  local ok_cfg, config = pcall(require, "gitsuite.config")
-  if ok_cfg then style = config.get().progress_style or style end
-
-  local handle = progress_mod.create({ title = "[gitsuite]", style = M.resolve_style(style) })
+  local handle = progress_mod.create({ title = "[gitsuite]", style = current_style() })
   handle:update({ text = text, current = 0, total = total })
   return handle
 end

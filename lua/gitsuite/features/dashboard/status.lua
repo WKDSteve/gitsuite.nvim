@@ -549,7 +549,9 @@ function M.scan(path, on_complete, stream)
     return
   end
 
-  notify(("Reading git state of %d repositories in %s ..."):format(#repos, base_dir), 2)
+  if not progress.in_cmdline() then
+    notify(("Reading git state of %d repositories in %s ..."):format(#repos, base_dir), 2)
+  end
   read_statuses(
     repos,
     ("reading git state of %d repositories"):format(#repos),
@@ -584,7 +586,9 @@ function M.scan_group(paths, on_complete, stream, page)
     return
   end
 
-  notify(("Reading git state of %d repositories ..."):format(#repos), 2)
+  if not progress.in_cmdline() then
+    notify(("Reading git state of %d repositories ..."):format(#repos), 2)
+  end
   read_statuses(repos, ("reading git state of %d repositories"):format(#repos), on_complete, stream)
 end
 
