@@ -4,83 +4,83 @@ cursor: 9,1
 mode: n
 --- text
 01| tab 2 of 2
-02| <CR> open  │  <BS> back  │  D digest  │  ]] next  │  ? keys     c 1/3 │feat(picker)!: drop the old layout API
-03|plugins updated · ################ · telescope.nvim                    │Ada · 2026-09-21 · 8827b77fe3506a85de2437b7305fb67149fff6c9
-04|3 changed, 6 commits, 1 breaking, 6 unseen                             │! sure  (bang, footer)
-05|                                                                       │
-06|! breaking  telescope.nvim  3237450..19281ca                           │BREAKING CHANGE: layout_strategy is gone.
-07|                                                                       │Use layout_config instead.
-08|BREAKING (1)                                                           │
-09|  • 8827b77 [sure] feat(picker)!: drop the old layout API              │Files (1)  +1 -0
-10|                                                                       │  A +1 -0  lua/telescope/layout.lua
-11|OTHER (2)                                                              │~
-12|  • 19281ca docs: layout_config in the readme                          │~
-13|  • 214be44 fix: keep the cursor in the prompt                         │~
-14|~                                                                      │~
-15|~                                                                      │~
-16|~                                                                      │~
-17|~                                                                      │~
-18|~                                                                      │~
-19|~                                                                      │~
-20|~                                                                      │~
-21|~                                                                      │~
-22|~                                                                      │~
-23|~                                                                      │~
-24|~                                                                      │~
-25|~                                                                      │~
-26|~                                                                      │~
-27|~                                                                      │~
-28|~                                                                      │~
-29|~                                                                      │~
-30|~                                                                      │~
-31|~                                                                      │~
-32|~                                                                      │~
-33|~                                                                      │~
-34|~                                                                      │~
-35|~                                                                      │~
-36|~                                                                      │~
-37|~                                                                      │~
-38|~                                                                      │~
+02| <CR> open  │  <BS> back  │  D digest  │  ]] next  │  ? keys     c 1/3 ┃feat(picker)!: drop the old layout API
+03|plugins updated · ################ · telescope.nvim                    ┃Ada · 2026-09-21 · 8827b77fe3506a85de2437b7305fb67149fff6c9
+04|3 changed, 6 commits, 1 breaking, 6 unseen                             ┃! sure  (bang, footer)
+05|                                                                       ┃
+06|! breaking  telescope.nvim  3237450..19281ca                           ┃BREAKING CHANGE: layout_strategy is gone.
+07|                                                                       ┃Use layout_config instead.
+08|BREAKING (1)                                                           ┃
+09|  • 8827b77 [sure] feat(picker)!: drop the old layout API              ┃Files (1)  +1 -0
+10|                                                                       ┃  A +1 -0  lua/telescope/layout.lua
+11|OTHER (2)                                                              ┃~
+12|  • 19281ca docs: layout_config in the readme                          ┃~
+13|  • 214be44 fix: keep the cursor in the prompt                         ┃~
+14|~                                                                      ┃~
+15|~                                                                      ┃~
+16|~                                                                      ┃~
+17|~                                                                      ┃~
+18|~                                                                      ┃~
+19|~                                                                      ┃~
+20|~                                                                      ┃~
+21|~                                                                      ┃~
+22|~                                                                      ┃~
+23|~                                                                      ┃~
+24|~                                                                      ┃~
+25|~                                                                      ┃~
+26|~                                                                      ┃~
+27|~                                                                      ┃~
+28|~                                                                      ┃~
+29|~                                                                      ┃~
+30|~                                                                      ┃~
+31|~                                                                      ┃~
+32|~                                                                      ┃~
+33|~                                                                      ┃~
+34|~                                                                      ┃~
+35|~                                                                      ┃~
+36|~                                                                      ┃~
+37|~                                                                      ┃~
+38|~                                                                      ┃~
 39|gitsuite://plugins/report [-]                                           gitsuite://plugins/preview [-]
 40|
 --- attrs
 01|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-02|bccccbbbbbbbbbbccccbbbbbbbbbbcbbbbbbbbbbbbccbbbbbbbbbbcbbbbbbbbbbddddddeffffffffffffffffffffffffffffffffffffff
-03|ffffffffffffffffff################fffffffffffffffff                    eggg                hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-04|ffffffffffffffffffffffffffffffffffffffffff                             eiiiiii
+02|bccccbbbbbbbbbbccccbbbbbbbbbbcbbbbbbbbbbbbccbbbbbbbbbbcbbbbbbbbbbddddddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+03|eeeeeeeeeeeeeeeeee################eeeeeeeeeeeeeeeee                    efff                gggggggggggggggggggggggggggggggggggggggg
+04|eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee                             ehhhhhh
 05|                                                                       e
-06|iiiiiiiiii  gggggggggggggg  hhhhhhhhhhhhhhhh                           e
+06|hhhhhhhhhh  ffffffffffffff  gggggggggggggggg                           e
 07|                                                                       e
-08|ffffffffffff                                                           e
-09|jjkjllllllljmmmmmmjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjeffffffffffffffff
-10|                                                                       e  h nnnnn
-11|fffffffff                                                              eoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-12|  g hhhhhhh                                                            eoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-13|  g hhhhhhh                                                            eoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-14|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-15|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-16|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-17|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-18|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-19|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-20|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-21|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-22|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-23|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-24|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-25|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-26|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-27|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-28|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-29|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-30|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-31|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-32|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-33|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-34|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-35|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-36|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-37|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-38|oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooeoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-39|ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-40|qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+08|eeeeeeeeeeee                                                           e
+09|iijikkkkkkkilllllliiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiieeeeeeeeeeeeeeeee
+10|                                                                       e  g mmmmm
+11|eeeeeeeee                                                              ennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+12|  f ggggggg                                                            ennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+13|  f ggggggg                                                            ennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+14|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+15|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+16|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+17|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+18|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+19|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+20|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+21|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+22|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+23|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+24|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+25|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+26|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+27|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+28|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+29|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+30|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+31|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+32|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+33|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+34|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+35|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+36|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+37|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+38|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+39|ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+40|pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
