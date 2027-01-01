@@ -12,6 +12,7 @@ local M = {}
 M.LINKS = {
   GitSuitePluginsHeader = "Title",
   GitSuitePluginsSection = "Statement",
+  GitSuitePluginsSeparator = "Title",
   GitSuitePluginsName = "Directory",
   GitSuitePluginsSha = "Number",
   GitSuitePluginsDim = "Comment",

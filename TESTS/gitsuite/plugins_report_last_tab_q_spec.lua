@@ -54,6 +54,10 @@ return function(H)
       "q: the window no longer shows the list"
     )
     H.eq(vim.wo[win].winfixbuf, false, "q: the window is no longer fixed")
+    for _, name in ipairs({ "winhighlight", "fillchars" }) do
+      local value = vim.api.nvim_get_option_value(name, { scope = "local", win = win })
+      H.eq(value, "", "q: the report's line is gone from " .. name)
+    end
     H.eq(ui.open_last(), true, "q: the report opens again")
   end
 

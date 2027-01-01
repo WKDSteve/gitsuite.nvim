@@ -339,6 +339,12 @@ local KNOWN = {
         expect = '"auto" or a number from 0.2 to 0.8',
       },
       beside_from = { ok = int_in(100000), expect = "a whole number from 1 to 100000" },
+      separator = {
+        ok = function(v)
+          return v == "strong" or v == "theme"
+        end,
+        expect = '"strong" or "theme"',
+      },
     },
     max_age_days = { ok = int_in(36500), expect = "a whole number of days (1 to 36500)" },
     after_sync = { ok = is_after_sync, expect = '"off", "toast" or "open"' },

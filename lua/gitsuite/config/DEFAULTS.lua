@@ -191,6 +191,9 @@ local DEFAULTS = {
       share = "auto",
       -- From this many columns on it is beside the list, below it otherwise.
       beside_from = 140,
+      -- The line between the two: "strong" = a heavy line in the colour of
+      -- `GitSuitePluginsSeparator`, "theme" = the colorscheme's own.
+      separator = "strong",
     },
     -- After `:Lazy sync` (`User LazySync`): "off" = nothing (no listener at
     -- all); "toast" = build and store the `updated` report, show a corner toast

@@ -191,6 +191,57 @@ describe("gitsuite.features.plugins.report_ui window", function()
     assert.is_true(ok, err)
   end)
 
+  describe("the line between list and preview", function()
+    local config = require("gitsuite.config")
+    local global
+
+    before_each(function()
+      global = vim.go.fillchars
+    end)
+
+    after_each(function()
+      config.setup({})
+      vim.go.fillchars = global
+    end)
+
+    local function line_of(win)
+      local get = function(name)
+        return vim.api.nvim_get_option_value(name, { scope = "local", win = win })
+      end
+      return get("winhighlight"), get("fillchars")
+    end
+
+    it("is heavy and coloured in both windows, and nowhere else", function()
+      ui.open(report)
+      for _, win in ipairs({ S().list_win, S().preview_win }) do
+        local whl, chars = line_of(win)
+        assert.equals("WinSeparator:GitSuitePluginsSeparator", whl)
+        assert.truthy(chars:find("horiz:━", 1, true), chars)
+        assert.truthy(chars:find("vert:┃", 1, true), chars)
+      end
+      assert.equals(global, vim.go.fillchars)
+      assert.equals("Title", vim.api.nvim_get_hl(0, { name = "GitSuitePluginsSeparator" }).link)
+    end)
+
+    it("keeps the user's own characters, and is plain with ascii", function()
+      vim.go.fillchars = "horiz:=,eob: "
+      config.setup({ plugins = { ascii = true } })
+      ui.open(report)
+      local _, chars = line_of(S().list_win)
+      assert.equals("horiz:=,eob: ,vert:|", chars)
+    end)
+
+    it("separator = 'theme' leaves it to the colorscheme", function()
+      config.setup({ plugins = { preview = { separator = "theme" } } })
+      ui.open(report)
+      for _, win in ipairs({ S().list_win, S().preview_win }) do
+        local whl, chars = line_of(win)
+        assert.equals("", whl)
+        assert.equals("", chars)
+      end
+    end)
+  end)
+
   it("D, <CR>, <BS> and s change the view and keep the cursor on its key", function()
     ui.open(report)
     goto_key({ name = "mason.nvim" })
