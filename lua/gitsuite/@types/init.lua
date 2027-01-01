@@ -98,6 +98,7 @@
 ---@class GitSuite.Config.PluginsPreview
 ---@field share "auto"|number  Share of the tab, 0.2 to 0.8; "auto" leaves the list room for its rows.
 ---@field beside_from integer  Beside the list from this many columns on, below it otherwise.
+---@field separator "strong"|"theme"  The line between the two: heavy and coloured, or the colorscheme's.
 
 --- `plugins.breaking`: how the report flags commits that may break the setup.
 ---@class GitSuite.Config.PluginsBreaking

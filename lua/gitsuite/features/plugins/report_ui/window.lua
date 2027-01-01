@@ -105,6 +105,27 @@ local function style_win(win)
   wo.list = false
 end
 
+---Make the line between the list and the preview stand out: many colorschemes
+---draw 'WinSeparator' almost in the background's colour. Local to `win`; the
+---user's own `vert`/`horiz` of 'fillchars' stay.
+---@param win integer
+local function style_separator(win)
+  local opts = require("gitsuite.config").get().plugins
+  if opts.preview.separator ~= "strong" then return end
+  require("lib.nvim.ui.winhighlight").update(win, { WinSeparator = "GitSuitePluginsSeparator" })
+  local chars = vim.go.fillchars
+  local own = "," .. chars
+  for name, char in
+    pairs(opts.ascii and { vert = "|", horiz = "-" } or { vert = "┃", horiz = "━" })
+  do
+    if not own:find("," .. name .. ":", 1, true) then
+      chars = (chars == "" and "" or chars .. ",") .. name .. ":" .. char
+    end
+  end
+  -- Refused with 'ambiwidth' "double": the theme's characters stay then.
+  pcall(vim.api.nvim_set_option_value, "fillchars", chars, { scope = "local", win = win })
+end
+
 ---Write `rendered` into `buf`: lines, then the highlights as extmarks.
 ---@param buf integer
 ---@param rendered GitSuite.ReportUi.Rendered
@@ -293,6 +314,7 @@ local function open_preview()
   if not ok then return end
   S.preview_win = win
   style_win(win)
+  style_separator(win)
   vim.wo[win].wrap = true
   vim.wo[win].cursorline = false
   update_preview()
@@ -901,6 +923,7 @@ end
 ---Dress `S.list_win`, the only window of `S.tab`, and open the preview beside it.
 local function furnish()
   style_win(S.list_win)
+  style_separator(S.list_win)
   vim.wo[S.list_win].cursorline = true
   vim.wo[S.list_win].winbar = WINBAR
   vim.t[S.tab].gitsuite_plugins_report = true
