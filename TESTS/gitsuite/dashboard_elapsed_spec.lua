@@ -109,6 +109,9 @@ describe("gitsuite.features.dashboard.elapsed", function()
       real_progress = package.loaded["gitsuite.util.progress"]
       texts = {}
       package.loaded["gitsuite.util.progress"] = {
+        in_cmdline = function()
+          return false
+        end,
         create = function()
           local handle = {}
           function handle:update() end
