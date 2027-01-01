@@ -35,6 +35,12 @@ local function scan(root, style)
       local root, style = unpack(...)
       -- the child records `vim.notify`; this is the one Neovim ships, by its chunk name and by what it does
       vim.notify = load("return function(msg) vim.api.nvim_echo({ { msg } }, true, {}) end", "@vim/_core/editor.lua")()
+      -- lib.nvim shows no progress for what is over within 150 ms, and eight empty repositories can be
+      local progress = require("lib.nvim.progress")
+      local create = progress.create
+      progress.create = function(opts)
+        return create(vim.tbl_extend("force", opts, { delay_ms = 0 }))
+      end
       require("gitsuite").setup({ progress_style = style, dashboard = { fetch_on_open = false } })
       vim.schedule(function() vim.cmd("Git dashboard " .. vim.fn.fnameescape(root)) end)
     ]],
@@ -43,11 +49,13 @@ local function scan(root, style)
   local prompt, messages = nil, ""
   vim.wait(20000, function()
     local mode = child.request("nvim_get_mode")
-    if mode.mode == "r" and mode.blocking then
+    if mode.mode == "r" then -- Neovim 0.13 calls it not blocking
       prompt = table.concat(child.screen().lines, "\n")
       return true
     end
-    messages = child.lua_get("vim.fn.execute('messages')")
+    -- a prompt that comes up between the two calls is refused here and seen in the next round
+    local ok, text = pcall(child.lua_get, "vim.fn.execute('messages')")
+    messages = ok and text or messages
     return messages:find(("read %d of %d"):format(REPOS, REPOS), 1, true) ~= nil
   end, 20)
   child.kill()
