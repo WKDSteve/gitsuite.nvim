@@ -263,6 +263,37 @@ describe("gitsuite.features.plugins.ai_summary", function()
     end)
   end)
 
+  it("leaves the cursor of the window alone that is current when the answer comes", function()
+    local refresh, report_buf
+    AI.attach = function(buf, _, redraw)
+      report_buf, refresh = buf, redraw
+      return true
+    end
+    package.loaded["gitsuite.features.plugins"] = nil
+    require("gitsuite.features.plugins").show(
+      report({ entry({ "feat!: a", "fix: b" }) }),
+      { out = "buffer" }
+    )
+    bufs[#bufs + 1] = report_buf
+    local report_win = vim.fn.bufwinid(report_buf)
+    vim.api.nvim_win_set_cursor(report_win, { 2, 0 })
+
+    local other = scratch()
+    vim.api.nvim_buf_set_lines(other, 0, -1, false, { "1", "2", "3", "4", "5", "6" })
+    vim.cmd("botright split")
+    local win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(win, other)
+    vim.api.nvim_win_set_cursor(win, { 6, 0 })
+    refresh()
+
+    local here, there =
+      vim.api.nvim_win_get_cursor(win), vim.api.nvim_win_get_cursor(report_win)
+    vim.api.nvim_win_close(win, true)
+    package.loaded["gitsuite.features.plugins"] = nil
+    assert.are.same({ 6, 0 }, here)
+    assert.are.same({ 2, 0 }, there)
+  end)
+
   it("keeps the answer when the store is read again", function()
     local rep = report({ entry({ "feat!: a" }) })
     rep.plugins[1].ai_summary = { text = "kept", provider = "p", at = NOW }

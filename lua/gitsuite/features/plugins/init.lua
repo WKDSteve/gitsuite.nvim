@@ -168,13 +168,14 @@ local function present(report, opts)
   if buf then
     require("gitsuite.features.plugins.ai_summary").attach(buf, report, function()
       if not vim.api.nvim_buf_is_valid(buf) then return end
-      local cursor = vim.api.nvim_buf_call(buf, function()
-        return vim.api.nvim_win_get_cursor(0)
+      -- In a window of the report: the answer comes later, and the current window may be another one by then.
+      vim.api.nvim_buf_call(buf, function()
+        local cursor = vim.api.nvim_win_get_cursor(0)
+        vim.bo[buf].modifiable = true
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, markdown.render(report, nil, ctx))
+        vim.bo[buf].modifiable = false
+        pcall(vim.api.nvim_win_set_cursor, 0, cursor)
       end)
-      vim.bo[buf].modifiable = true
-      vim.api.nvim_buf_set_lines(buf, 0, -1, false, markdown.render(report, nil, ctx))
-      vim.bo[buf].modifiable = false
-      pcall(vim.api.nvim_win_set_cursor, 0, cursor)
     end, ctx, opts.store_path)
   end
 end
