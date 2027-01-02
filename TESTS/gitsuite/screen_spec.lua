@@ -29,7 +29,10 @@ describe("the size of a spec's editor", function()
     for name in vim.fs.dir(dir_of_spec) do
       if name:find("_spec%.lua$") and name ~= "screen_spec.lua" then
         for nr, line in ipairs(vim.fn.readfile(dir_of_spec .. name)) do
-          if line:find("vim%.g?o%.columns[%s,%w%.]*=[^=]") or line:find("vim%.g?o%.lines[%s,%w%.]*=[^=]") then
+          if
+            line:find("vim%.g?o%.columns[%s,%w%.]*=[^=]")
+            or line:find("vim%.g?o%.lines[%s,%w%.]*=[^=]")
+          then
             found[#found + 1] = ("%s:%d"):format(name, nr)
           end
         end

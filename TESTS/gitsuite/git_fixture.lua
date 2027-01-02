@@ -14,7 +14,13 @@ local M = {}
 
 -- The identity a commit needs; TESTS/minimal_init.lua keeps the user's own config away from every git
 -- of the suite. It beats a repository's own `user.name`.
+--
+-- And no maintenance: `git commit` (and a merge, a fetch) leaves a `git maintenance run --auto` behind in
+-- the background, whose `.git/objects/maintenance.lock` was gone between listing and copying it.
 M.ENV = {
+  GIT_CONFIG_COUNT = "1",
+  GIT_CONFIG_KEY_0 = "maintenance.auto",
+  GIT_CONFIG_VALUE_0 = "false",
   GIT_AUTHOR_NAME = "t",
   GIT_AUTHOR_EMAIL = "t@example.invalid",
   GIT_COMMITTER_NAME = "t",

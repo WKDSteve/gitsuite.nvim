@@ -53,7 +53,10 @@ function M.resize(columns, lines)
   local done = vim.wait(5000, function()
     return vim.o.columns == columns and vim.o.lines == lines
   end, 5)
-  assert(done, ("the editor is %dx%d, not %dx%d"):format(vim.o.columns, vim.o.lines, columns, lines))
+  assert(
+    done,
+    ("the editor is %dx%d, not %dx%d"):format(vim.o.columns, vim.o.lines, columns, lines)
+  )
 end
 
 ---The size before the first `resize`, and no UI any more.

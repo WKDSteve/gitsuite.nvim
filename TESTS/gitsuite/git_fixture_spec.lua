@@ -53,6 +53,17 @@ describe("git_fixture", function()
     assert.truthy(tostring(err):find('no url of remote "other"', 1, true), err)
   end)
 
+  it("a commit leaves no git behind that still writes into the repository", function()
+    local trace = root .. "/trace"
+    vim.env.GIT_TRACE = trace
+    local ok, err = pcall(F.git, clone, "commit", "-q", "--allow-empty", "-m", "first")
+    vim.env.GIT_TRACE = nil
+    assert.is_true(ok, err)
+    local seen = table.concat(vim.fn.readfile(trace), "\n")
+    assert.truthy(seen:find("commit", 1, true), seen)
+    assert.is_nil(seen:find("maintenance run", 1, true), seen)
+  end)
+
   it("copy: brings the empty folders along, the copy is a repository of its own", function()
     F.git(clone, "commit", "-q", "--allow-empty", "-m", "first")
     local copy = root .. "/copy"
