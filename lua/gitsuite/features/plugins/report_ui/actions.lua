@@ -58,6 +58,8 @@ function M.url(m, it, compare)
     if entry.status == "rollback" then
       base, head = entry.to, entry.from
     end
+    ---@cast base string
+    ---@cast head string
     local url, err = links.compare_url(entry.dir, base, head)
     return url, err, url and model.commit_keys(m, entry) or {}
   end

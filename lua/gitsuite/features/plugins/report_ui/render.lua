@@ -110,7 +110,7 @@ end
 ---@param t any
 ---@return string
 local function day(t)
-  return type(t) == "number" and os.date("%Y-%m-%d", t) or "?"
+  return type(t) == "number" and tostring(os.date("%Y-%m-%d", t)) or "?"
 end
 
 ---@param n integer
@@ -325,6 +325,7 @@ end
 local function commit_row(m, r, name, c, opts)
   -- A removed commit is not something new to read: it carries no seen state.
   local seen = opts.removed or model.is_seen(m, name, c.sha)
+  ---@type (string|table)[]
   local parts = { opts.indent or "  " }
   parts[#parts + 1] = seen and glyph(m, "seen") or { glyph(m, "unseen"), "GitSuitePluginsUnseen" }
   parts[#parts + 1] = " "
@@ -590,7 +591,7 @@ function M.render_preview(m, name, sha, files)
   elseif type(files) == "table" and files.error then
     r.add(item, { { "Files: " .. text.one_line(files.error), "GitSuitePluginsDim" } })
   elseif type(files) == "table" and type(files.files) == "table" then
-    local list = files.files
+    local list = files.files --[[@as GitSuite.ReportUi.File[] ]]
     if #list == 0 then
       r.add(item, { { "No file changes (an empty commit, or a merge)", "GitSuitePluginsDim" } })
       return r

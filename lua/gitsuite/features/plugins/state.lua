@@ -563,10 +563,12 @@ function M.add(report, cfg, path, opts)
     return give_up("the report is too large to store (lower plugins.max_commits)")
   end
   local ok_enc, json = pcall(vim.json.encode, store)
-  if not ok_enc then return give_up("could not encode the report: " .. tostring(json)) end
+  if not ok_enc or not json then
+    return give_up("could not encode the report: " .. tostring(json))
+  end
 
   local ok, err = atomic(path, json, { mkdirp = true })
-  if not ok then return give_up(err) end
+  if not ok then return give_up(err or "the report could not be written") end
   return true, nil, info
 end
 

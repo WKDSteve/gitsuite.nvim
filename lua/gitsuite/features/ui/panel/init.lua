@@ -62,8 +62,9 @@ local STATUS_TIMEOUT_MS = 60000
 ---@field preview_seq integer
 ---@field preview_key string|nil what the preview shows now
 
----@type Gitsuite.Panel.State|nil
-local S = nil
+---The open panel; nil while it is closed. Whatever runs later (a timer, an answer of git) asks `valid()` first.
+---@type Gitsuite.Panel.State
+local S
 
 local HL_LINKS = {
   GitsuitePanelHeader = "Title",
@@ -167,7 +168,7 @@ local function show_preview()
     vim.bo[surf.bufnr].filetype = ""
     return
   end
-  local entry = item.entry
+  local entry = item.entry ---@cast entry -nil  (a file has one)
   local args = model.preview_args(item.section, entry)
   if not args then
     local path = abs_path(entry)
@@ -679,7 +680,7 @@ end
 function M.close()
   if S then
     local layout = S.layout
-    S = nil
+    S = nil ---@diagnostic disable-line: cast-local-type
     pcall(api.nvim_del_augroup_by_name, AUGROUP)
     layout.close()
   end
@@ -1014,7 +1015,7 @@ local function mount(root, origin_win)
   local this = S
   files:on_close(function()
     if S == this then
-      S = nil
+      S = nil ---@diagnostic disable-line: cast-local-type
       pcall(api.nvim_del_augroup_by_name, AUGROUP)
     end
   end)

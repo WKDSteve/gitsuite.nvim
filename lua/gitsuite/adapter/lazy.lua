@@ -34,6 +34,7 @@ end
 ---wants to say what it read the data from.
 ---@return string|nil
 function M.version()
+  ---@type any  (foreign: nothing about its shape is taken for granted)
   local config = package.loaded["lazy.core.config"]
   return type(config) == "table" and str(config.version) or nil
 end
@@ -43,6 +44,7 @@ end
 ---structure is not what this adapter knows.
 ---@return any
 function M.defaults_version()
+  ---@type any  (foreign: nothing about its shape is taken for granted)
   local config = package.loaded["lazy.core.config"]
   local options = type(config) == "table" and config.options or nil
   local defaults = type(options) == "table" and options.defaults or nil
@@ -55,6 +57,7 @@ end
 ---what this adapter knows. Reads the flag only.
 ---@return string[]
 function M.working()
+  ---@type any  (foreign: nothing about its shape is taken for granted)
   local config = package.loaded["lazy.core.config"]
   if type(config) ~= "table" or type(config.plugins) ~= "table" then return {} end
   local names = {}
@@ -76,6 +79,7 @@ end
 ---@return GitSuite.Plugins.Ref[]|nil refs
 ---@return string|nil err
 function M.list(_opts)
+  ---@type any  (foreign: nothing about its shape is taken for granted)
   local config = package.loaded["lazy.core.config"]
   if type(config) ~= "table" or type(config.plugins) ~= "table" then
     return nil,

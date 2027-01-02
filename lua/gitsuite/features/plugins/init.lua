@@ -147,21 +147,23 @@ end
 ---@field fetch? boolean                      `pending` only: `git fetch` every clone first (network; never a default). From `plugins.fetch_confirm` clones on it asks first.
 ---@field yes? boolean                        With `fetch`: do not ask.
 ---@field on_done? fun(report: GitSuite.Plugins.Report|nil, err: string|nil)  Called once (for scripts and tests).
+---@field store_path? string                  Report store (specs).
 ---@field place? GitSuite.Plugins.Place       Set by `M.report`: where the report was asked for.
 
 ---Show a report: in the report tab (the default), or as Markdown.
 ---@param report GitSuite.Plugins.Report
 ---@param opts GitSuite.Plugins.ReportCmdOpts
 local function present(report, opts)
-  local ok, ctx = pcall(require("gitsuite.features.plugins.report").context)
-  ctx = ok and ctx or nil
+  local ok, found = pcall(require("gitsuite.features.plugins.report").context)
+  local ctx = ok and found or nil
   if opts.out == nil or opts.out == "tab" then
     require("gitsuite.features.plugins.report_ui").open(report, { ctx = ctx, place = opts.place })
     return
   end
   local markdown = require("gitsuite.features.plugins.markdown")
   local lines = markdown.render(report, nil, ctx)
-  local _, _, buf = view.show_markdown(lines, report.id, opts.out, opts.to, opts.force, opts.place)
+  local out = opts.out --[[@as "buffer"|"clipboard"|"path"]]
+  local _, _, buf = view.show_markdown(lines, report.id, out, opts.to, opts.force, opts.place)
 
   -- With a `plugins.summarize` hook the report buffer (not always the current
   -- one) gets the key that asks for the AI summary of the plugin under the cursor.

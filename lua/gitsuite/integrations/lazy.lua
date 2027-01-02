@@ -259,6 +259,7 @@ function M.setup(cfg)
     return
   end
   local group = vim.api.nvim_create_augroup(M.GROUP, { clear = true })
+  ---@cast mode "toast"|"open"
   vim.api.nvim_create_autocmd("User", {
     group = group,
     pattern = "LazySyncPre",

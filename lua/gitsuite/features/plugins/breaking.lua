@@ -452,7 +452,7 @@ end
 ---breaking changes): at least `CONVENTION_SHARE` of its subjects are
 ---`type(scope): ...`.
 ---@param subjects string[]  Newest first; the first 100 are looked at.
----@return { conventional: integer, total: integer, recognized: boolean|nil }  `recognized` is nil when there are too few subjects to tell.
+---@return { conventional: integer, total: integer, recognized: boolean|nil, declared?: string }  `recognized` is nil when there are too few subjects to tell.
 function M.convention(subjects)
   local n, total = 0, 0
   for i = 1, math.min(#subjects, 100) do

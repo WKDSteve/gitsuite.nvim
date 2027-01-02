@@ -96,7 +96,7 @@ end
 function M.line()
   local bufnr = vim.api.nvim_get_current_buf()
   local dir, path = file_location(bufnr)
-  if not dir then
+  if not dir or not path then
     notify.error("blame: buffer has no file")
     return
   end
@@ -168,7 +168,7 @@ function M.toggle()
     -- this callback running (CursorHold can be delayed by 'updatetime').
     if not vim.api.nvim_buf_is_valid(bufnr) then return end
     local dir, path = file_location(bufnr)
-    if not dir then return end
+    if not dir or not path then return end
     local lnum = vim.api.nvim_win_get_cursor(0)[1]
 
     generation = generation + 1
@@ -200,7 +200,7 @@ end
 function M.full()
   local bufnr = vim.api.nvim_get_current_buf()
   local dir, path = file_location(bufnr)
-  if not dir then
+  if not dir or not path then
     notify.error("blame: buffer has no file")
     return
   end

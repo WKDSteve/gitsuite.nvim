@@ -62,6 +62,7 @@ M.MAX_BODY = 2048
 ---@field to? string
 ---@field to_label? string    The tag or branch the target is called.
 ---@field time? integer       When the update happened (`updated`).
+---@field ai_summary? GitSuite.Plugins.AiSummary  Asked for with `plugins.summarize`.
 ---@field ahead? integer
 ---@field behind? integer
 ---@field truncated? boolean
@@ -615,6 +616,7 @@ function M.build(opts, on_done)
   local cfg = config.get().plugins
   local mode = opts.mode
   if mode ~= "updated" and mode ~= "pending" then mode = cfg.mode end
+  ---@cast mode "updated"|"pending"
   local now = opts.now or os.time()
   local store, store_info = state.load(opts.store_path)
   if type(opts.before) == "table" then
@@ -629,8 +631,9 @@ function M.build(opts, on_done)
 
   ---@type GitSuite.Plugins.Ref[], string[], string[]
   local refs, used, errors
-  if opts.refs then
-    refs, used, errors = opts.refs, { "given" }, {}
+  local given = opts.refs
+  if given then
+    refs, used, errors = given, { "given" }, {}
   else
     refs, used, errors =
       sources.list({ include_local = (opts.all or cfg.include_local) and true or false })

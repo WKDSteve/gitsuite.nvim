@@ -167,7 +167,9 @@ function M.choose(bg, fg, wish)
   wish = wish or {}
   local all_ours = M.hue(wish.ours) and { wish.ours } or M.OURS
   local all_theirs = M.hue(wish.theirs) and { wish.theirs } or M.THEIRS
-  local amounts = type(wish.strength) == "number" and { wish.strength } or M.AMOUNTS
+  local strength = wish.strength
+  local amounts = M.AMOUNTS
+  if type(strength) == "number" then amounts = { strength } end
   local best
   for _, amount in ipairs(amounts) do
     for _, ours in ipairs(all_ours) do

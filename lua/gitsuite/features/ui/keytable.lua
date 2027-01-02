@@ -100,7 +100,7 @@ function M.resolve(keys, surface, user, reserved)
     end
     out[i] = entry
   end
-  resolved[surface] = { keys = keys, user = vim.deepcopy(user), out = out }
+  resolved[surface] = { keys = keys, user = type(user) == "table" and vim.deepcopy(user) or user, out = out }
   report_conflicts(out, surface, reserved or {})
   return out
 end

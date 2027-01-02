@@ -123,7 +123,7 @@ end
 ---What the precheck needs of one clone, read from its files; nil when it
 ---cannot take part (it is then fetched as before).
 ---@param dir string
----@return { slug: string, owner: string, name: string, branch: string, oid: string }|nil
+---@return { slug: string, owner: string, name: string, branch: string, oid: string, path?: string }|nil  `path` is the caller's to fill in
 function M.local_state(dir)
   local url = repos_util.origin_url(dir)
   if not url then return nil end
@@ -226,7 +226,7 @@ end
 ---@private
 ---@param paths string[]
 function Precheck:_run(paths)
-  ---@type { path: string, owner: string, name: string, branch: string, oid: string }[]
+  ---@type { path?: string, owner: string, name: string, branch: string, oid: string }[]
   local states = {}
   for _, path in ipairs(paths) do
     local ok, s = pcall(M.local_state, path)

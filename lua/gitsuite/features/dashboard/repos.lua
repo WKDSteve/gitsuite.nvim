@@ -58,13 +58,18 @@ function M.resolve_base_dir(override)
   return to_absolute(dir)
 end
 
+---@class GitSuiteDashboardEmpty
+---@field reason GitSuiteDashboardEmptyReason|"read_failed"  "read_failed": the dashboard's own, `errors` says why
+---@field base_dir? string
+---@field errors? string[]
+
 ---Why the default dashboard page has no repository to show, or nil when its
 ---base directory is usable and holds at least one (then an empty page means
 ---every repository failed to read, which the read errors themselves say).
 ---Pure file-system checks, no process -- the same ones `status.scan` refuses on.
 ---@alias GitSuiteDashboardEmptyReason "no_git"|"unset"|"missing"|"not_directory"|"unreadable"|"no_repos"
 ---@param override string|nil Explicit directory passed on the command line
----@return { reason: GitSuiteDashboardEmptyReason, base_dir: string|nil }|nil
+---@return GitSuiteDashboardEmpty|nil
 function M.diagnose(override)
   local uv = vim.uv or vim.loop
   local base_dir = M.resolve_base_dir(override)

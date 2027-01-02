@@ -160,7 +160,9 @@ local KILL_GRACE_MS = 2000
 ---@param start fun(done: fun(...)): { stop: fun(self: any, signal?: string) }|nil Calls `done` with the results, once; returns the job's handle where it has one
 ---@return any ...
 local function await(start)
-  local results, finished = nil, false
+  ---@type { n: integer, [integer]: any }
+  local results = { n = 0 }
+  local finished = false
   local handle = start(function(...)
     if finished then return end
     finished = true

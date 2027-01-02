@@ -37,7 +37,7 @@ end
 ---@param entry Lib.Git.LogEntry
 ---@return string
 local function date(entry)
-  return entry.commit_time and os.date("%Y-%m-%d", entry.commit_time) or "          "
+  return entry.commit_time and tostring(os.date("%Y-%m-%d", entry.commit_time)) or "          "
 end
 
 ---Preview limits: a commit message or a file list is not bounded by anything
@@ -151,7 +151,7 @@ end
 local function copy(value, on_copied)
   require("gitsuite.util.copy").copy(value, function(ok, failure)
     if ok then return on_copied() end
-    notify.warn(failure)
+    notify.warn(failure or "the clipboard did not take it")
   end)
 end
 

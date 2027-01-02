@@ -32,9 +32,9 @@ M.RESUME_DELAY_MS = 1000
 M.now = function()
   return (vim.uv or vim.loop).now()
 end
----@return { start: fun(self, ms: integer, rep: integer, cb: fun()), stop: fun(self), close: fun(self) }
+---@return uv.uv_timer_t
 M.new_timer = function()
-  return (vim.uv or vim.loop).new_timer()
+  return assert((vim.uv or vim.loop).new_timer())
 end
 
 local augroup = "GitsuiteFetchPoll"
