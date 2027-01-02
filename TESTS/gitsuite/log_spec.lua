@@ -4,6 +4,7 @@
 ---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
 local editor_scope = dofile(dir_of_spec .. "editor_scope.lua")
+local screen = dofile(dir_of_spec .. "screen.lua")
 local F = dofile(dir_of_spec .. "git_fixture.lua")
 
 describe("gitsuite.features.ui.log", function()
@@ -108,7 +109,6 @@ describe("gitsuite.features.ui.log", function()
 
   local model = require("gitsuite.features.ui.log.model")
   local real_page = model.PAGE
-  local real_columns = vim.o.columns
   local log, panel
   local repo
   local count = 0
@@ -183,7 +183,7 @@ describe("gitsuite.features.ui.log", function()
   end)
 
   after_each(function()
-    vim.o.columns = real_columns
+    screen.restore()
     model.PAGE = real_page
     if log.state() then log.close() end
     if panel.state() then panel.close() end
@@ -191,7 +191,7 @@ describe("gitsuite.features.ui.log", function()
 
   it("lists the commits of the branch newest first, with refs, graph and author", function()
     -- Wide enough for the author column (a narrow window drops it).
-    vim.o.columns = 200
+    screen.resize(200)
     open(template)
     assert.same({ "edit a", "remove b", "add c", "merge side", "two", "side", "first" }, subjects())
     local l = lines()

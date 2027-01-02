@@ -5,6 +5,7 @@
 -- No git: the records are fakes. `q` is typed, so without the mapping it starts a macro recording.
 ---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's.
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
+local screen = dofile(dir_of_spec .. "screen.lua")
 
 describe("gitsuite.features.dashboard.view: q in a split or buffer dashboard", function()
   local G = dofile(dir_of_spec .. "spec_guard.lua")()
@@ -140,10 +141,9 @@ describe("gitsuite.features.dashboard.view: q in a split or buffer dashboard", f
 
   it("the legend stays whole at 80 columns", function()
     local win = show("split")
-    local columns = vim.o.columns
-    vim.o.columns = 80
+    screen.resize(80)
     local text = legend(win)
-    vim.o.columns = columns
+    screen.restore()
     assert.is_true(vim.fn.strdisplaywidth(text) <= 80, text)
     assert.truthy(text:find("q Close  │  ? Keys", 1, true), text)
   end)

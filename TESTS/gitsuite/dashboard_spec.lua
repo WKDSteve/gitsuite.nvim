@@ -3,6 +3,7 @@
 -- utils/{repos,repo_dashboard,repo_actions}.lua.
 ---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's.
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
+local screen = dofile(dir_of_spec .. "screen.lua")
 describe("gitsuite.features.dashboard", function()
   local G = dofile(dir_of_spec .. "spec_guard.lua")()
   G.install({
@@ -444,13 +445,8 @@ describe("gitsuite.features.dashboard", function()
 
   describe("confirm_table: the bulk confirmation's table", function()
     local confirm_table = require("gitsuite.features.dashboard.confirm_table")
-    local saved_lines, saved_columns
-
-    before_each(function()
-      saved_lines, saved_columns = vim.o.lines, vim.o.columns
-    end)
     after_each(function()
-      vim.o.lines, vim.o.columns = saved_lines, saved_columns
+      screen.restore()
     end)
 
     local function many(n, prefix)
@@ -464,7 +460,7 @@ describe("gitsuite.features.dashboard", function()
     end
 
     it("lists the most open repository first, then by name", function()
-      vim.o.lines, vim.o.columns = 40, 120
+      screen.resize(120, 40)
       local function rec(name, behind, ahead)
         return { name = name, branch = "main", behind = behind, ahead = ahead, has_upstream = true }
       end
@@ -494,7 +490,7 @@ describe("gitsuite.features.dashboard", function()
     end)
 
     it("keeps the not-synced block inside a small editor instead of cutting it", function()
-      vim.o.lines = 30
+      screen.resize(nil, 30)
       local records, idx = many(40, "r")
       local skipped = {}
       for i = 1, 30 do
@@ -508,7 +504,7 @@ describe("gitsuite.features.dashboard", function()
     end)
 
     it("clips a long name so the table stays inside a narrow editor", function()
-      vim.o.columns = 60
+      screen.resize(60)
       local records = { { name = string.rep("n", 60), branch = string.rep("b", 40), behind = 1 } }
       local lines = confirm_table.lines(records, { 1 })
       for _, l in ipairs(lines) do

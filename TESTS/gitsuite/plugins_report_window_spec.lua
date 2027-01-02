@@ -5,11 +5,11 @@
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
 
 local editor_scope = dofile(dir_of_spec .. "editor_scope.lua")
+local screen = dofile(dir_of_spec .. "screen.lua")
 describe("gitsuite.features.plugins.report_ui window", function()
   -- window.reset() first: it deletes the WinClosed handler before the report tab is closed.
   editor_scope.install({ manual = true })
   local ui, window, keys, report
-  local columns
 
   local function sha(c)
     return string.rep(c, 40)
@@ -48,7 +48,6 @@ describe("gitsuite.features.plugins.report_ui window", function()
   end
 
   before_each(function()
-    columns = vim.o.columns
     for _, mod in ipairs({ "", ".window", ".keys", ".render", ".model" }) do
       package.loaded["gitsuite.features.plugins.report_ui" .. mod] = nil
     end
@@ -63,7 +62,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
   after_each(function()
     window.reset()
     editor_scope.restore()
-    vim.o.columns = columns
+    screen.restore()
   end)
 
   it("opens a tab of its own with a list and a preview, both fixed to their buffers", function()
@@ -98,7 +97,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
   end)
 
   it("puts the preview to the right from 140 columns on, below otherwise", function()
-    vim.o.columns = 160
+    screen.resize(160)
     ui.open(report)
     local lp, pp =
       vim.api.nvim_win_get_position(S().list_win), vim.api.nvim_win_get_position(S().preview_win)
@@ -107,7 +106,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
     window.reset()
     pcall(vim.cmd, "silent! tabonly")
 
-    vim.o.columns = 100
+    screen.resize(100)
     ui.open(report)
     lp, pp =
       vim.api.nvim_win_get_position(S().list_win), vim.api.nvim_win_get_position(S().preview_win)
@@ -137,7 +136,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
   end
 
   it("beside the preview the list is as wide as the rows of the overview", function()
-    vim.o.columns = 200
+    screen.resize(200)
     -- a reason of git's own is no row to make room for
     report.plugins[4].reason = string.rep("reason ", 30)
     ui.open(report)
@@ -163,7 +162,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
   end)
 
   it("another report leaves a preview below the list as wide, beside a sidebar too", function()
-    vim.o.columns = 120
+    screen.resize(120)
     ui.open(report)
     vim.cmd("topleft 20vnew")
     local sidebar = vim.api.nvim_get_current_win()
@@ -178,7 +177,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
   end)
 
   it("a very long row leaves the preview 50 columns", function()
-    vim.o.columns = 160
+    screen.resize(160)
     report.plugins[1].name = string.rep("x", 150)
     ui.open(report)
     assert.equals(50, preview_width())
@@ -188,13 +187,13 @@ describe("gitsuite.features.plugins.report_ui window", function()
     local config = require("gitsuite.config")
     config.setup({ plugins = { preview = { share = 0.3, beside_from = 170 } } })
     local ok, err = pcall(function()
-      vim.o.columns = 180
+      screen.resize(180)
       ui.open(report)
       assert.equals(54, preview_width())
       window.reset()
       pcall(vim.cmd, "silent! tabonly")
 
-      vim.o.columns = 160
+      screen.resize(160)
       ui.open(report)
       local win = vim.api.nvim_win_get_position(S().preview_win)
       assert.equals(0, win[2], "below")
@@ -325,7 +324,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
   end)
 
   it("the summary line is never cut: two lines next to the preview, one without it", function()
-    vim.o.columns = 160
+    screen.resize(160)
     ui.open(report)
     local function fits()
       local width = vim.api.nvim_win_get_width(S().list_win)
@@ -361,7 +360,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
   end)
 
   it("an empty view puts the cursor on its message under a two-line summary", function()
-    vim.o.columns = 140
+    screen.resize(140)
     report.plugins = {}
     ui.open(report)
     local r = S().rendered
@@ -485,7 +484,6 @@ describe("gitsuite.features.plugins.report_ui window", function()
   end)
 
   it("the ? list fits a screen of 30 rows and less; its title says how to close it", function()
-    local rows = vim.o.lines
     local function help_float()
       for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
         if vim.api.nvim_win_get_config(w).relative ~= "" then return w end
@@ -497,7 +495,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
       -- 30 rows: the size the report-tab sheet shows (a float there is at most 26 rows high).
       -- 28: the lowest that still fits. 24 and 20: the list scrolls, the title stays.
       for _, h in ipairs({ 30, 28, 24, 20 }) do
-        vim.o.lines = h
+        screen.resize(nil, h)
         vim.api.nvim_set_current_win(S().list_win)
         press("?")
         local w = help_float()
@@ -517,7 +515,7 @@ describe("gitsuite.features.plugins.report_ui window", function()
         vim.api.nvim_win_close(w, true)
       end
     end)
-    vim.o.lines = rows
+    screen.restore()
     assert(ok, err)
   end)
 

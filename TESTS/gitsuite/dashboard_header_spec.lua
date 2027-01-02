@@ -5,6 +5,7 @@
 -- No git: the records are fakes and the window is the current one, at a fixed size.
 ---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's.
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
+local screen = dofile(dir_of_spec .. "screen.lua")
 
 describe("gitsuite.features.dashboard.view: rows and the column header", function()
   local G = dofile(dir_of_spec .. "spec_guard.lua")()
@@ -166,8 +167,7 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
 
   it("the legend writes Ctrl keys as Neovim does, <C-l> and not ^L", function()
     -- Room for every entry: a float is never wider than the editor.
-    local columns = vim.o.columns
-    vim.o.columns = 240
+    screen.resize(240)
     local ok, err = pcall(function()
       vim.api.nvim_win_set_config(win, { width = 240 })
       local legend = vim.api.nvim_eval_statusline(vim.wo[win].statusline, { winid = win }).str
@@ -175,7 +175,7 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
       assert.truthy(legend:find("<C-h>/← Prev", 1, true), legend)
       assert.is_nil(legend:find("^", 1, true), legend)
     end)
-    vim.o.columns = columns
+    screen.restore()
     assert(ok, err)
   end)
 
@@ -291,8 +291,7 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
   end)
 
   it("the popup and its key legend follow a change of the editor's width", function()
-    local columns = vim.o.columns
-    vim.o.columns = 120
+    screen.resize(120)
     view.show({ record(("long-name-"):rep(8), 60), record("mike", 7200) }, { output = "popup" })
     local popup = vim.api.nvim_get_current_win()
     local function width()
@@ -301,7 +300,7 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
     local ok, err = pcall(function()
       local wide = width()
       assert.is_true(wide > 46, "wider than the narrow editor below: " .. wide)
-      vim.o.columns = 50
+      screen.resize(50)
       vim.api.nvim_exec_autocmds("VimResized", {})
       assert.equals(46, width())
       local footer = {}
@@ -311,12 +310,12 @@ describe("gitsuite.features.dashboard.view: rows and the column header", functio
       local text = table.concat(footer)
       assert.truthy(text:find("? Keys", 1, true), text)
       assert.is_true(vim.fn.strdisplaywidth(text) <= 46, text)
-      vim.o.columns = 120
+      screen.resize(120)
       vim.api.nvim_exec_autocmds("VimResized", {})
       assert.equals(wide, width())
     end)
     pcall(vim.api.nvim_win_close, popup, true)
-    vim.o.columns = columns
+    screen.restore()
     assert(ok, err)
   end)
 
