@@ -73,13 +73,14 @@ return {
     { input = "4", note = "lazygit's commits panel" },
     { input = "<CR>", note = "into the files of the commit" },
     {
-      wait = [[_G.term():find("notes.txt", 1, true) ~= nil]],
+      wait = [[_G.term():find("Diff files", 1, true) ~= nil]],
       timeout = 10000,
-      note = "the file of the commit is listed",
+      note = "the files of the commit are listed",
     },
     { input = "<Esc>" },
     {
-      wait = [[_G.term():find("notes.txt", 1, true) == nil]],
+      -- not the file name: the diff at the right side shows it before and after
+      wait = [[_G.term():find("Diff files", 1, true) == nil]],
       timeout = 10000,
       note = "<Esc>: lazygit goes back to the commits",
     },
