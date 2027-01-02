@@ -179,7 +179,7 @@ end
 ---pinned config above makes up for.)
 ---@param dir string Absolute path of the clone.
 ---@param extra? table Merged over the result.
----@return Lib.Git.RunOpts
+---@return table  `Lib.Git.RunOpts` with `extra`: what each call of `lib.nvim.git` takes (log, tags, fetch).
 function M.opts(dir, extra)
   local env = vim.tbl_extend("force", pinned_env(), {
     GIT_TERMINAL_PROMPT = "0",

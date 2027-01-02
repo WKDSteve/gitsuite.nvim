@@ -127,9 +127,9 @@ function M.range(spec, nested)
     to[3] = to[3] + 1
   elseif mods == ">" then
     from[3] = from[3] + 1
-    to = nil
+    return { from = from }
   elseif mods == ">=" then
-    to = nil
+    return { from = from }
   elseif mods == "~" then
     if #parts >= 2 then
       to[2] = to[2] + 1

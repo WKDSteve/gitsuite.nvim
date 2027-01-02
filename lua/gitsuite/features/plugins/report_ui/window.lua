@@ -296,7 +296,7 @@ local function refit_preview()
   local list_col = api.nvim_win_get_position(S.list_win)[2]
   if api.nvim_win_get_position(S.preview_win)[2] == list_col then return end -- below the list
   local total = api.nvim_win_get_width(S.list_win) + 1 + api.nvim_win_get_width(S.preview_win)
-  api.nvim_win_set_width(S.preview_win, preview_width(total))
+  api.nvim_win_set_config(S.preview_win, { width = preview_width(total) })
 end
 
 ---Open the preview window next to the list, right or below by the width.
@@ -328,9 +328,9 @@ end
 
 ---Hand `win` back to the user: not fixed, an empty buffer, no legend. For a
 ---report window that cannot be closed because it is the last one.
----@param win integer
+---@param win integer|nil
 local function release(win)
-  if not valid_win(win) then return end
+  if not win or not valid_win(win) then return end
   vim.wo[win].winfixbuf = false
   vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(true, false))
   vim.wo[win].winbar = ""
@@ -1026,7 +1026,7 @@ end
 ---For specs: forget everything (buffers are wiped).
 function M.reset()
   if tab_alive() and #vim.api.nvim_list_tabpages() > 1 then
-    pcall(vim.cmd, "tabclose " .. vim.api.nvim_tabpage_get_number(S.tab))
+    pcall(vim.api.nvim_command, "tabclose " .. vim.api.nvim_tabpage_get_number(S.tab))
   end
   for _, b in ipairs({ S.list_buf, S.preview_buf }) do
     if valid_buf(b) then pcall(vim.api.nvim_buf_delete, b, { force = true }) end

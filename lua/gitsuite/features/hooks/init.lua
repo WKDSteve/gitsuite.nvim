@@ -526,12 +526,13 @@ local function add_to_versioned(info, entry, r, writes)
     return
   end
   local exists = vim.uv.fs_lstat(file) ~= nil
+  ---@type string|nil, string|nil
   local text, unread = NEW_HOOK, nil
   if exists then
     text, unread = read_whole(file)
   end
   if not text then
-    r.status, r.message = "error", unread
+    r.status, r.message = "error", unread or "cannot be read"
     return
   end
   if not is_shell(text) then
@@ -608,12 +609,13 @@ local function remove_from_versioned(info, entry, r, writes)
     r.status, r.message = "error", why
     return
   end
+  ---@type string|nil, string|nil
   local text, unread = "", nil
   if vim.uv.fs_lstat(file) then
     text, unread = read_whole(file)
   end
   if not text then
-    r.status, r.message = "error", unread
+    r.status, r.message = "error", unread or "cannot be read"
     return
   end
   if info.hook_config[M.config_key(entry):lower()] ~= nil then

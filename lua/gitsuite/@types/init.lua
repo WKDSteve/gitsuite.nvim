@@ -153,6 +153,10 @@
 ---@class GitSuite.Adapter
 ---@field name string             Registry key, matches the module's file name.
 ---@field is_available fun(): boolean  Reads `package.loaded[...]` only (LUA-91), never `require`s the foreign plugin.
+---@field list? fun(opts?: table): GitSuite.Plugins.Ref[]|nil, string|nil  The installed plugins (`lazy`, `pack`, `clones`).
+---@field working? fun(): string[]                 `lazy`: the plugins it works on right now.
+---@field version? fun(): string|nil               `lazy`: its version.
+---@field defaults_version? fun(): string|false|nil  `lazy`: `defaults.version` of its setup.
 
 --- Payload shapes of the `User` autocmd events `gitsuite.events` fires (D-2:
 --- events, not direct integrations -- see `gitsuite/events.lua`). Every

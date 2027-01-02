@@ -394,6 +394,7 @@ local function sanitize(opts, schema, prefix)
         type(value)
       )
     else
+      ---@cast expected table<string, GitSuite.Config.Schema>
       local sub_clean, sub_issues = sanitize(value, expected, prefix .. tostring(key) .. ".")
       clean[key] = sub_clean
       vim.list_extend(found_issues, sub_issues)

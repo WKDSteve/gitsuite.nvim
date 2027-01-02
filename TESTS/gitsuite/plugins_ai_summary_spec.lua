@@ -286,8 +286,7 @@ describe("gitsuite.features.plugins.ai_summary", function()
     vim.api.nvim_win_set_cursor(win, { 6, 0 })
     refresh()
 
-    local here, there =
-      vim.api.nvim_win_get_cursor(win), vim.api.nvim_win_get_cursor(report_win)
+    local here, there = vim.api.nvim_win_get_cursor(win), vim.api.nvim_win_get_cursor(report_win)
     vim.api.nvim_win_close(win, true)
     package.loaded["gitsuite.features.plugins"] = nil
     assert.are.same({ 6, 0 }, here)

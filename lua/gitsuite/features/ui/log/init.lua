@@ -63,8 +63,9 @@ local MORE_MARGIN = 20
 ---@field preview_seq integer
 ---@field preview_key string|nil
 
----@type Gitsuite.Log.State|nil
-local S = nil
+---The open panel; nil while it is closed. Whatever runs later (a timer, an answer of git) asks `valid()` first.
+---@type Gitsuite.Log.State
+local S
 
 local HL_LINKS = {
   GitsuiteLogSha = "Identifier",
@@ -445,7 +446,7 @@ end
 function M.close()
   if S then
     local layout = S.layout
-    S = nil
+    S = nil ---@diagnostic disable-line: cast-local-type
     pcall(api.nvim_del_augroup_by_name, AUGROUP)
     layout.close()
   end
@@ -592,7 +593,7 @@ local function mount(root, origin_win)
   local this = S
   list:on_close(function()
     if S == this then
-      S = nil
+      S = nil ---@diagnostic disable-line: cast-local-type
       pcall(api.nvim_del_augroup_by_name, AUGROUP)
     end
   end)

@@ -170,7 +170,7 @@ function M.check()
   local plugin_sources = require("gitsuite.features.plugins.sources")
   for _, name in ipairs({ "lazy", "pack", "clones" }) do
     local source = adapter.resolve(name)
-    if source then
+    if source and source.list then
       -- (a throwing adapter is a finding, not the end of this check)
       local called, refs, err = pcall(source.list, {
         roots = require("gitsuite.config").get().plugins.roots,
@@ -231,12 +231,12 @@ function M.check()
     end
   end
   local _, used, plugin_errors = plugin_sources.list()
+  local named = plugins_cfg.sources
   if #used > 0 then
     vim.health.ok("plugins source in use: " .. table.concat(used, ", "))
-  elseif plugins_cfg.sources ~= "auto" then
+  elseif type(named) == "table" then
     vim.health.warn(
-      "none of the configured plugins.sources is available: "
-        .. table.concat(plugins_cfg.sources, ", "),
+      "none of the configured plugins.sources is available: " .. table.concat(named, ", "),
       { 'Use plugins.sources = "auto", or a source from: lazy, pack, clones' }
     )
   end

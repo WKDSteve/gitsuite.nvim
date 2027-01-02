@@ -427,6 +427,7 @@ function M.render(records)
     sync_cells[i] = _sync_cell(r)
     traffic_cells[i] = r.unscanned and "" or traffic.badge(r.path)
 
+    ---@type string
     local state = r.state
     if r.state == "dirty" then state = ("dirty (%d)"):format(r.dirty) end
     local pending = _pending[r.path]
@@ -1939,7 +1940,7 @@ end
 local function _current_page()
   local view_state = _last_view
   local pages = view_state and view_state.opts and view_state.opts.pages
-  if not pages then return nil end
+  if not view_state or not pages then return nil end
   return pages[view_state.opts.page_index or 1]
 end
 
@@ -1995,9 +1996,11 @@ local function _switch_page(ctx, delta)
     return
   end
 
+  ---@cast view_state -nil  (it has the pages)
   local current_index = view_state.opts.page_index or 1
   local new_index = ((current_index - 1 + delta) % #pages) + 1
   local page = pages[new_index]
+  local view_opts = view_state.opts
 
   _page_switching = true
   notify(("Loading %s ..."):format(page.name or "dashboard"), 3)
@@ -2023,7 +2026,7 @@ local function _switch_page(ctx, delta)
         ctx.records[i] = r
       end
 
-      local new_opts = vim.tbl_extend("force", view_state.opts, { page_index = new_index })
+      local new_opts = vim.tbl_extend("force", view_opts, { page_index = new_index })
       -- The rows on screen (`ctx.records`, filled in place), not the scan's
       -- own table: a re-read or re-sort changes only those, and `reopen()`
       -- must show them, not the stale, unsorted scan.
@@ -2658,7 +2661,9 @@ local WINBAR = "%!v:lua.require'gitsuite.features.dashboard.view'.header()"
 ---@return DashboardRowKeymap
 local function _keymap_entry(id)
   for _, entry in ipairs(_row_keys()) do
-    if entry.id == id then return entry end
+    if entry.id == id then
+      return entry --[[@as DashboardRowKeymap]]
+    end
   end
   error("gitsuite dashboard context menu: no ROW_KEYMAPS entry for " .. id, 2)
 end
