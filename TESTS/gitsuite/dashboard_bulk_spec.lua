@@ -7,6 +7,7 @@
 -- (simulated delay).
 ---@diagnostic disable: undefined-field -- luassert extends `assert` beyond stock Lua's.
 local dir_of_spec = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
+local screen = dofile(dir_of_spec .. "screen.lua")
 
 describe("gitsuite.features.dashboard.repo_state", function()
   local state
@@ -1517,8 +1518,7 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     local page = "a-page-name-far-wider-than-the-whole-one-row-table-below-it"
     -- Room for the whole title: `_resize_float` clamps to `columns - 4`,
     -- which on the headless default of 80 would cut it short again.
-    local columns = vim.o.columns
-    vim.o.columns = 200
+    screen.resize(200)
     view.show({ record("r1") }, {
       output = "popup",
       pages = { { name = page }, { name = "other" } },
@@ -1570,7 +1570,7 @@ describe("gitsuite.features.dashboard.view: bulk does not block settled rows", f
     end)
     pcall(vim.api.nvim_win_close, win, true)
     pcall(vim.api.nvim_buf_delete, buf, { force = true })
-    vim.o.columns = columns
+    screen.restore()
     if not ok then error(err, 0) end
   end)
 end)
